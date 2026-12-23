@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { ArrowUpRight, Bookmark, Check } from '@lucide/vue'
 import type { Volume } from '../collections'
-import { slug } from '../catalog'
 defineProps<{ volume: Volume; saved: boolean; detail?: boolean }>()
 defineEmits<{ open: []; save: [] }>()
 </script>
 <template>
   <div class="cover" :class="{ detail }" :style="{ '--tint': volume.cover.tint }">
     <img
-      :src="volume.cover.src"
+      :src="detail ? volume.cover.src : volume.cover.variants.thumb.url"
       :style="{ objectPosition: detail ? volume.cover.landscape : volume.cover.portrait }"
       alt=""
     />
     <template v-if="detail">
       <div class="copy">
         <span class="eyebrow"
-          >Collection {{ volume.number }} · {{ volume.works.length }} wallpapers</span
+          >Collection {{ volume.number }} · {{ volume.works.length }}
+          {{ volume.works.length === 1 ? 'wallpaper' : 'wallpapers' }}</span
         >
         <h1>{{ volume.name }}</h1>
         <p>{{ volume.description }}</p>
@@ -43,10 +43,13 @@ defineEmits<{ open: []; save: [] }>()
         </button>
       </div>
     </template>
-    <a v-else :href="'#/collections/' + slug(volume.name)" @click.exact.prevent="$emit('open')">
+    <a v-else :href="'#/collections/' + volume.slug" @click.exact.prevent="$emit('open')">
       <span class="number">{{ volume.number }}</span>
       <Bookmark v-if="saved" fill="currentColor" aria-label="Saved" />
-      <span class="eyebrow">{{ volume.works.length }} wallpapers</span>
+      <span class="eyebrow"
+        >{{ volume.works.length }}
+        {{ volume.works.length === 1 ? 'wallpaper' : 'wallpapers' }}</span
+      >
       <strong>{{ volume.name }} <ArrowUpRight /></strong>
       <span class="palette" aria-hidden="true"
         ><i v-for="tone in volume.swatches" :key="tone" :style="{ background: tone }"

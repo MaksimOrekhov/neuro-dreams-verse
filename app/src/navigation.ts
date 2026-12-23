@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { artworks, slug, themes, type Wallpaper } from './catalog'
+import { artworks, releases, slug, themes, type Wallpaper } from './catalog'
 import { encodeCriteria, readCriteria, type Criteria } from './filters'
 import { rememberPosition } from './composables/position'
 
@@ -11,8 +11,7 @@ export function useNavigation() {
     route.name === 'CollectionDetails' ? 'Collections' : String(route.name),
   )
   const collection = computed(
-    () =>
-      themes.find((theme) => slug(theme) === String(route.params.collection).toLowerCase()) ?? '',
+    () => releases.find((r) => r.slug === String(route.params.collection).toLowerCase())?.id ?? '',
   )
   const params = computed(() => {
     const args = new URLSearchParams()
@@ -24,16 +23,17 @@ export function useNavigation() {
   })
   const scope = computed(() => (page.value === 'Favorites' ? (params.value.get('view') ?? '') : ''))
   const filter = computed(
-    () => collection.value || themes.find((t) => slug(t) === params.value.get('theme')) || 'All',
+    () =>
+      releases.find((r) => r.id === collection.value)?.theme ||
+      themes.find((t) => slug(t) === params.value.get('theme')) ||
+      'All',
   )
   const criteria = computed(() => readCriteria(params.value))
-  const selected = computed(() =>
-    artworks.find((item) => slug(item.name) === params.value.get('art')),
-  )
+  const selected = computed(() => artworks.find((item) => item.slug === params.value.get('art')))
 
   function navigate(name: string, tag = 'All') {
     const detail = name === 'Collections' && tag !== 'All'
-    const path = '/' + slug(name) + (detail ? '/' + slug(tag) : '')
+    const path = '/' + slug(name) + (detail ? '/' + releases.find((r) => r.id === tag)?.slug : '')
     const target = { path, query: !detail && tag !== 'All' ? { theme: slug(tag) } : {} }
     if (router.resolve(target).fullPath === route.fullPath) return window.scrollTo(0, 0)
     rememberPosition()
@@ -67,7 +67,7 @@ export function useNavigation() {
   }
 
   function open(art: Wallpaper) {
-    const target = { path: route.path, query: { ...route.query, art: slug(art.name) } }
+    const target = { path: route.path, query: { ...route.query, art: art.slug } }
     if (selected.value) return router.replace(target)
     rememberPosition()
     return router.push({ ...target, state: { ndvModal: true, ndvY: window.scrollY } })

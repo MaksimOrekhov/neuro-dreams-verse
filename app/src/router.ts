@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory, type RouterHistory } from 'vue-router'
-import { artworks, slug, themes } from './catalog'
+import { artworks, releases } from './catalog'
 import { restoreFocus } from './composables/position'
 import Home from './pages/Home.vue'
 
@@ -19,7 +19,7 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
         component: () => import('./pages/Collections.vue'),
       },
       {
-        path: '/collections/:collection(' + themes.map(slug).join('|') + ')',
+        path: '/collections/:collection(' + releases.map((r) => r.slug).join('|') + ')',
         name: 'CollectionDetails',
         component: () => import('./pages/CollectionDetails.vue'),
       },
@@ -32,7 +32,7 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
       if (router.currentRoute.value !== to) return false
       if (!to.query.art && (saved || from.query.art)) {
-        const previous = artworks.find((item) => slug(item.name) === from.query.art)
+        const previous = artworks.find((item) => item.slug === from.query.art)
         restoreFocus(previous)
       }
       return saved ?? { top: Number(window.history.state?.ndvY) || 0 }
@@ -42,7 +42,7 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
   // Give an external preview link a parent entry exactly once, even on refresh.
   if (history.location && !history.state.ndvModal) {
     const route = router.resolve(history.location)
-    if (artworks.some((item) => slug(item.name) === route.query.art)) {
+    if (artworks.some((item) => item.slug === route.query.art)) {
       const parent = router.resolve({ path: route.path, query: { ...route.query, art: undefined } })
       history.replace(parent.fullPath)
       history.push(route.fullPath, { ndvModal: true })

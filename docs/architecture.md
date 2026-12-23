@@ -19,7 +19,7 @@ Only the gallery installs Vue Router and Pinia. The review and audit use isolate
 | `components/`, `ui/`, `theme.css` | Feature components, shared gallery heading and grid, Moonlight controls and tokens. Canvas, pointer state, zoom and screen overlays stay in the viewer. |
 | `stores/library.ts` | One Pinia setup store for the local library, preferences, notification payload and the current Undo action. |
 | `storage.ts`, `libraryActions.ts`, `library.ts` | Validated persistence, operation-specific inverses and pure helpers for memberships, selection and history. |
-| `catalog.ts`, `collections.ts`, `filters.ts` | Current editorial data, collection derivation, sorting, filters and query codecs. |
+| `catalog.ts`, `collections.ts`, `filters.ts` | Read the [versioned manifest](catalog.md), resolve release membership, sort and filter works and encode query parameters. |
 
 ## Routes and browser history
 
@@ -28,7 +28,7 @@ Hash history uses the current document path. The same build can run at `/` or
 `#/` and `#/home`. The catalog, collections, detail and Favorites pages load on demand.
 
 - `#/wallpapers?theme=gothic&palette=red&q=rose&art=crimson-rose` opens a preview over filtered results.
-- `#/collections/gothic` locks the grid to Gothic. Unknown collection slugs return to the collection list.
+- `#/collections/gothic` locks the grid to the original Gothic release. The Gothic theme filter spans all Gothic releases. Unknown collection slugs return to the collection list.
 - `#/favorites?view=recent`, `view=downloads` and `view=<folder-id>` select local scopes. A missing folder falls back to Saved. Downloads counts request events, including repeats, and supports text search only.
 - Search pushes the first nonempty query and replaces further edits. Scope changes reset filters and search. Theme, palette, light, hair and sort share the existing filter codecs.
 - Opening a preview pushes one entry. Cycling replaces its artwork. Close uses Back, so Forward returns to the last viewed work. A direct preview gets a parent entry without the art parameter. The modal history flag prevents another parent on refresh.

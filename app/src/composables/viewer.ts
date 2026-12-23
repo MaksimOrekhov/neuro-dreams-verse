@@ -1,5 +1,5 @@
 import { computed, shallowRef, watch } from 'vue'
-import { artworks, type Wallpaper } from '../catalog'
+import { catalog, type Wallpaper } from '../catalog'
 import type { useGallery } from './gallery'
 
 export function useViewer(gallery: ReturnType<typeof useGallery>) {
@@ -18,7 +18,7 @@ export function useViewer(gallery: ReturnType<typeof useGallery>) {
 
   return computed(() => {
     if (page.value === 'Favorites') return order.value
-    if (home.value) return artworks
+    if (home.value) return catalog.homeOrder
     const related = volume.value?.related
     if (related?.some((item) => item.id === selected.value?.id)) return related
     return visible.value

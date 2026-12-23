@@ -9,15 +9,15 @@ const { volume, term, library, visible, navigate, open } = useGallery()
 </script>
 
 <template>
-  <section v-if="volume" :key="volume.name" class="library" aria-labelledby="heading">
+  <section v-if="volume" :key="volume.id" class="library" aria-labelledby="heading">
     <a class="crumb" href="#/collections" @click.exact.prevent="navigate('Collections')"
       >← All collections</a
     >
     <CollectionCover
       detail
       :volume="volume"
-      :saved="library.bookmarks.includes(volume.name)"
-      @save="library.bookmark(volume.name)"
+      :saved="library.bookmarks.includes(volume.id)"
+      @save="library.bookmark(volume.id)"
     />
     <GalleryHeading grid secondary title="Wallpapers" :count="visible.length" />
     <WallpaperGrid />

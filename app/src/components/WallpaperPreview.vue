@@ -11,7 +11,7 @@ import {
   Share,
   Move,
 } from '@lucide/vue'
-import { slug, type Wallpaper } from '../catalog'
+import { type Wallpaper } from '../catalog'
 import { drawCrop, encodeJpeg } from '../export'
 import { frame, gesture, move, type Point, type Frame } from '../fit'
 import FavoriteButton from './FavoriteButton.vue'
@@ -39,7 +39,11 @@ const mode = ref('Lock')
 const ratios = [19.5, 20, 16, 18]
 const tall = ref(ratios[0])
 const ratio = computed(() => 9 / tall.value)
-const source = ref(props.item.size)
+function previewSize() {
+  const { width, height } = props.item.variants.preview
+  return { width, height }
+}
+const source = ref(previewSize())
 const crop = ref(frame(source.value, ratio.value))
 const center = { x: 0.5, y: 0.5 }
 const pointers = new Map<number, Point>()
@@ -61,7 +65,7 @@ watch(
   () => {
     message.value = ''
     attempt.value = 0
-    source.value = props.item.size
+    source.value = previewSize()
     ready.value = failed.value = false
     reset()
   },
@@ -149,7 +153,7 @@ function keys(e: KeyboardEvent) {
 }
 async function share() {
   const url = new URL(location.pathname, location.origin)
-  url.hash = '/wallpapers?art=' + slug(props.item.name)
+  url.hash = '/wallpapers?art=' + props.item.slug
   try {
     await navigator.clipboard.writeText(url.href)
     message.value = 'Link copied'
@@ -228,12 +232,13 @@ onBeforeUnmount(() => modal.value?.close())
             ref="image"
             hidden
             :src="item.src + (attempt ? '?retry=' + attempt : '')"
-            alt=""
+            :alt="item.alt"
             @load="loaded"
             @error="failed = true"
           />
           <canvas
             ref="canvas"
+            :aria-description="item.alt"
             tabindex="0"
             :aria-label="
               item.name + '. Use arrow keys to reposition, plus and minus to zoom, 0 to reset.'
@@ -315,11 +320,11 @@ onBeforeUnmount(() => modal.value?.close())
         </div>
         <a
           :aria-disabled="failed"
-          :href="failed ? undefined : item.src"
+          :href="failed ? undefined : item.variants.download.url"
           :download="item.name + '.webp'"
-          @click="!failed && emit('request', 'WebP', source)"
+          @click="!failed && emit('request', 'WebP', item.size)"
           ><Download :size="16" /> Original WebP
-          <span>· {{ source.width }} × {{ source.height }}</span></a
+          <span>· {{ item.size.width }} × {{ item.size.height }}</span></a
         >
       </div>
     </div>
