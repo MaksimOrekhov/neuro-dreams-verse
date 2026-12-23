@@ -3,4 +3,4 @@ import { cpSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-cpSync('dist',root,{recursive:true})
+cpSync('dist', root, { recursive: true })

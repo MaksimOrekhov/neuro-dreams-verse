@@ -2,9 +2,12 @@ import type { Wallpaper } from '../catalog'
 
 export function restoreFocus(previous?: Wallpaper) {
   const selector = window.history.state?.ndvFocus
-  const controls = Array.from(document.querySelectorAll<HTMLElement>('main a, main button, main input'))
-  const opener = selector && controls.find(el => focusKey(el) === selector)
-  const card = previous && controls.find(el => focusKey(el) === previous.theme + ' ' + previous.name)
+  const controls = Array.from(
+    document.querySelectorAll<HTMLElement>('main a, main button, main input'),
+  )
+  const opener = selector && controls.find((el) => focusKey(el) === selector)
+  const card =
+    previous && controls.find((el) => focusKey(el) === previous.theme + ' ' + previous.name)
   const target = opener || card
   if (target && !target.matches(':disabled')) {
     target.focus({ preventScroll: true })

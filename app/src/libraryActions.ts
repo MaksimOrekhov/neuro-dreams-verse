@@ -2,9 +2,9 @@ import { assign, removeSaved, without, type Folder } from './library.ts'
 import type { useLibraryStorage } from './storage'
 
 export type FolderEdit =
-  | { kind: 'create', folder: Folder }
-  | { kind: 'delete', id: string }
-  | { kind: 'add' | 'remove', id: string, ids: number[] }
+  | { kind: 'create'; folder: Folder }
+  | { kind: 'delete'; id: string }
+  | { kind: 'add' | 'remove'; id: string; ids: number[] }
 
 // Reinsert only missing items after their nearest surviving predecessor.
 // Keep the current order of everything else, including new items from another tab.
@@ -29,7 +29,7 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
   // An unfiled member no longer receives folder edits when its favorite is removed.
   // Remember the save independently. Untouched legacy saves have no token.
   function sameSave(ids: number[]) {
-    const original = new Map(ids.map(id => [id, tokenFor(favorite(id))]))
+    const original = new Map(ids.map((id) => [id, tokenFor(favorite(id))]))
     return (id: number) => saved.value.includes(id) && original.get(id) === tokenFor(favorite(id))
   }
 
@@ -49,7 +49,7 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
     saved.value = assign(saved.value, [id])
     return undo(() => {
       // A newer folder assignment relies on this favorite.
-      if (current(favorite(id)) && !folders.value.some(folder => folder.ids.includes(id))) {
+      if (current(favorite(id)) && !folders.value.some((folder) => folder.ids.includes(id))) {
         saved.value = without(saved.value, [id])
       }
     })
@@ -57,26 +57,35 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
 
   function remove(items: number[]) {
     const order = saved.value
-    const removed = order.filter(id => items.includes(id))
-    const memberships = new Map(folders.value
-      .filter(folder => folder.ids.some(id => removed.includes(id)))
-      .map(folder => [folder.id, folder.ids]))
+    const removed = order.filter((id) => items.includes(id))
+    const memberships = new Map(
+      folders.value
+        .filter((folder) => folder.ids.some((id) => removed.includes(id)))
+        .map((folder) => [folder.id, folder.ids]),
+    )
     const next = removeSaved(order, folders.value, removed)
     const keys = removed.map(favorite)
     for (const [folder, ids] of memberships) {
-      keys.push(album(folder), ...removed.filter(id => ids.includes(id)).map(id => member(folder, id)))
+      keys.push(
+        album(folder),
+        ...removed.filter((id) => ids.includes(id)).map((id) => member(folder, id)),
+      )
     }
     const current = mark(keys)
     saved.value = next.saved
     folders.value = next.folders
     return undo(() => {
       // A re-saved work keeps its newer position and folder choices.
-      const missing = without(removed, saved.value).filter(id => current(favorite(id)))
+      const missing = without(removed, saved.value).filter((id) => current(favorite(id)))
       saved.value = restoreOrder(saved.value, order, missing)
       for (const folder of folders.value) {
         const previous = memberships.get(folder.id)
-        if (previous) folder.ids = restoreOrder(folder.ids, previous,
-          missing.filter(id => current(member(folder.id, id))))
+        if (previous)
+          folder.ids = restoreOrder(
+            folder.ids,
+            previous,
+            missing.filter((id) => current(member(folder.id, id))),
+          )
       }
     })
   }
@@ -84,43 +93,60 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
   function edit(change: FolderEdit) {
     if (change.kind === 'create') {
       const { id, name, ids } = change.folder
-      const current = mark([album(id), ...ids.map(item => member(id, item))])
+      const current = mark([album(id), ...ids.map((item) => member(id, item))])
       folders.value = [...folders.value, change.folder]
       return undo(() => {
         // Never delete a folder that another tab has since edited.
         if (!current(album(id))) return
-        folders.value = folders.value.filter(folder => folder.id !== id || folder.name !== name
-          || folder.ids.length !== ids.length || folder.ids.some((item, i) => item !== ids[i]))
+        folders.value = folders.value.filter(
+          (folder) =>
+            folder.id !== id ||
+            folder.name !== name ||
+            folder.ids.length !== ids.length ||
+            folder.ids.some((item, i) => item !== ids[i]),
+        )
       })
     }
 
-    const folder = folders.value.find(item => item.id === change.id)
+    const folder = folders.value.find((item) => item.id === change.id)
     if (!folder) return
     if (change.kind === 'delete') {
       const unchanged = sameSave(folder.ids)
-      const current = mark([album(folder.id), ...folder.ids.map(id => member(folder.id, id))])
-      const order = folders.value.map(item => item.id)
-      folders.value = folders.value.filter(item => item.id !== folder.id)
+      const current = mark([album(folder.id), ...folder.ids.map((id) => member(folder.id, id))])
+      const order = folders.value.map((item) => item.id)
+      folders.value = folders.value.filter((item) => item.id !== folder.id)
       return undo(() => {
         if (!current(album(folder.id))) return
-        if (folders.value.some(item => item.id === folder.id ||
-          item.name.trim().toLowerCase() === folder.name.trim().toLowerCase())) return
+        if (
+          folders.value.some(
+            (item) =>
+              item.id === folder.id ||
+              item.name.trim().toLowerCase() === folder.name.trim().toLowerCase(),
+          )
+        )
+          return
         const ids = folder.ids.filter(unchanged)
-        const restored = restoreOrder(folders.value.map(item => item.id), order, [folder.id])
+        const restored = restoreOrder(
+          folders.value.map((item) => item.id),
+          order,
+          [folder.id],
+        )
         folders.value.splice(restored.indexOf(folder.id), 0, { ...folder, ids })
       })
     }
 
     const before = folder.ids
     const adding = change.kind === 'add'
-    const changed = change.ids.filter(id => saved.value.includes(id) && before.includes(id) !== adding)
+    const changed = change.ids.filter(
+      (id) => saved.value.includes(id) && before.includes(id) !== adding,
+    )
     const unchanged = sameSave(changed)
-    const matches = mark([album(folder.id), ...changed.map(id => member(folder.id, id))])
+    const matches = mark([album(folder.id), ...changed.map((id) => member(folder.id, id))])
     folder.ids = adding ? assign(before, changed) : without(before, changed)
     return undo(() => {
-      const current = folders.value.find(item => item.id === change.id)
+      const current = folders.value.find((item) => item.id === change.id)
       if (!current) return
-      const pending = changed.filter(id => matches(member(change.id, id)))
+      const pending = changed.filter((id) => matches(member(change.id, id)))
       current.ids = adding
         ? without(current.ids, pending)
         : restoreOrder(current.ids, before, pending.filter(unchanged))

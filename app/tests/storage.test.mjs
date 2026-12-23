@@ -9,11 +9,11 @@ function fixture(values = {}) {
   const entries = new Map(Object.entries(values))
   const writes = []
   const storage = {
-    getItem: key => entries.get(key) ?? null,
+    getItem: (key) => entries.get(key) ?? null,
     setItem(key, value) {
       writes.push(key)
       entries.set(key, value)
-    }
+    },
   }
   return { entries, writes, storage, open: () => useLibraryStorage(() => storage) }
 }
@@ -31,7 +31,7 @@ test('legacy migration keeps zero, order, folder links, preferences and unrelate
     'ndv.dense': 'true',
     'ndv.compact': 'false',
     'ndv.future': 'untouched',
-    other: 'untouched'
+    other: 'untouched',
   })
   const state = f.open()
   assert.deepEqual(state.saved.value, [6, 0])
@@ -48,8 +48,10 @@ test('legacy migration keeps zero, order, folder links, preferences and unrelate
 
 test('wrong shapes and invalid JSON are quarantined once, preserving previous backups', async () => {
   const f = fixture({
-    'ndv.saved': '{}', 'ndv.folders': '{}', 'ndv.recent': '[',
-    'ndv.recovery.saved.0': 'previous'
+    'ndv.saved': '{}',
+    'ndv.folders': '{}',
+    'ndv.recent': '[',
+    'ndv.recovery.saved.0': 'previous',
   })
   const state = f.open()
   assert.deepEqual(state.saved.value, [])
@@ -77,15 +79,23 @@ test('mixed arrays preserve valid data and exclude duplicate, reserved and unkno
   const f = fixture({
     'ndv.saved': '[0,0,"6",6,999,null,-1]',
     'ndv.folders': JSON.stringify([
-      null, { ...folder, ids: [0, 2, 6, 0, 88] }, folder,
-      { ...folder, id: 'recent', name: 'Reserved' }, { ...folder, name: ' ' }
+      null,
+      { ...folder, ids: [0, 2, 6, 0, 88] },
+      folder,
+      { ...folder, id: 'recent', name: 'Reserved' },
+      { ...folder, name: ' ' },
     ]),
     'ndv.collections': '["Nature",null,"Nature","Other"]',
     'ndv.recent': '[0,0,2,88]',
-    'ndv.requests': JSON.stringify([null, request, ...[
-      { id: 88 }, { width: 0 }, { height: 1.5 }, { format: 'PNG' }, { time: 1e20 }
-    ].map(fields => ({ ...request, ...fields }))]),
-    'ndv.compact': '"false"', 'ndv.dense': '1'
+    'ndv.requests': JSON.stringify([
+      null,
+      request,
+      ...[{ id: 88 }, { width: 0 }, { height: 1.5 }, { format: 'PNG' }, { time: 1e20 }].map(
+        (fields) => ({ ...request, ...fields }),
+      ),
+    ]),
+    'ndv.compact': '"false"',
+    'ndv.dense': '1',
   })
   const state = f.open()
   assert.deepEqual(state.saved.value, [0, 6])
@@ -100,8 +110,9 @@ test('mixed arrays preserve valid data and exclude duplicate, reserved and unkno
 
 test('unknown versions and envelopes block writes, including later changes', async () => {
   for (const values of [
-    { 'ndv.version': '2' }, { 'ndv.version': 'broken' },
-    { 'ndv.saved': '{"version":5,"items":[0]}' }
+    { 'ndv.version': '2' },
+    { 'ndv.version': 'broken' },
+    { 'ndv.saved': '{"version":5,"items":[0]}' },
   ]) {
     const f = fixture(values)
     const state = f.open()
@@ -114,7 +125,9 @@ test('unknown versions and envelopes block writes, including later changes', asy
 })
 
 test('denied access, read errors and full storage leave working session state', async () => {
-  const fail = () => { throw new DOMException('Denied', 'SecurityError') }
+  const fail = () => {
+    throw new DOMException('Denied', 'SecurityError')
+  }
   for (const access of [fail, () => ({ getItem: fail })]) {
     const state = useLibraryStorage(access)
     state.saved.value = [0]
@@ -142,7 +155,9 @@ test('denied access, read errors and full storage leave working session state', 
 
 test('failed quarantine never replaces the damaged original', () => {
   const f = fixture({ 'ndv.saved': '[0,null]' })
-  f.storage.setItem = () => { throw new Error('full') }
+  f.storage.setItem = () => {
+    throw new Error('full')
+  }
   const state = f.open()
   assert.equal(state.temporary.value, true)
   assert.deepEqual(state.saved.value, [0])
@@ -168,7 +183,10 @@ test('downloads retain repeated Moonveil requests in search order and exclude mi
 // Both tabs use the production actions and independent reactive state. load() simulates
 // a delivered storage event. Some cases intentionally delay it until Undo is invoked.
 function twoTabs(initial) {
-  const values = Object.entries(initial).map(([field, value]) => ['ndv.' + field, JSON.stringify(value)])
+  const values = Object.entries(initial).map(([field, value]) => [
+    'ndv.' + field,
+    JSON.stringify(value),
+  ])
   const shared = fixture(Object.fromEntries(values))
   function tab() {
     const state = shared.open()
@@ -200,7 +218,8 @@ test('Undo removal restores only missing favorites and memberships in surviving 
   await sync(b)
   assert.deepEqual(b.saved.value, [0, 1, 6, 3])
   assert.deepEqual(b.folders.value, [
-    { ...folder, ids: [0, 6, 3] }, { id: 'new', name: 'New', ids: [1] }
+    { ...folder, ids: [0, 6, 3] },
+    { id: 'new', name: 'New', ids: [1] },
   ])
 })
 
@@ -296,7 +315,10 @@ test('Undo folder deletion respects new names, membership and folder order', asy
   await sync(a)
   undo()
   await sync(b)
-  assert.deepEqual(b.folders.value, [{ ...folder, ids: [0] }, { ...other, ids: [0] }])
+  assert.deepEqual(b.folders.value, [
+    { ...folder, ids: [0] },
+    { ...other, ids: [0] },
+  ])
   const undoAgain = a.actions.edit({ kind: 'delete', id: folder.id })
   await sync(b)
   const replacement = { id: 'new', name: folder.name.toUpperCase(), ids: [] }
@@ -304,7 +326,10 @@ test('Undo folder deletion respects new names, membership and folder order', asy
   await sync(a)
   undoAgain()
   await sync(b)
-  assert.deepEqual(b.folders.value.map(item => item.id), [other.id, replacement.id])
+  assert.deepEqual(
+    b.folders.value.map((item) => item.id),
+    [other.id, replacement.id],
+  )
 })
 
 test('Undo clear merges recent views and repeated requests behind newer activity within limits', async () => {

@@ -5,10 +5,12 @@ import { nextTick } from 'vue'
 import { defineLibraryStore } from '../src/stores/library.ts'
 
 function tabs(initial = {}) {
-  const values = new Map(Object.entries(initial).map(([field, value]) => ['ndv.' + field, JSON.stringify(value)]))
+  const values = new Map(
+    Object.entries(initial).map(([field, value]) => ['ndv.' + field, JSON.stringify(value)]),
+  )
   const useStore = defineLibraryStore(() => ({
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value)
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
   }))
   const open = () => useStore(createPinia())
   return { a: open(), b: open(), open, values }
@@ -82,23 +84,31 @@ for (const delayed of [false, true]) {
     for (const tab of [a, b, open()]) assert.deepEqual(tab.saved, [0])
   })
 
-  test('Undo distinguishes repeated membership changes within a batch with events ' + mode, async () => {
-    const { a, b, open } = tabs({ saved: [0, 1, 2], folders: [folder] })
-    file(a, 'add', [0, 1])
-    await deliver(b)
-    file(b, 'remove', [0])
-    if (!delayed) await deliver(a)
-    file(b, 'add', [0, 2])
-    if (!delayed) await deliver(a)
-    await nextTick()
-    a.undo()
-    await deliver(b)
-    for (const tab of [a, b, open()]) assert.deepEqual(tab.folders[0].ids, [0, 2])
-  })
+  test(
+    'Undo distinguishes repeated membership changes within a batch with events ' + mode,
+    async () => {
+      const { a, b, open } = tabs({ saved: [0, 1, 2], folders: [folder] })
+      file(a, 'add', [0, 1])
+      await deliver(b)
+      file(b, 'remove', [0])
+      if (!delayed) await deliver(a)
+      file(b, 'add', [0, 2])
+      if (!delayed) await deliver(a)
+      await nextTick()
+      a.undo()
+      await deliver(b)
+      for (const tab of [a, b, open()]) assert.deepEqual(tab.folders[0].ids, [0, 2])
+    },
+  )
 }
 
 test('normal Undo and unrelated changes remain independent', async () => {
-  const { a, b, open } = tabs({ saved: [6], folders: [folder], compact: true, collections: ['Nature'] })
+  const { a, b, open } = tabs({
+    saved: [6],
+    folders: [folder],
+    compact: true,
+    collections: ['Nature'],
+  })
   a.toggle(0)
   await deliver(b)
   b.toggle(2)
@@ -172,8 +182,10 @@ test('legacy library migrates once and damaged tokens cannot authorize a stale U
 
 test('quota failure while marking an edit preserves normal in-memory Undo', async () => {
   const useStore = defineLibraryStore(() => ({
-    getItem: key => key === 'ndv.version' ? '1' : null,
-    setItem() { throw new DOMException('Full', 'QuotaExceededError') }
+    getItem: (key) => (key === 'ndv.version' ? '1' : null),
+    setItem() {
+      throw new DOMException('Full', 'QuotaExceededError')
+    },
   }))
   const store = useStore(createPinia())
   store.toggle(0)

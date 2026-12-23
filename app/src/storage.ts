@@ -4,9 +4,9 @@ import type { Folder, RequestEntry } from './library'
 
 const versionKey = 'ndv.version'
 const version = '1'
-const knownIds = new Set(artworks.map(item => item.id))
+const knownIds = new Set(artworks.map((item) => item.id))
 const validId = (id: unknown): id is number => typeof id === 'number' && knownIds.has(id)
-const list = (value: unknown): unknown[] => Array.isArray(value) ? value : []
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const ids = (value: unknown) => [...new Set(list(value).filter(validId))]
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -25,7 +25,7 @@ function readFolders(value: unknown, saved: number[]) {
     if (names.has(normalized)) continue
     names.add(normalized)
     keys.add(id)
-    folders.push({ id, name, ids: ids(entry.ids).filter(item => members.has(item)) })
+    folders.push({ id, name, ids: ids(entry.ids).filter((item) => members.has(item)) })
   }
   return folders
 }
@@ -33,10 +33,17 @@ function readFolders(value: unknown, saved: number[]) {
 const positive = (n: unknown) => typeof n === 'number' && n > 0 && Number.isSafeInteger(n)
 
 function validRequest(entry: unknown): entry is RequestEntry {
-  return object(entry) && validId(entry.id) && (entry.format === 'JPG' || entry.format === 'WebP')
-    && positive(entry.width) && positive(entry.height)
-    && typeof entry.time === 'number' && Number.isSafeInteger(entry.time)
-    && entry.time >= 0 && entry.time <= 8640000000000000
+  return (
+    object(entry) &&
+    validId(entry.id) &&
+    (entry.format === 'JPG' || entry.format === 'WebP') &&
+    positive(entry.width) &&
+    positive(entry.height) &&
+    typeof entry.time === 'number' &&
+    Number.isSafeInteger(entry.time) &&
+    entry.time >= 0 &&
+    entry.time <= 8640000000000000
+  )
 }
 
 function validate(data: Record<string, unknown>) {
@@ -44,19 +51,26 @@ function validate(data: Record<string, unknown>) {
   const saved = ids(data.saved)
   if (!Array.isArray(data.saved)) {
     const candidates = readFolders(data.folders, [...knownIds])
-    saved.push(...ids(candidates.flatMap(folder => folder.ids)))
+    saved.push(...ids(candidates.flatMap((folder) => folder.ids)))
   }
   return {
     saved,
     folders: readFolders(data.folders, saved),
-    collections: [...new Set(list(data.collections).filter((name): name is string =>
-      themes.some(theme => theme === name)))],
+    collections: [
+      ...new Set(
+        list(data.collections).filter((name): name is string =>
+          themes.some((theme) => theme === name),
+        ),
+      ),
+    ],
     recent: ids(data.recent).slice(0, 8),
     // Repeated requests for one artwork are distinct events.
-    requests: list(data.requests).filter(validRequest).slice(0, 100)
+    requests: list(data.requests)
+      .filter(validRequest)
+      .slice(0, 100)
       .map(({ id, format, width, height, time }) => ({ id, format, width, height, time })),
     dense: data.dense === true,
-    compact: data.compact === true
+    compact: data.compact === true,
   }
 }
 
@@ -101,8 +115,16 @@ export function useLibraryStorage(access: () => StorageAccess = () => window.loc
       recovered.value = true
       return new Map<string, string>()
     }
-    if (!Array.isArray(pairs) || !pairs.every(pair => Array.isArray(pair) && pair.length === 2
-      && pair.every(value => typeof value === 'string'))) throw new Error('Unknown undo metadata')
+    if (
+      !Array.isArray(pairs) ||
+      !pairs.every(
+        (pair) =>
+          Array.isArray(pair) &&
+          pair.length === 2 &&
+          pair.every((value) => typeof value === 'string'),
+      )
+    )
+      throw new Error('Unknown undo metadata')
     return new Map<string, string>(pairs)
   }
 

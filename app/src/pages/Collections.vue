@@ -9,14 +9,19 @@ const { matching, library, query, navigate } = useGallery()
 
 <template>
   <section class="library" aria-labelledby="heading">
-    <GalleryHeading title="Collections" :count="matching.length"/>
+    <GalleryHeading title="Collections" :count="matching.length" />
     <div v-if="!matching.length" class="empty" role="status">
-      <SearchX/>No matching collections.
+      <SearchX />No matching collections.
       <button class="primary" @click="query = ''">Clear search</button>
     </div>
     <div v-else class="volumes">
-      <CollectionCover v-for="volume in matching" :key="volume.name" :volume="volume"
-        :saved="library.bookmarks.includes(volume.name)" @open="navigate('Collections', volume.name)"/>
+      <CollectionCover
+        v-for="volume in matching"
+        :key="volume.name"
+        :volume="volume"
+        :saved="library.bookmarks.includes(volume.name)"
+        @open="navigate('Collections', volume.name)"
+      />
     </div>
   </section>
 </template>

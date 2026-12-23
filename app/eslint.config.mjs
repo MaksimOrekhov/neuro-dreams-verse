@@ -6,7 +6,15 @@ import globals from 'globals'
 import prettier from 'eslint-config-prettier'
 
 export default defineConfig(
-  globalIgnores(['dist/**', 'node_modules/**', 'public/**', 'playwright-report/**', 'test-results/**', 'coverage/**', 'e2e/snapshots/**']),
+  globalIgnores([
+    'dist/**',
+    'node_modules/**',
+    'public/**',
+    'playwright-report/**',
+    'test-results/**',
+    'coverage/**',
+    'e2e/snapshots/**',
+  ]),
   js.configs.recommended,
   ts.configs.recommended,
   vue.configs['flat/recommended'],
@@ -14,7 +22,10 @@ export default defineConfig(
     files: ['**/*.vue'],
     languageOptions: { parserOptions: { parser: ts.parser } },
     rules: {
-      'vue/multi-word-component-names': ['error', { ignores: ['Home', 'Wallpapers', 'Collections', 'Favorites', 'Review', 'Audit'] }],
+      'vue/multi-word-component-names': [
+        'error',
+        { ignores: ['Home', 'Wallpapers', 'Collections', 'Favorites', 'Review', 'Audit'] },
+      ],
     },
   },
   {

@@ -12,18 +12,26 @@ import SearchField from './components/SearchField.vue'
 import WallpaperPreview from './components/WallpaperPreview.vue'
 
 const gallery = provideGallery()
-const { library, page, collection, scope, query, placeholder, selected, open, close, navigate } = gallery
+const { library, page, collection, scope, query, placeholder, selected, open, close, navigate } =
+  gallery
 const viewerItems = useViewer(gallery)
 const field = ref<InstanceType<typeof SearchField>>()
 const rail = ref<InstanceType<typeof NavigationRail>>()
 const notice = ref<InstanceType<typeof FavoriteNotice>>()
 const searching = ref(!!query.value)
 
-watch(() => library.notice, value => {
-  if (value) notice.value?.announce(value.title, value.added, library.undo)
+watch(
+  () => library.notice,
+  (value) => {
+    if (value) notice.value?.announce(value.title, value.added, library.undo)
+  },
+)
+watch([page, collection, scope], () => {
+  searching.value = !!query.value
 })
-watch([page, collection, scope], () => { searching.value = !!query.value })
-watch(query, value => { if (value) searching.value = true })
+watch(query, (value) => {
+  if (value) searching.value = true
+})
 useEventListener(window, 'beforeunload', () => {
   if (!selected.value) rememberPosition()
 })
@@ -46,20 +54,43 @@ async function search() {
 </script>
 
 <template>
-  <NavigationRail ref="rail" v-model:compact="library.compact" :page="page" :searching="searching"
-    :count="library.saved.length" @search="search" @navigate="navigate"/>
+  <NavigationRail
+    ref="rail"
+    v-model:compact="library.compact"
+    :page="page"
+    :searching="searching"
+    :count="library.saved.length"
+    @search="search"
+    @navigate="navigate"
+  />
   <main>
     <div class="top" :class="{ searching }">
-      <span class="eyebrow"><Sparkle/> {{ page === 'Home' ? 'The gallery' : page }}</span>
-      <SearchField ref="field" v-model="query" :placeholder="placeholder" @keydown.esc="dismissSearch"/>
+      <span class="eyebrow"><Sparkle /> {{ page === 'Home' ? 'The gallery' : page }}</span>
+      <SearchField
+        ref="field"
+        v-model="query"
+        :placeholder="placeholder"
+        @keydown.esc="dismissSearch"
+      />
     </div>
     <p v-if="library.temporary || library.recovered" class="storage-note" role="status">
-      {{ library.temporary ? 'Storage unavailable or incompatible. Changes are temporary and will be lost on reload.' : 'Library repaired. Original data is backed up in this browser.' }}
+      {{
+        library.temporary
+          ? 'Storage unavailable or incompatible. Changes are temporary and will be lost on reload.'
+          : 'Library repaired. Original data is backed up in this browser.'
+      }}
     </p>
-    <RouterView/>
+    <RouterView />
   </main>
-  <FavoriteNotice ref="notice"/>
-  <WallpaperPreview v-if="selected" :item="selected" :items="viewerItems" :saved="library.saved.includes(selected.id)"
+  <FavoriteNotice ref="notice" />
+  <WallpaperPreview
+    v-if="selected"
+    :item="selected"
+    :items="viewerItems"
+    :saved="library.saved.includes(selected.id)"
     @request="(format, size) => library.request(selected!.id, format, size)"
-    @toggle="library.toggle(selected.id)" @open="open" @close="close"/>
+    @toggle="library.toggle(selected.id)"
+    @open="open"
+    @close="close"
+  />
 </template>
