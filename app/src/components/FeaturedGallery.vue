@@ -6,7 +6,7 @@ import { slideClock } from '../clock'
 import { useReducedMotion } from '../motion'
 import Fade from 'embla-carousel-fade'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, Sparkles } from '@lucide/vue'
-import { artworks, slug, type Wallpaper } from '../catalog'
+import { featured, type Wallpaper } from '../catalog'
 import FavoriteButton from './FavoriteButton.vue'
 
 const props = defineProps<{ saved: number[]; previewing: boolean }>()
@@ -17,7 +17,7 @@ const reduced = useReducedMotion()
 const visibility = useDocumentVisibility()
 const paused = ref(reduced.value)
 const index = ref(0)
-const current = computed(() => artworks[index.value])
+const current = computed(() => featured[index.value])
 const hovering = ref(false)
 const keyboard = ref(false)
 const dragging = ref(false)
@@ -123,7 +123,7 @@ watch(api, (instance) => {
       <div ref="viewport" class="viewport" aria-hidden="true">
         <div class="slides">
           <div
-            v-for="(item, i) in artworks"
+            v-for="(item, i) in featured"
             :key="item.id"
             class="slide"
             :style="{
@@ -144,11 +144,11 @@ watch(api, (instance) => {
       <div class="shade"></div>
       <a
         class="theme-link glass"
-        :href="'#/collections/' + slug(current.theme)"
-        :aria-label="'Open ' + current.theme + ' collection'"
-        @click.exact.prevent="$emit('collection', current.theme)"
+        :href="'#/collections/' + current.release.slug"
+        :aria-label="'Open ' + current.release.title + ' collection'"
+        @click.exact.prevent="$emit('collection', current.release.id)"
       >
-        {{ current.theme }} <ArrowUpRight :size="16" />
+        {{ current.release.title }} <ArrowUpRight :size="16" />
       </a>
       <div class="feature-title">
         <span class="eyebrow"><Sparkles /> Featured wallpaper</span>
@@ -184,7 +184,7 @@ watch(api, (instance) => {
         <div class="position" aria-hidden="true">
           <span>{{ String(index + 1).padStart(2, '0') }}</span>
           <div class="track"><div></div></div>
-          <span>{{ String(artworks.length).padStart(2, '0') }}</span>
+          <span>{{ String(featured.length).padStart(2, '0') }}</span>
         </div>
         <button class="icon glass" aria-label="Previous wallpaper" @click="step(-1)">
           <ChevronLeft />

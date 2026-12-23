@@ -7,7 +7,14 @@ import WallpaperPreview from '../src/components/WallpaperPreview.vue'
 import { ArrowLeft, Check, TriangleAlert } from '@lucide/vue'
 
 const rows = ref<{ name: string; status: string; ok: boolean }[]>([])
-const sample = { ...artworks[0], src: '../art0.webp' }
+const sample = {
+  ...artworks[0],
+  src: '../' + artworks[0].src,
+  variants: {
+    ...artworks[0].variants,
+    download: { ...artworks[0].variants.download, url: '../' + artworks[0].variants.download.url },
+  },
+}
 const broken = { ...artworks[1], name: 'Offline sample', src: 'data:image/webp,invalid' }
 const saved = ref<number[]>([])
 const selected = ref<Wallpaper>()

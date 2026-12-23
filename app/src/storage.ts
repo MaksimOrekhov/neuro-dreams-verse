@@ -1,5 +1,5 @@
 import { reactive, ref, toRefs, watch } from 'vue'
-import { artworks, themes } from './catalog.ts'
+import { artworks, releases } from './catalog.ts'
 import type { Folder, RequestEntry } from './library'
 
 const versionKey = 'ndv.version'
@@ -59,7 +59,7 @@ function validate(data: Record<string, unknown>) {
     collections: [
       ...new Set(
         list(data.collections).filter((name): name is string =>
-          themes.some((theme) => theme === name),
+          releases.some((release) => release.id === name),
         ),
       ),
     ],

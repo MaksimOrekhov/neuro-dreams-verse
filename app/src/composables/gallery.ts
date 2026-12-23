@@ -12,7 +12,7 @@ function createGallery() {
   const { page, scope, collection, query, filter, criteria } = nav
   const term = computed(() => query.value.trim().toLowerCase())
   const home = computed(() => page.value === 'Home' && !term.value && filter.value === 'All')
-  const volume = computed(() => volumes.find((v) => v.name === collection.value))
+  const volume = computed(() => volumes.find((v) => v.id === collection.value))
   const matching = computed(() => searchVolumes(term.value))
   const folder = computed(() => library.folders.find((f) => f.id === scope.value))
   const view = computed(
@@ -23,17 +23,26 @@ function createGallery() {
   )
   const pool = computed(() => {
     const source =
-      page.value === 'Favorites' ? ids.value.flatMap((id) => byId.get(id) ?? []) : artworks
+      page.value === 'Favorites'
+        ? ids.value.flatMap((id) => byId.get(id) ?? [])
+        : (volume.value?.works ?? artworks)
     const words = term.value.split(/\s+/)
     return source.filter((item) => {
-      const text = [item.name, item.theme, item.light, item.hair, ...item.palette]
+      const text = [item.name, ...item.tags, item.theme, item.light, item.hair, ...item.palette]
         .join(' ')
         .toLowerCase()
       return words.every((word) => text.includes(word))
     })
   })
   const visible = computed(() =>
-    view.value === 'downloads' ? pool.value : results(pool.value, filter.value, criteria.value),
+    view.value === 'downloads'
+      ? pool.value
+      : results(
+          pool.value,
+          filter.value,
+          criteria.value,
+          page.value === 'Favorites' ? 'personal' : volume.value ? 'release' : 'catalog',
+        ),
   )
   const log = computed(() => matchingRequests(library.requests, visible.value))
   const placeholder = computed(() => {
@@ -46,7 +55,7 @@ function createGallery() {
             : 'favorites'
       return 'Search ' + (folder.value?.name || label) + '…'
     }
-    if (collection.value) return 'Search in ' + collection.value + '…'
+    if (volume.value) return 'Search in ' + volume.value.name + '…'
     return page.value === 'Collections' ? 'Search collections…' : 'Search wallpapers…'
   })
   return {

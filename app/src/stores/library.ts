@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, shallowRef } from 'vue'
-import { artworks } from '../catalog.ts'
+import { byId } from '../catalog.ts'
 import { record, type RequestEntry } from '../library.ts'
 import { useLibraryActions, type FolderEdit } from '../libraryActions.ts'
 import { useLibraryStorage, type StorageAccess } from '../storage.ts'
 
-export const byId = new Map(artworks.map((item) => [item.id, item]))
+export { byId }
 
 export function defineLibraryStore(access?: () => StorageAccess) {
   return defineStore('library', () => {

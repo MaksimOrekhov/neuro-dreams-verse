@@ -1,0 +1,28 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { roles, validateManifest, type Manifest } from '../src/content/schema.ts'
+
+export function validateAssets(data: Manifest, root: string) {
+  validateManifest(data)
+  const seen = new Set<string>()
+  for (const work of data.works) {
+    for (const role of roles) {
+      const file = work.variants[role]
+      if (seen.has(file.url)) continue
+      seen.add(file.url)
+      const bytes = readFileSync(join(root, file.url))
+      // V1 accepts lossy, single-image VP8 WebP files.
+      if (
+        bytes.length !== file.bytes ||
+        bytes.length < 30 ||
+        bytes.toString('latin1', 0, 4) !== 'RIFF' ||
+        bytes.readUInt32LE(4) + 8 !== file.bytes ||
+        bytes.toString('latin1', 8, 16) !== 'WEBPVP8 ' ||
+        bytes.readUIntLE(23, 3) !== 0x2a019d ||
+        (bytes.readUInt16LE(26) & 16383) !== file.width ||
+        (bytes.readUInt16LE(28) & 16383) !== file.height
+      )
+        throw new Error('Invalid WebP metadata: ' + file.url)
+    }
+  }
+}

@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { Check, Download, ImageOff, RotateCw, Eye } from '@lucide/vue'
 import type { Wallpaper } from '../catalog'
 import FavoriteButton from '../components/FavoriteButton.vue'
-defineProps<{
+const props = defineProps<{
   item: Wallpaper
   saved: boolean
   catalog?: boolean
@@ -14,9 +14,8 @@ defineEmits<{ open: []; toggle: []; request: [] }>()
 const state = ref<'pending' | 'ready' | 'failed'>('pending')
 const dimensions = ref('')
 const attempt = ref(0)
-function loaded(event: Event) {
-  const img = event.target as HTMLImageElement
-  dimensions.value = img.naturalWidth + ' × ' + img.naturalHeight
+function loaded() {
+  dimensions.value = props.item.size.width + ' × ' + props.item.size.height
   state.value = 'ready'
 }
 function retry() {
@@ -42,8 +41,8 @@ function retry() {
       @click="$emit('open')"
     >
       <img
-        :src="item.src + (attempt ? '?retry=' + attempt : '')"
-        alt=""
+        :src="item.variants.thumb.url + (attempt ? '?retry=' + attempt : '')"
+        :alt="item.alt"
         loading="lazy"
         @load="loaded"
         @error="state = 'failed'"
@@ -61,7 +60,7 @@ function retry() {
       }}</small>
       <a
         v-if="!selecting && state === 'ready'"
-        :href="item.src"
+        :href="item.variants.download.url"
         :download="item.name + '.webp'"
         :title="'Download WebP · ' + dimensions + ' px'"
         :aria-label="'Download ' + item.name + ' · WebP · ' + dimensions + ' px'"

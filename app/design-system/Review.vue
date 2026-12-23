@@ -97,7 +97,15 @@ async function copy(name: string) {
     notify('Color value: ' + colors.value[name])
   }
 }
-const works = artworks.map((a) => ({ ...a, src: '../' + a.src }))
+const works = artworks.map((a) => ({
+  ...a,
+  src: '../' + a.src,
+  variants: {
+    ...a.variants,
+    thumb: { ...a.variants.thumb, url: '../' + a.variants.thumb.url },
+    download: { ...a.variants.download, url: '../' + a.variants.download.url },
+  },
+}))
 const selected = ref<Wallpaper>()
 const favorites = ref<number[]>([1])
 function toggle(n: number) {

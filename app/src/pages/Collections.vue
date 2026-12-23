@@ -17,10 +17,10 @@ const { matching, library, query, navigate } = useGallery()
     <div v-else class="volumes">
       <CollectionCover
         v-for="volume in matching"
-        :key="volume.name"
+        :key="volume.id"
         :volume="volume"
-        :saved="library.bookmarks.includes(volume.name)"
-        @open="navigate('Collections', volume.name)"
+        :saved="library.bookmarks.includes(volume.id)"
+        @open="navigate('Collections', volume.id)"
       />
     </div>
   </section>

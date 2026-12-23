@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ArrowUpRight, Heart, SearchX } from '@lucide/vue'
-import { slug } from '../catalog'
 import { useGallery } from '../composables/gallery'
 import { byId } from '../stores/library'
 import GalleryHeading from '../components/GalleryHeading.vue'
@@ -26,7 +25,7 @@ const {
 const selecting = ref(false)
 const picked = ref<number[]>([])
 const pinned = computed(() =>
-  matching.value.filter((volume) => library.bookmarks.includes(volume.name)),
+  matching.value.filter((volume) => library.bookmarks.includes(volume.id)),
 )
 const downloads = computed(() => view.value === 'downloads')
 const emptyMessage = computed(() => {
@@ -64,17 +63,18 @@ watch([view, query, filter, criteria], () => {
     <nav v-if="!view && pinned.length && !selecting" class="pins" aria-label="Saved collections">
       <a
         v-for="volume in pinned"
-        :key="volume.name"
-        :href="'#/collections/' + slug(volume.name)"
-        @click.exact.prevent="navigate('Collections', volume.name)"
+        :key="volume.id"
+        :href="'#/collections/' + volume.slug"
+        @click.exact.prevent="navigate('Collections', volume.id)"
       >
-        <img :src="volume.cover.src" alt="" />{{ volume.name }} <ArrowUpRight :size="16" />
+        <img :src="volume.cover.variants.thumb.url" alt="" />{{ volume.name }}
+        <ArrowUpRight :size="16" />
       </a>
     </nav>
     <template v-if="downloads">
       <div class="request-log">
         <button v-for="(r, i) in log" :key="r.time + '-' + i" @click="open(byId.get(r.id)!)">
-          <img :src="byId.get(r.id)?.src" alt="" />
+          <img :src="byId.get(r.id)?.variants.thumb.url" alt="" />
           <span
             >{{ byId.get(r.id)?.name
             }}<small>{{ r.format }} · {{ r.width }} × {{ r.height }}</small></span

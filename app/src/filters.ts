@@ -40,7 +40,12 @@ export function encodeCriteria(args: URLSearchParams, c: Criteria) {
   if (c.hair) args.set('hair', key(c.hair))
   if (c.sort !== sorts[0]) args.set('sort', key(c.sort))
 }
-export function results(pool: Wallpaper[], tag: string, c: Criteria) {
+export function results(
+  pool: Wallpaper[],
+  tag: string,
+  c: Criteria,
+  order: 'catalog' | 'personal' | 'release' = 'catalog',
+) {
   const list = pool.filter(
     (item) =>
       (tag === 'All' || item.theme === tag) &&
@@ -48,8 +53,14 @@ export function results(pool: Wallpaper[], tag: string, c: Criteria) {
       (!c.light || c.light === item.light) &&
       (!c.hair || c.hair === item.hair),
   )
-  // The catalog is appended in release order, oldest first.
-  if (c.sort === sorts[0]) return list.reverse()
-  if (c.sort === sorts[1]) return list
+  if (c.sort === sorts[0] || c.sort === sorts[1]) {
+    const newest = c.sort === sorts[0]
+    if (order === 'personal') return newest ? list.reverse() : list
+    return list.sort(
+      (a, b) =>
+        (a.publishedAt.localeCompare(b.publishedAt) || (order === 'release' ? 0 : a.id - b.id)) *
+        (newest ? -1 : 1),
+    )
+  }
   return list.sort((a, b) => a.name.localeCompare(b.name, 'en') * (c.sort === sorts[2] ? 1 : -1))
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowRight, ArrowUpRight, History } from '@lucide/vue'
-import { artworks, slug, type Wallpaper } from '../catalog'
+import { byId, latest, type Wallpaper } from '../catalog'
+import { featuredVolumes } from '../collections'
 import MoonCard from '../ui/MoonCard.vue'
 
 const props = defineProps<{ saved: number[]; recent: number[] }>()
@@ -11,14 +12,7 @@ defineEmits<{
   navigate: [name: string, tag?: string]
   clear: []
 }>()
-const find = (ids: number[]) =>
-  ids
-    .map((id) => artworks.find((item) => item.id === id))
-    .filter((item): item is Wallpaper => !!item)
-// Editorial order within the most recent demo batch.
-const releases = find([4, 5, 6, 7])
-const featured = find([1, 2])
-const history = computed(() => find(props.recent))
+const history = computed(() => props.recent.flatMap((id) => byId.get(id) ?? []))
 </script>
 
 <template>
@@ -33,7 +27,7 @@ const history = computed(() => find(props.recent))
       </div>
       <div class="releases">
         <MoonCard
-          v-for="item in releases"
+          v-for="item in latest"
           :key="item.id"
           :item="item"
           :saved="saved.includes(item.id)"
@@ -55,17 +49,23 @@ const history = computed(() => find(props.recent))
       </div>
       <div class="posters">
         <a
-          v-for="item in featured"
+          v-for="item in featuredVolumes"
           :key="item.id"
-          :href="'#/collections/' + slug(item.theme)"
-          :style="{ '--tint': item.tint }"
-          @click.exact.prevent="$emit('navigate', 'Collections', item.theme)"
+          :href="'#/collections/' + item.slug"
+          :style="{ '--tint': item.cover.tint }"
+          @click.exact.prevent="$emit('navigate', 'Collections', item.id)"
         >
-          <img loading="lazy" :src="item.src" :style="{ objectPosition: item.landscape }" alt="" />
+          <img
+            loading="lazy"
+            :src="item.cover.variants.thumb.url"
+            :style="{ objectPosition: item.cover.landscape }"
+            alt=""
+          />
           <span class="eyebrow"
-            >{{ artworks.filter((w) => w.theme === item.theme).length }} wallpapers</span
+            >{{ item.works.length }}
+            {{ item.works.length === 1 ? 'wallpaper' : 'wallpapers' }}</span
           >
-          <strong>{{ item.theme }}</strong>
+          <strong>{{ item.name }}</strong>
           <ArrowUpRight />
         </a>
       </div>
@@ -80,7 +80,7 @@ const history = computed(() => find(props.recent))
       </div>
       <div class="history">
         <button v-for="item in history" :key="item.id" @click="$emit('preview', item)">
-          <img :src="item.src" loading="lazy" alt="" />
+          <img :src="item.variants.thumb.url" loading="lazy" alt="" />
           <span
             >{{ item.name }}<small>{{ item.theme }}</small></span
           >
