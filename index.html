@@ -2,25 +2,38 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NeuroDreamsVerse · Fantasy wallpapers</title>
+<link rel="icon" href="./logo.svg"><title>NeuroDreamsVerse · Fantasy wallpapers</title>
 <meta name="theme-color" content="#100e17">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=20">
 <script defer src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
-<script defer src="./app.js"></script>
+<script defer src="./app.js?v=20"></script>
 <body>
 <svg style="display:none"><symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3 12C-3 5 6-1 12 6 18-1 27 5 21 12Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol></svg>
-<div id="app" v-cloak><main :class="mode">
-<header><strong><i>✦</i> NeuroDreams<span>Verse</span></strong>
-<button class="saved" :aria-pressed="saved" @click="saved=!saved;filter='All'"><svg><use href="#heart"/></svg> Saved {{likes.length}}</button></header>
-<section v-if="mode!='B'&&!saved" class="hero" :style="{'--art':'url('+src(current)+')'}">
-<div class="copy">
-<small>{{mode=='A'?'Featured wallpaper':'Wallpaper spotlight'}}</small>
-<h1>{{names[current]}}</h1>
-<button class="primary" @click="open(current)">Preview <b>↗</b></button>
+<div id="app" v-cloak :class="{compact}">
+<header>
+<a href="#Home" class="brand" @click="reset"><img src="./logo.svg" alt=""><strong>NeuroDreams<span>Verse</span></strong></a>
+<button class="shrink" @click="compact=!compact" :aria-label="compact?'Expand sidebar':'Collapse sidebar'"><icon name="panel"/></button>
+<button class="find" aria-label="Search" @click="searching=!searching;query=''"><icon name="search"/></button>
+</header>
+<aside>
+<a v-for="name in pages" :href="'#'+name" @click="reset" :title="name" :aria-label="name" :aria-current="page===name?'page':null"><icon :name="name"/><span>{{name}}</span></a>
+</aside>
+<main>
+<div class="top">
+<b>{{page}}</b>
+<div class="search" :class="{active:searching}"><icon name="search"/><input type="search" v-model="query" aria-label="Search wallpapers" placeholder="Search wallpapers…"></div>
 </div>
+<section v-if="page==='Home'&&!query" class="hero" :class="{moon:!current}" :style="{'--art':'url('+src(current)+')'}">
+<div><small>✦ &nbsp; Featured wallpaper</small>
+<h1>{{names[current]}}</h1>
+<button class="primary" @click="open(current)">Preview &nbsp; ↗</button></div>
 <div class="controls"><button aria-label="Previous wallpaper" @click="step(-1)">‹</button>0{{current+1}} / 08<button aria-label="Next wallpaper" @click="step(1)">›</button></div>
 </section>
-<h2>{{saved?'Saved wallpapers':mode=='B'?'Wallpapers':'Explore'}} <sup>{{visible.length}}</sup></h2>
+<h2>{{query?'Search results':page==='Home'?'Explore':page}} <sup v-if="page!=='Collections'||query">{{visible.length}}</sup></h2>
+<section class="sets" v-if="page==='Collections'&&!query">
+<a v-for="(tag,i) in tags.slice(1)" href="#Wallpapers" @click.prevent="collection(tag)"><img v-for="n in visible.filter(n=>themes[n]===i+1)" :src="src(n)" alt=""><span>{{tag}} ↗</span></a>
+</section>
+<template v-else>
 <nav><button v-for="tag in tags" :aria-pressed="filter==tag" @click="filter=tag">{{tag}}</button></nav>
 <section class="grid">
 <article v-for="n in visible" :key="n">
@@ -28,8 +41,8 @@
 <button class="heart" :aria-label="'Save '+names[n]" :aria-pressed="likes.includes(n)" @click="like(n)"><svg><use href="#heart"/></svg></button>
 </article>
 </section>
-<p v-if="!visible.length">No saved wallpapers here yet. Tap the heart on a wallpaper to save it on this device.</p>
-<footer>Design <a v-for="m in ['A','B','C']" :href="'?design='+m" :aria-current="mode==m?'page':null">{{m}}</a></footer>
+<p v-if="!visible.length">{{saved&&!likes.length?'Tap the heart on any wallpaper to save it here.':'No matches. Try another theme or search term.'}}</p>
+</template>
 <dialog ref="preview" @close="selected=null" aria-label="Wallpaper preview">
 <template v-if="selected!==null">
 <div class="screen"><img :src="src(selected)" alt="" :style="{objectPosition:position+'% center'}"><time v-if="clock">09:41</time></div>
