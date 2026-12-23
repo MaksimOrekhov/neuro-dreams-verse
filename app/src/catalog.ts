@@ -6,13 +6,14 @@ export type Wallpaper = Traits & {
   theme: Theme
   name: string
   src: string
+  size: {width:number,height:number}
   tint: string
   portrait: string
   landscape: string
 }
 
-function wallpaper(id: number, name: string, theme: Theme, tint: string, portrait: string, landscape: string, traits: Traits): Wallpaper {
-  return { ...traits, id, portrait, landscape, name, theme, tint, src: './art' + id + '.webp' }
+function wallpaper(id: number, name: string, theme: Theme, tint: string, portrait: string, landscape: string, traits: Traits, size={width:617,height:617}): Wallpaper {
+  return { ...traits, size, id, portrait, landscape, name, theme, tint, src: './art' + id + '.webp' }
 }
 
 export const artworks = [

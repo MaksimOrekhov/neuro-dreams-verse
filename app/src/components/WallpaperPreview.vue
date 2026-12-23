@@ -19,7 +19,7 @@ const mode=ref('Lock')
 const ratios=[19.5,20,16,18]
 const tall=ref(ratios[0])
 const ratio=computed(()=>9/tall.value)
-const source=ref({width:1,height:1})
+const source=ref(props.item.size)
 const crop=ref(frame(source.value,ratio.value))
 const center={x:.5,y:.5}
 const pointers=new Map<number,Point>()
@@ -36,13 +36,16 @@ function reset(){
 watch(tall,reset)
 watch(()=>props.item.id,()=>{
   message.value=''
+  source.value=props.item.size
   ready.value=failed.value=false
   reset()
 })
 function loaded(){
   const img=image.value!
-  source.value={width:img.naturalWidth,height:img.naturalHeight}
-  reset()
+  if(img.naturalWidth!==source.value.width||img.naturalHeight!==source.value.height){
+    source.value={width:img.naturalWidth,height:img.naturalHeight}
+    reset()
+  }
   ready.value=true
   // Warm only the adjacent wallpapers after the current image has loaded.
   const n=list.value.length
@@ -172,10 +175,10 @@ onBeforeUnmount(()=>modal.value?.close())
         </div>
         <p><Move :size="14"/> Drag to reposition · Overlays stay off downloads</p>
         <div class="actions">
-          <button class="primary" :disabled="!ready" @click="download()"><Download/> Download JPG <small :class="{pending:!ready}">{{crop.width}} × {{crop.height}}</small></button>
+          <button class="primary" :disabled="!ready" @click="download()"><Download/> Download JPG <small>{{crop.width}} × {{crop.height}}</small></button>
           <button v-if="canSend" class="icon glass" aria-label="Share cropped JPG" @click="download(true)" :disabled="!ready"><Share/></button>
         </div>
-        <a :href="ready ? item.src : undefined" :aria-disabled="!ready" :download="item.name+'.webp'"><Download :size="16"/> Original WebP <span :class="{pending:!ready}">· {{source.width}} × {{source.height}}</span></a>
+        <a :href="item.src" :download="item.name+'.webp'"><Download :size="16"/> Original WebP <span>· {{source.width}} × {{source.height}}</span></a>
       </div>
     </div>
   </dialog>
@@ -212,8 +215,6 @@ p{color:var(--muted);font-size:clamp(10px,3vw,12px);margin:2px 0 14px;gap:5px}
 .primary{flex:1;padding:0 8px;gap:8px;font-size:13px}
 .primary small{font-size:11px;font-weight:550;width:64px}
 .primary small,.tools a span{font-variant-numeric:tabular-nums;white-space:nowrap}
-.pending{visibility:hidden}
-.tools a[aria-disabled=true]{cursor:default}
 .actions button:disabled{opacity:1}
 .tools a{min-height:42px;color:var(--accent);font-size:13px}
 button:disabled{opacity:.45;cursor:default}
