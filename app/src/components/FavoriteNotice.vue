@@ -19,23 +19,24 @@ defineExpose({announce})
 </script>
 <template>
   <ToastProvider :duration="5000">
-    <ToastRoot v-model:open="open" :key="version" class="notice">
+    <ToastRoot v-model:open="open" :key="version" class="ndv-notice">
       <Heart :fill="saved?'currentColor':'none'" :size="18"/>
       <ToastTitle>{{ name }} {{ saved?'saved':'removed' }}</ToastTitle>
       <ToastAction alt-text="Undo favorite change" @click="undo()"><Undo2 :size="15"/>Undo</ToastAction>
       <ToastClose class="icon" aria-label="Dismiss notification"><X/></ToastClose>
     </ToastRoot>
-    <ToastViewport class="notices" label="Favorites notifications"/>
+    <Teleport to="body"><ToastViewport class="ndv-notices" label="Favorites notifications"/></Teleport>
   </ToastProvider>
 </template>
-<style scoped>
-.notices {position:fixed;z-index:10;bottom:calc(78px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);list-style:none;padding:0;margin:0;width:min(410px,100% - 24px);pointer-events:none}
-.notice {pointer-events:auto;display:flex;align-items:center;gap:10px;padding:7px 5px 7px 16px;font-size:14px;color:var(--text);border:1px solid var(--line);border-radius:var(--radius);background:#211d30f5;box-shadow:0 12px 40px #0006;backdrop-filter:blur(16px)}
-.notice>svg {color:#ffabc8}
-.notice button:first-of-type {display:flex;align-items:center;gap:5px;margin-left:auto;color:var(--accent);min-height:44px;font-weight:650}
-.notice[data-state=open] {animation:notice-in var(--motion)}
-.notice[data-state=closed] {animation:notice-in var(--fast) reverse}
-.notice[data-swipe=move] {transform:translateX(var(--reka-toast-swipe-move-x))}
-@keyframes notice-in {from {opacity:0;transform:translateY(12px)}}
-@media(min-width:800px){.notices{left:auto;right:24px;bottom:24px;transform:none}}
+<style>
+/* Reka forwards classes to nested elements without the parent scope attribute. */
+.ndv-notices {position:fixed;z-index:10;bottom:calc(78px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);list-style:none;padding:0;margin:0;width:min(410px,calc(100% - 24px));pointer-events:none}
+.ndv-notice {pointer-events:auto;list-style:none;display:flex;align-items:center;gap:10px;padding:7px 5px 7px 16px;font-size:14px;color:var(--text);border:1px solid var(--line);border-radius:var(--radius);background:#211d30f5;box-shadow:0 12px 40px #0006;backdrop-filter:blur(16px)}
+.ndv-notice>svg {color:#ffabc8}
+.ndv-notice button:first-of-type {flex-shrink:0;display:flex;align-items:center;gap:5px;margin-left:auto;color:var(--accent);min-height:44px;font-weight:650}
+.ndv-notice[data-state=open] {animation:ndv-notice-in var(--motion)}
+.ndv-notice[data-state=closed] {animation:ndv-notice-in var(--fast) reverse}
+.ndv-notice[data-swipe=move] {transform:translateX(var(--reka-toast-swipe-move-x))}
+@keyframes ndv-notice-in {from {opacity:0;transform:translateY(12px)}}
+@media(min-width:800px){.ndv-notices{left:auto;right:24px;bottom:24px;transform:none}}
 </style>
