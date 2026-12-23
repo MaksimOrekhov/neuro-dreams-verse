@@ -1,21 +1,22 @@
 <script setup lang="ts">
-import { useLocalStorage } from '@vueuse/core'
-import { House, Images, Layers3, Heart, ChevronsLeft, ChevronsRight, Search, X } from '@lucide/vue'
+import { useLocalStorage, useMediaQuery } from '@vueuse/core'
+import { House, Images, Layers3, Heart, ChevronsLeft, ChevronsRight, Search, ArrowLeft } from '@lucide/vue'
 defineProps<{ page: string, searching: boolean, count: number }>()
 defineEmits<{ navigate: [name: string], search: [] }>()
 const compact = useLocalStorage('ndv.compact', false)
+const tablet = useMediaQuery('(min-width:800px) and (max-width:1199px)')
 const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favorites: Heart }
 </script>
 
 <template>
-  <div class="rail" :class="{ compact }">
+  <div class="rail" :class="{ compact: tablet||compact, searching }">
     <header>
-      <a class="brand" href="#Home" aria-label="NeuroDreamsVerse" @click="$emit('navigate','Home')">
+      <a class="brand" href="#/home" aria-label="NeuroDreamsVerse" @click.exact.prevent="$emit('navigate','Home')">
         <img src="/logo.svg" alt="">
         <strong>NeuroDreams<span>Verse</span></strong>
       </a>
       <button class="icon mobile" :aria-label="searching?'Close search':'Search'" @click="$emit('search')">
-        <X v-if="searching"/><Search v-else/>
+        <ArrowLeft v-if="searching"/><Search v-else/>
       </button>
       <button class="icon fold" :aria-label="compact?'Expand sidebar':'Collapse sidebar'"
         :aria-expanded="!compact" aria-controls="sections" @click="compact=!compact">
@@ -24,8 +25,8 @@ const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favori
     </header>
     <nav id="sections" aria-label="Main navigation">
       <div class="eyebrow">Library</div>
-      <a v-for="(icon,name) in sections" :key="name" :href="'#'+name" :aria-label="name"
-         :title="name" :aria-current="page===name?'page':undefined" @click="$emit('navigate',name)">
+      <a v-for="(icon,name) in sections" :key="name" :href="'#/'+name.toLowerCase()" :aria-label="name"
+         :title="name" :aria-current="page===name?'page':undefined" @click.exact.prevent="$emit('navigate',name)">
         <component :is="icon"/><span>{{name}}</span>
         <small v-if="name==='Favorites' && count">{{count}}</small>
       </a>
@@ -48,7 +49,7 @@ nav {
 nav a {color:var(--muted);flex:1;position:relative;flex-direction:column;gap:6px;justify-content:center;min-height:66px;font-size:11px;font-weight:500;transition:background var(--motion),color var(--motion)}
 nav a[aria-current] {color:var(--accent)}
 nav a[aria-current] svg {filter:drop-shadow(0 0 8px #bd9eff80);fill:#ac8bff24}
-@media(min-width:960px){
+@media(min-width:800px){
   .mobile {display:none}
   .rail {
     position:sticky;top:0;width:254px;flex-shrink:0;height:100dvh;
@@ -82,5 +83,14 @@ nav a[aria-current] svg {filter:drop-shadow(0 0 8px #bd9eff80);fill:#ac8bff24}
   .compact::before {opacity:0}
   .compact strong,.compact nav span,.compact small,.compact .eyebrow {display:none}
   .compact .brand img {margin-left:1px}
+}
+@media(min-width:800px) and (max-width:1199px){
+  .fold {display:none}
+}
+@media(max-width:799px){
+  .searching .brand {visibility:hidden}
+  .searching header {justify-content:flex-end}
+  .searching .mobile {position:absolute;left:var(--gutter);top:14px}
+  nav a[aria-current]::before {content:'';position:absolute;top:0;width:32px;height:2px;background:var(--accent);border-radius:8px}
 }
 </style>

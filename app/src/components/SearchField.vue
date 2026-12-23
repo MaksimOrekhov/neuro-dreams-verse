@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Search, X } from '@lucide/vue'
+defineProps<{placeholder?:string}>()
 const value = defineModel<string>({required:true})
 const field = ref<HTMLInputElement>()
 function focus(){ field.value?.focus() }
@@ -10,7 +11,7 @@ defineExpose({ focus })
   <div class="search" role="search">
     <Search/>
     <input ref="field" v-model="value" type="search" autocomplete="off" spellcheck="false"
-      aria-label="Search wallpapers" placeholder="Search wallpapers…" @keydown.esc="value=''">
+       :aria-label="placeholder || 'Search wallpapers'" :placeholder="placeholder || 'Search wallpapers…'" @keydown.esc="value=''">
     <button v-if="value" class="icon" aria-label="Clear search" @click="value='';focus()"><X/></button>
   </div>
 </template>
@@ -25,5 +26,5 @@ defineExpose({ focus })
 input::placeholder {color:#ada6bf}
 input::-webkit-search-cancel-button {appearance:none}
 svg {width:18px;height:18px}
-@media(min-width:960px){.search{width:326px}.search input{font-size:14px}}
+@media(min-width:800px){.search{width:326px}.search input{font-size:14px}}
 </style>

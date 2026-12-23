@@ -1,10 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { SliderRange, SliderRoot, SliderThumb, SliderTrack, SwitchRoot, SwitchThumb } from 'reka-ui'
-import { Clock3, Download, MoveHorizontal, X } from '@lucide/vue'
+import { Clock3, Download, MoveHorizontal, Link2, X } from '@lucide/vue'
+import {slug} from '../navigation'
 import type { Wallpaper } from '../catalog'
 
-const props = defineProps<{ item: Wallpaper }>()
+const props = defineProps<{ item: Wallpaper, shareable?:boolean }>()
+const shared = ref('')
+async function share(){
+  const url = new URL(location.pathname,location.origin)
+  url.hash = '/wallpapers?art='+slug(props.item.name)
+  try {
+    await navigator.clipboard.writeText(url.href)
+    shared.value = 'Link copied'
+  } catch {
+    shared.value = url.href
+  }
+}
 const emit = defineEmits<{ close: [] }>()
 const modal = ref<HTMLDialogElement>()
 const image = ref<HTMLImageElement>()
@@ -60,6 +72,8 @@ function download() {
       </div>
       <div class="tools">
         <p class="theme">{{ item.theme }}</p>
+        <button v-if="shareable" class="icon share" aria-label="Copy wallpaper link" title="Copy wallpaper link" @click="share"><Link2 :size="19"/></button>
+        <p v-if="shared" role="status" class="shared">{{shared}}</p>
         <h2 id="wallpaper-title">{{ item.name }}</h2>
         <div class="row">
           <label for="lock-clock"><Clock3 :size="17" /> Show clock</label>
@@ -107,6 +121,8 @@ dialog::backdrop { background: #07060ec9; backdrop-filter: blur(16px) }
   align-items: center;
   gap: 18px;
 }
+.share {position:absolute;top:10px;left:10px}
+.shared {font-size:13px;color:var(--accent);overflow-wrap:anywhere;user-select:all}
 .dismiss { position: absolute; top: 10px; right: 10px; z-index: 1 }
 .device {
   position: relative;

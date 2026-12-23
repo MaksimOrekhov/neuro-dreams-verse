@@ -67,7 +67,11 @@ svg.lucide {flex-shrink:0;stroke-width:1.75}
 #app {min-height:100svh}
 main {min-width:0;width:100%;margin-inline:auto;max-width:1380px;padding:0 var(--gutter) calc(92px + env(safe-area-inset-bottom))}
 .top,.top .eyebrow {display:none}
-.top.searching {display:block;margin-bottom:16px}
+.crumb {display:inline-flex;align-items:center;color:var(--accent);min-height:44px;font-size:14px;margin-bottom:8px}
+@media(max-width:799px){
+  .top.searching {display:block;position:absolute;top:12px;left:calc(var(--gutter) + 48px);right:var(--gutter);animation:reveal var(--motion)}
+  html {scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+}
 .feature + .library {margin-top:24px}
 .heading {display:flex;align-items:center;gap:12px;margin-bottom:12px;min-height:44px}
 .heading h2 {margin:0;font:500 36px/1 var(--serif);letter-spacing:-.03em}
@@ -119,7 +123,7 @@ article .favorite svg {width:18px;height:18px}
   .feature + .library {margin-top:32px}
   .tile span {padding:70px 20px 20px}
 }
-@media(min-width:960px) {
+@media(min-width:800px) {
   :root {--gutter:clamp(32px,3.2vw,58px)}
   #app {display:flex}
   main {padding-bottom:60px}
