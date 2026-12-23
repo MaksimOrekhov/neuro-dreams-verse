@@ -8,6 +8,10 @@ function focus() {
   field.value?.focus()
 }
 defineExpose({ focus })
+function clear() {
+  value.value = ''
+  focus()
+}
 </script>
 <template>
   <div class="search" role="search">
@@ -22,15 +26,7 @@ defineExpose({ focus })
       :placeholder="placeholder || 'Search wallpapers…'"
       @keydown.esc="value = ''"
     />
-    <button
-      v-if="value"
-      class="icon"
-      aria-label="Clear search"
-      @click="
-        value = ''
-        focus()
-      "
-    >
+    <button v-if="value" class="icon" aria-label="Clear search" @click="clear">
       <X />
     </button>
   </div>

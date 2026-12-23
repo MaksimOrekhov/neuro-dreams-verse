@@ -143,6 +143,28 @@ function reset() {
   query.value = ''
   gallery.value = 'Wallpapers'
 }
+function chooseTheme(name: string) {
+  reset()
+  theme.value = name
+}
+function resetSort() {
+  reset()
+  sort.value = 'Featured'
+}
+function showSaved() {
+  reset()
+  gallery.value = 'Favorites'
+}
+function clearDemo() {
+  favorites.value = []
+  dialog.value = false
+  notify('Demo favorites cleared')
+}
+function applyTheme() {
+  chooseTheme(pending.value)
+  sheet.value = false
+  locationToGallery()
+}
 </script>
 
 <template>
@@ -152,9 +174,9 @@ function reset() {
         <a href="../" class="brand"><img src="/logo.svg" alt="" />NeuroDreams<span>Verse</span></a>
         <a href="../" class="back"><ArrowLeft :size="16" /> Gallery</a>
       </header>
-      <div class="cover">
+      <div class="cover" role="region" aria-labelledby="kit-title">
         <div class="eyebrow"><Sparkles /> Design system &nbsp; / &nbsp; 01</div>
-        <h1>Moonlight</h1>
+        <h1 id="kit-title">Moonlight</h1>
         <p>Color, type and interaction for the NeuroDreamsVerse wallpaper gallery.</p>
         <a class="primary" href="#gallery">Try the gallery <ArrowUpRight /></a>
       </div>
@@ -170,7 +192,7 @@ function reset() {
         >
       </div>
     </nav>
-    <div class="wrap">
+    <div class="wrap" role="main">
       <section id="foundations">
         <h2><i>01</i> Foundations</h2>
         <h3>Color palette</h3>
@@ -179,11 +201,11 @@ function reset() {
           <button
             v-for="name in palette"
             :key="name"
-            :aria-label="'Copy ' + name"
+            :aria-label="'Copy ' + name + ' ' + colors[name]"
             @click="copy(name)"
           >
             <span :style="{ background: 'var(--' + name + ')' }"><Copy :size="15" /></span>
-            {{ name }}<code>{{ colors[name] }}</code>
+            {{ name }}<code>{{ ' ' + colors[name] }}</code>
           </button>
         </div>
         <div class="pair">
@@ -285,14 +307,7 @@ function reset() {
             >
           </TabsList>
           <TabsContent value="Collections" class="sets">
-            <button
-              v-for="name in themes"
-              :key="name"
-              @click="
-                reset()
-                theme = name
-              "
-            >
+            <button v-for="name in themes" :key="name" @click="chooseTheme(name)">
               <img
                 v-for="work in works.filter((w) => w.theme === name)"
                 :key="work.id"
@@ -317,21 +332,10 @@ function reset() {
                 /></DropdownMenuTrigger>
                 <DropdownMenuPortal
                   ><DropdownMenuContent class="moon-pop" align="end" :side-offset="6">
-                    <DropdownMenuItem
-                      class="moon-option"
-                      @select="
-                        reset()
-                        sort = 'Featured'
-                      "
+                    <DropdownMenuItem class="moon-option" @select="resetSort"
                       >Reset filters</DropdownMenuItem
                     >
-                    <DropdownMenuItem
-                      class="moon-option"
-                      @select="
-                        gallery = 'Favorites'
-                        theme = 'All'
-                        query = ''
-                      "
+                    <DropdownMenuItem class="moon-option" @select="showSaved"
                       >Show saved</DropdownMenuItem
                     >
                   </DropdownMenuContent></DropdownMenuPortal
@@ -383,14 +387,7 @@ function reset() {
             >
               <template #trigger><MoonButton variant="secondary">Open dialog</MoonButton></template>
               <div class="row">
-                <MoonButton
-                  variant="danger"
-                  @click="
-                    favorites = []
-                    dialog = false
-                    notify('Demo favorites cleared')
-                  "
-                  >Clear favorites</MoonButton
+                <MoonButton variant="danger" @click="clearDemo">Clear favorites</MoonButton
                 ><MoonButton variant="quiet" @click="dialog = false">Cancel</MoonButton>
               </div>
             </MoonOverlay>
@@ -407,15 +404,7 @@ function reset() {
               >
               <MoonSelect v-model="pending" label="Choose theme" :options="['All', ...themes]" />
               <div class="row">
-                <MoonButton
-                  @click="
-                    reset()
-                    theme = pending
-                    sheet = false
-                    locationToGallery()
-                  "
-                  >View wallpapers</MoonButton
-                >
+                <MoonButton @click="applyTheme">View wallpapers</MoonButton>
               </div>
             </MoonOverlay>
             <MoonButton variant="secondary" @click="notify('This is a sample notification')"
@@ -432,7 +421,9 @@ function reset() {
         <div class="pair">
           <div class="box">
             <div class="eyebrow">Loading · Skeleton</div>
-            <div class="bones" aria-label="Loading wallpapers"><b v-for="i in 3" :key="i"></b></div>
+            <div class="bones" role="status" aria-label="Loading wallpapers">
+              <b v-for="i in 3" :key="i"></b>
+            </div>
           </div>
           <div class="box">
             <div class="eyebrow">Empty library</div>

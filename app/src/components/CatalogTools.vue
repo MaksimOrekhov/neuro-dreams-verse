@@ -36,6 +36,10 @@ watch(mobile, () => {
 watch(expanded, (open) => {
   if (open) draft.value = { ...props.criteria }
 })
+function applyDraft() {
+  emit('apply', props.tag, draft.value)
+  expanded.value = false
+}
 </script>
 <template>
   <div class="toolbar">
@@ -69,11 +73,7 @@ watch(expanded, (open) => {
         <FilterFields v-model="draft" />
         <div class="bottom">
           <button @click="draft = { ...defaults(), sort: criteria.sort }">Reset</button>
-          <MoonButton
-            @click="
-              emit('apply', tag, draft)
-              expanded = false
-            "
+          <MoonButton @click="applyDraft"
             >Show {{ count }} {{ count === 1 ? 'result' : 'results' }}</MoonButton
           >
         </div>

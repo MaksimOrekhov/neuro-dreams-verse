@@ -67,7 +67,7 @@ const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favori
         @click.exact.prevent="$emit('navigate', name)"
       >
         <component :is="icon" /><span>{{ name }}</span>
-        <small v-if="name === 'Favorites' && count" :key="count">{{ count }}</small>
+        <small v-if="name === 'Favorites' && count" :key="count">{{ ' ' + count }}</small>
       </a>
     </nav>
   </div>
