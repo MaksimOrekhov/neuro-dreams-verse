@@ -14,8 +14,20 @@ createApp({
     const tags = ['All','Celestial','Gothic','Nature','Myth']
     const themes = [1,2,3,4,1,3,2,4]
     const pages = ['Home','Wallpapers','Collections','Favorites']
+    const dense = ref(false), start = ref(0)
+    function toggle(){
+      compact.value=!compact.value
+      try { localStorage.setItem('ndv.compact',String(compact.value)) } catch {}
+    }
+    function step(d){
+      current.value=(current.value+d+names.length)%names.length
+    }
+    function swipe(end){
+      if(Math.abs(end-start.value)>55) step(end<start.value?1:-1)
+    }
     const readPage = ()=>pages.find(p=>location.hash==='#'+p)||'Home'
     const page = ref(readPage()), compact = ref(false), searching = ref(false), query = ref('')
+    try {compact.value=localStorage.getItem('ndv.compact')==='true'} catch {}
     const saved = computed(()=>page.value==='Favorites')
     function reset(){
       filter.value='All'
@@ -62,6 +74,6 @@ createApp({
       link.click()
     }
     return {names,tags,src,current,saved,likes,filter,selected,preview,position,clock,visible,like,open,download,
-      pages,page,themes,compact,searching,query,reset,collection,step:d=>current.value=(current.value+d+8)%8}
+      pages,page,themes,compact,searching,query,reset,collection,step,dense,start,swipe,toggle}
   }
 }).mount('#app')

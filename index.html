@@ -2,42 +2,53 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="./logo.svg"><title>NeuroDreamsVerse · Fantasy wallpapers</title>
+<link rel="icon" href="./logo.svg"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600&display=swap"><title>NeuroDreamsVerse · Fantasy wallpapers</title>
 <meta name="theme-color" content="#100e17">
-<link rel="stylesheet" href="./style.css?v=22">
+<link rel="stylesheet" href="./style.css?v=31">
 <script defer src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
-<script defer src="./app.js?v=22"></script>
+<script defer src="./app.js?v=31"></script>
 <body>
 <svg style="display:none"><symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3 12C-3 5 6-1 12 6 18-1 27 5 21 12Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol></svg>
-<div id="app" v-cloak :class="{compact}">
+<div id="app" v-cloak><div class="shell" :class="{compact}">
 <header>
 <a href="#Home" class="brand" @click="reset"><img src="./logo.svg" alt=""><strong>NeuroDreams<span>Verse</span></strong></a>
-<button class="shrink" @click="compact=!compact" :aria-label="compact?'Expand sidebar':'Collapse sidebar'"><icon name="panel"></icon></button>
+<button class="shrink" @click="toggle" :aria-expanded="!compact" aria-controls="rail" :aria-label="compact?'Expand sidebar':'Collapse sidebar'"><icon name="panel"></icon></button>
 <button class="find" aria-label="Search" @click="searching=!searching;query=''"><icon name="search"></icon></button>
 </header>
-<aside>
+<aside id="rail"><small>Library</small>
 <a v-for="name in pages" :href="'#'+name" @click="reset" :title="name" :aria-label="name" :aria-current="page===name?'page':null"><icon :name="name"></icon><span>{{name}}</span></a>
-</aside>
+<svg class="sky" viewBox="0 0 240 246" aria-hidden="true">
+<defs><radialGradient id="glow"><stop stop-color="#aa85fa" stop-opacity=".28"/><stop offset="1" stop-color="#7567cc" stop-opacity="0"/></radialGradient></defs>
+<circle cx="120" cy="139" r="118" fill="url(#glow)"/>
+<g stroke="currentColor" stroke-width=".6"><circle cx="120" cy="139" r="78"/><circle cx="120" cy="139" r="71" stroke-dasharray="1 5"/><path d="M120 15V75 M120 112V239 M4 185Q185 45 228 115T10 171"/></g>
+<path fill="currentColor" d="M120 43Q122 59 132 61Q122 62 120 79Q118 62 108 61Q118 59 120 43 M127 111A28 28 0 1 0 147 149A26 26 0 0 1 127 111"/>
+<circle v-for="i in 30" :cx="(i*83)%231" :cy="(i*i*31)%243" :r="i%3*.45+.45" fill="currentColor"/>
+</svg></aside>
 <main>
 <div class="top">
-<b>{{page}}</b>
+<small>✦ &nbsp; {{page==='Home'?'The gallery':page}}</small>
 <div class="search" :class="{active:searching}"><icon name="search"></icon><input type="search" v-model="query" aria-label="Search wallpapers" placeholder="Search wallpapers…"></div>
 </div>
-<section v-if="page==='Home'&&!query" class="hero" :class="{moon:!current}" :style="{'--art':'url('+src(current)+')'}">
-<div><small>✦ &nbsp; Featured wallpaper</small>
+<section v-if="page==='Home'&&!query" class="hero" @touchstart.passive="start=$event.touches[0].clientX" @touchend.passive="swipe($event.changedTouches[0].clientX)">
+<transition name="fade"><img :key="current" class="art" :src="src(current)" alt=""></transition>
+<div class="dust"><i v-for="i in 24" :style="{left:(i*37%100)+'%',top:(i*i*17%100)+'%',animationDelay:-i*.71+'s'}"></i></div>
+<div class="copy" :key="current"><small>✦ &nbsp; Featured wallpaper</small>
 <h1>{{names[current]}}</h1>
-<button class="primary" @click="open(current)">Preview &nbsp; ↗</button></div>
-<div class="controls"><button aria-label="Previous wallpaper" @click="step(-1)">‹</button>0{{current+1}} / 08<button aria-label="Next wallpaper" @click="step(1)">›</button></div>
+<div class="actions"><button class="primary" @click="open(current)">Preview <span>↗</span></button>
+<button class="heart" :aria-label="'Favorite featured wallpaper'" :aria-pressed="likes.includes(current)" @click="like(current)"><icon name="Favorites"></icon></button></div>
+</div>
+<div class="controls"><button aria-label="Previous wallpaper" @click="step(-1)">←</button><em>0{{current+1}}</em><div class="track"><div :style="{width:(current+1)*12.5+'%'}"></div></div>08<button aria-label="Next wallpaper" @click="step(1)">→</button></div>
 </section>
-<h2>{{query?'Search results':page==='Home'?'Explore':page}} <sup v-if="page!=='Collections'||query">{{visible.length}}</sup></h2>
+<div class="heading">
+<h2>{{query?'Search results':page==='Home'?'Explore':page}} <sup v-if="page!=='Collections'||query">{{visible.length}}</sup></h2><button class="density" @click="dense=!dense" :aria-pressed="dense" aria-label="Compact grid" v-if="page!=='Collections'||query"><svg viewBox="0 0 24 24"><rect v-for="i in 4" :x="2+((i-1)%2)*11" :y="2+(i>2?11:0)" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/></svg></button></div>
 <section class="sets" v-if="page==='Collections'&&!query">
 <a v-for="(tag,i) in tags.slice(1)" href="#Wallpapers" @click.prevent="collection(tag)"><img v-for="n in visible.filter(n=>themes[n]===i+1)" :src="src(n)" alt=""><span>{{tag}} ↗</span></a>
 </section>
 <template v-else>
 <nav><button v-for="tag in tags" :aria-pressed="filter==tag" @click="filter=tag">{{tag}}</button></nav>
-<section class="grid">
-<article v-for="n in visible" :key="n">
-<button class="tile" @click="open(n)"><img :src="src(n)" alt="" loading="lazy"><span>{{names[n]}}</span></button>
+<section class="grid" :class="{dense}">
+<article v-for="(n,j) in visible" :key="filter+n" :style="{animationDelay:j*45+'ms'}">
+<button class="tile" @click="open(n)"><img :src="src(n)" alt="" loading="lazy"><span><small>{{tags[themes[n]]}}</small>{{names[n]}}</span></button>
 <button class="heart" :aria-label="'Save '+names[n]" :aria-pressed="likes.includes(n)" @click="like(n)"><svg><use href="#heart"/></svg></button>
 </article>
 </section>
@@ -47,11 +58,11 @@
 <template v-if="selected!==null">
 <div class="screen"><img :src="src(selected)" alt="" :style="{objectPosition:position+'% center'}"><time v-if="clock">09:41</time></div>
 <button class="close" aria-label="Close preview" @click="$refs.preview.close()">×</button>
-<h3>{{names[selected]}}</h3>
+<div class="options"><small>Lock screen</small><h3>{{names[selected]}}</h3>
 <label>Position <input type="range" v-model="position" min="0" max="100"></label>
 <label><input type="checkbox" v-model="clock"> Show lock screen clock</label>
-<button class="primary" @click="download">Download JPG ↓</button>
+<button class="primary" @click="download">Download JPG ↓</button></div>
 </template>
 </dialog>
-</main></div>
+</main></div></div>
 </body></html>
