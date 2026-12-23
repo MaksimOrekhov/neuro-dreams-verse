@@ -112,7 +112,7 @@ export function useNavigation(){
     const next={...route.value,tag,criteria:options,query:clearQuery?'':route.value.query}
     if(href(next)!==href(route.value))commit(next,false,window.scrollY)
   }
-  function open(art:Wallpaper){ commit({...route.value,art},false,window.scrollY) }
+  function open(art:Wallpaper){ commit({...route.value,art},!!selected.value,selected.value ? y() : window.scrollY) }
   function close(){ if(selected.value)history.back() }
   return {criteria,apply,page,selected,collection,query,filter,searching,navigate,open,close}
 }

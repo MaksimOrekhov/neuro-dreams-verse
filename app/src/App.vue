@@ -97,5 +97,5 @@ async function search(){
     </section>
   </main>
   <FavoriteNotice ref="notice"/>
-  <WallpaperPreview v-if="selected" :item="selected" shareable @close="close"/>
+  <WallpaperPreview v-if="selected" :item="selected" :items="home ? artworks : visible" :saved="saved.includes(selected.id)" @toggle="toggle(selected.id)" @open="open" @close="close"/>
 </template>
