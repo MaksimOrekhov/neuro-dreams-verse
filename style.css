@@ -65,7 +65,7 @@ aside a[aria-current] svg{fill:#c5abff28}
 .grid{grid-template-columns:repeat(3,1fr);gap:18px}
 .sets{grid-template-columns:1fr 1fr}
 .hero{height:360px;padding:40px;background:linear-gradient(90deg,#211732 20%,transparent 72%),var(--art) right 22%/72% auto no-repeat}
-.hero.moon{background:linear-gradient(90deg,#110c25a6,transparent 80%),url('./cover.webp') center 26%/cover}
+.hero.moon{background:linear-gradient(90deg,#181127 4%,#30204c 27%,transparent 66%),url('./art0.webp') right 24%/68% auto no-repeat,#211732}
 .controls{right:25px;gap:7px;background:#100e1799;border-radius:32px}
 }
 @media(min-width:960px){
