@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { ArrowLeft, ArrowRight, Download, ZoomIn, RotateCcw, Link2, X, Share, Move } from '@lucide/vue'
-import {slug} from '../navigation'
-import type { Wallpaper } from '../catalog'
+import { slug, type Wallpaper } from '../catalog'
 import {drawCrop,encodeJpeg} from '../export'
 import {frame,gesture,move,type Point,type Frame} from '../fit'
 import FavoriteButton from './FavoriteButton.vue'

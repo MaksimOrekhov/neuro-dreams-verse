@@ -1,4 +1,5 @@
 import type { Traits } from './filters'
+export const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-')
 export const themes = ['Celestial', 'Gothic', 'Nature', 'Myth'] as const
 export type Theme = typeof themes[number]
 export type Wallpaper = Traits & {

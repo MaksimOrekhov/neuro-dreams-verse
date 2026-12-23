@@ -2,12 +2,11 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useDocumentVisibility, useElementVisibility } from '@vueuse/core'
 import emblaCarouselVue from 'embla-carousel-vue'
-import { slug } from '../navigation'
 import { slideClock } from '../clock'
 import { useReducedMotion } from '../motion'
 import Fade from 'embla-carousel-fade'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, Sparkles } from '@lucide/vue'
-import { artworks, type Wallpaper } from '../catalog'
+import { artworks, slug, type Wallpaper } from '../catalog'
 import FavoriteButton from './FavoriteButton.vue'
 
 const props = defineProps<{ saved: number[], previewing: boolean }>()
