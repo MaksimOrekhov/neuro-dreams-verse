@@ -44,6 +44,13 @@ function loaded(){
   source.value={width:img.naturalWidth,height:img.naturalHeight}
   reset()
   ready.value=true
+  // Warm only the adjacent wallpapers after the current image has loaded.
+  const n=list.value.length
+  if(n>1)for(const step of n===2?[1]:[-1,1]){
+    const neighbor=new Image()
+    neighbor.fetchPriority='low'
+    neighbor.src=list.value[(index.value+step+n)%n].src
+  }
 }
 watchEffect(()=>{
   const el=canvas.value
@@ -165,10 +172,10 @@ onBeforeUnmount(()=>modal.value?.close())
         </div>
         <p><Move :size="14"/> Drag to reposition · Overlays stay off downloads</p>
         <div class="actions">
-          <button class="primary" :disabled="!ready" @click="download()"><Download/> Download JPG <small v-if="ready">{{crop.width}} × {{crop.height}}</small></button>
+          <button class="primary" :disabled="!ready" @click="download()"><Download/> Download JPG <small :class="{pending:!ready}">{{crop.width}} × {{crop.height}}</small></button>
           <button v-if="canSend" class="icon glass" aria-label="Share cropped JPG" @click="download(true)" :disabled="!ready"><Share/></button>
         </div>
-        <a v-if="ready" :href="item.src" :download="item.name+'.webp'"><Download :size="16"/> Original WebP · {{source.width}} × {{source.height}}</a>
+        <a :href="ready ? item.src : undefined" :aria-disabled="!ready" :download="item.name+'.webp'"><Download :size="16"/> Original WebP <span :class="{pending:!ready}">· {{source.width}} × {{source.height}}</span></a>
       </div>
     </div>
   </dialog>
@@ -188,7 +195,7 @@ header span{margin-right:auto;margin-left:6px;color:var(--muted);font-size:13px;
 .device span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:var(--muted)}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
 canvas:active{cursor:grabbing}
-.tools{width:min(100%,390px);min-width:0;margin:auto;text-align:center}
+.tools{container-type:inline-size;width:min(100%,390px);min-width:0;margin:auto;text-align:center}
 .eyebrow{display:none}
 h2{font:550 32px/1.1 var(--serif);letter-spacing:-.025em;margin:0 0 10px}
 .choices{border-radius:30px;background:#06050b77;border:1px solid var(--line);padding:3px;gap:2px}
@@ -203,7 +210,11 @@ output{font-size:13px;width:40px;font-variant-numeric:tabular-nums}
 p,.tools a{justify-content:center}
 p{color:var(--muted);font-size:clamp(10px,3vw,12px);margin:2px 0 14px;gap:5px}
 .primary{flex:1;padding:0 8px;gap:8px;font-size:13px}
-.primary small{font-size:11px;font-weight:550}
+.primary small{font-size:11px;font-weight:550;width:64px}
+.primary small,.tools a span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pending{visibility:hidden}
+.tools a[aria-disabled=true]{cursor:default}
+.actions button:disabled{opacity:1}
 .tools a{min-height:42px;color:var(--accent);font-size:13px}
 button:disabled{opacity:.45;cursor:default}
 @media(min-width:740px), (min-width:590px) and (max-height:500px){
@@ -213,7 +224,7 @@ button:disabled{opacity:.45;cursor:default}
   .stage{max-height:88dvh}
   .tools{text-align:left}
   .eyebrow{display:flex;justify-content:start}
-  h2{font-size:clamp(36px,4vw,56px);margin:6px 0 24px}
+  h2{font-size:min(14cqw,4vw,56px);margin:6px 0 24px}
   .ratios{margin:16px 0 8px}
   p{margin:6px 0 22px}
   .tools a{margin-top:8px}
