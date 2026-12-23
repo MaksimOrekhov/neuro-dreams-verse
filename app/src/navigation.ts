@@ -5,7 +5,7 @@ import { artworks, themes, type Wallpaper } from './catalog'
 
 const pages = ['Home','Wallpapers','Collections','Favorites']
 export const slug = (name:string) => name.toLowerCase().replaceAll(' ','-')
-type Route = { criteria:Criteria, page:string, tag:string, query:string, art?:Wallpaper, collection?:boolean }
+type Route = { scope?:string, criteria:Criteria, page:string, tag:string, query:string, art?:Wallpaper, collection?:boolean }
 
 function parse():Route {
   const [path,params] = location.hash.slice(1).replace(/^\//,'').split('?')
@@ -15,7 +15,7 @@ function parse():Route {
   const collection = page==='Collections' && !!sub
   const tag = themes.find(t=>slug(t)===(collection?sub:args.get('theme'))) || 'All'
   return {
-    criteria:readCriteria(args), page, collection:collection && tag!=='All', tag, query:args.get('q') || '',
+    scope:page==='Favorites'?args.get('view')||'':'', criteria:readCriteria(args), page, collection:collection && tag!=='All', tag, query:args.get('q') || '',
     art:artworks.find(item=>slug(item.name)===args.get('art'))
   }
 }
@@ -25,6 +25,7 @@ function href(route:Route){
   let path = '#/'+slug(route.page)
   if(route.collection) path+='/'+slug(route.tag)
   else if(route.tag!=='All') args.set('theme',slug(route.tag))
+  if(route.scope)args.set('view',route.scope)
   encodeCriteria(args,route.criteria)
   if(route.query) args.set('q',route.query)
   if(route.art) args.set('art',slug(route.art.name))
@@ -114,5 +115,10 @@ export function useNavigation(){
   }
   function open(art:Wallpaper){ commit({...route.value,art},!!selected.value,selected.value ? y() : window.scrollY) }
   function close(){ if(selected.value)history.back() }
-  return {criteria,apply,page,selected,collection,query,filter,searching,navigate,open,close}
+  const scope=computed(()=>route.value.scope||'')
+  function switchScope(value:string){
+    searching.value=false
+    commit({...route.value,scope:value,criteria:defaults(),query:'',tag:'All'})
+  }
+  return {scope,switchScope,criteria,apply,page,selected,collection,query,filter,searching,navigate,open,close}
 }

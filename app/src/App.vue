@@ -14,9 +14,11 @@ import MoonCard from './ui/MoonCard.vue'
 import {useNavigation,slug} from './navigation'
 import CollectionCover from './components/CollectionCover.vue'
 import {volumes,searchVolumes} from './collections'
-import { artworks } from './catalog'
+import LibraryTools from './components/LibraryTools.vue'
+import {assign,without,removeSaved,record,scopedIds,type Folder,type RequestEntry} from './library'
+import { artworks,type Wallpaper } from './catalog'
 
-const {criteria,apply,page,selected,collection,query,filter,searching,navigate,open,close}=useNavigation()
+const {scope,switchScope,criteria,apply,page,selected,collection,query,filter,searching,navigate,open,close}=useNavigation()
 const saved = useLocalStorage<number[]>('ndv.saved',[])
 const dense = useLocalStorage('ndv.dense',false)
 const field = ref<InstanceType<typeof SearchField>>()
@@ -34,13 +36,75 @@ const pinned=computed(()=>matching.value.filter(v=>bookmarks.value.includes(v.na
 function bookmark(name:string){
   bookmarks.value=bookmarks.value.includes(name)?bookmarks.value.filter(n=>n!==name):[...bookmarks.value,name]
 }
-const heading = computed(()=>collection.value ? 'Wallpapers' : collections.value ? 'Collections' : (term.value?'Search results':page.value==='Home'?'Explore':page.value))
-const pool = computed(()=>artworks.filter(item=>
-  (page.value!=='Favorites'||saved.value.includes(item.id)) &&
+const heading = computed(()=>page.value==='Favorites'?'Favorites':collection.value ? 'Wallpapers' : collections.value ? 'Collections' : (term.value?'Search results':page.value==='Home'?'Explore':page.value))
+const personal=computed(()=>page.value==='Favorites')
+const folders=useLocalStorage<Folder[]>('ndv.folders',[])
+const requests=useLocalStorage<RequestEntry[]>('ndv.requests',[])
+const folder=computed(()=>folders.value.find(f=>f.id===scope.value))
+const view=computed(()=>folder.value?.id||(['recent','downloads'].includes(scope.value)?scope.value:''))
+const picked=ref<number[]>([])
+const selecting=ref(false)
+const placeholder=computed(()=>{
+  if(personal.value)return 'Search '+(folder.value?.name||(view.value==='recent'?'recent views':view.value==='downloads'?'download requests':'favorites'))+'…'
+  return collections.value?'Search collections…':collection.value?'Search in '+collection.value+'…':'Search wallpapers…'
+})
+const ids=computed(()=>scopedIds(view.value,saved.value,recent.value,requests.value,folders.value))
+const byId=new Map(artworks.map(a=>[a.id,a]))
+const ordered=computed(()=>personal.value?ids.value.flatMap(id=>byId.get(id)??[]):artworks)
+const pool=computed(()=>ordered.value.filter(item=>
   term.value.split(/\s+/).every(word=>[item.name,item.theme,item.light,item.hair,...item.palette].join(' ').toLowerCase().includes(word))
 ))
 const visible=computed(()=>results(pool.value,filter.value,criteria.value))
+const log=computed(()=>requests.value.filter(r=>pool.value.some(a=>a.id===r.id)))
+const emptyMessage=computed(()=>{
+  if(view.value==='recent')return 'Open a wallpaper to see it here.'
+  if(view.value==='downloads')return 'Your next JPG or WebP download request will appear here.'
+  if(folder.value)return 'This folder is empty. Select wallpapers in All saved to add them here.'
+  return 'Tap the heart on a wallpaper to save it here.'
+})
+watch([page,view,query,filter,criteria],()=>{
+  selecting.value=false
+  picked.value=[]
+})
+function request(id:number,format:RequestEntry['format'],size:{width:number,height:number}){
+  requests.value=record(requests.value,id,format,size)
+}
+function edit(next:Folder[],message:string){
+  const before=folders.value
+  folders.value=next
+  notice.value?.announce(message,null,()=>{folders.value=before})
+}
+function clearHistory(){
+  if(view.value==='recent'){
+    const prior=recent.value
+    recent.value=[]
+    notice.value?.announce('Recent views cleared',null,()=>{recent.value=assign(recent.value,prior).slice(0,8)})
+  }else{
+    const prior=requests.value
+    requests.value=[]
+    notice.value?.announce('History cleared',null,()=>{requests.value=[...requests.value,...prior].slice(0,100)})
+  }
+}
+function remove(items:number[]){
+  const before={saved:saved.value,folders:folders.value}
+  const next=removeSaved(saved.value,folders.value,items)
+  saved.value=next.saved
+  folders.value=next.folders
+  notice.value?.announce(items.length===1?byId.get(items[0])!.name:items.length+' wallpapers',false,()=>{
+    saved.value=before.saved
+    folders.value=before.folders
+  })
+}
+function tile(item:Wallpaper){
+  if(!selecting.value)return open(item)
+  picked.value=picked.value.includes(item.id)?without(picked.value,[item.id]):[...picked.value,item.id]
+}
+const previewOrder=ref<Wallpaper[]>([])
+watch(selected,(item,previous)=>{
+  if(item&&!previous&&personal.value)previewOrder.value=[...visible.value]
+},{immediate:true})
 const viewerItems=computed(()=>{
+  if(personal.value)return previewOrder.value
   if(home.value)return artworks
   const related=volume.value?.related
   if(related?.some(a=>a.id===selected.value?.id))return related
@@ -48,14 +112,9 @@ const viewerItems=computed(()=>{
 })
 const notice = ref<InstanceType<typeof FavoriteNotice>>()
 function toggle(id:number) {
-  const prior = saved.value.indexOf(id)
-  const added = prior === -1
-  notice.value?.announce(artworks.find(w=>w.id===id)!.name, added, ()=>{
-    if(saved.value.includes(id)!==added)return
-    if(added) saved.value=saved.value.filter(n=>n!==id)
-    else saved.value.splice(prior,0,id)
-  })
-  saved.value = saved.value.includes(id) ? saved.value.filter(n=>n!==id) : [...saved.value,id]
+  if(saved.value.includes(id))return remove([id])
+  saved.value=[...saved.value,id]
+  notice.value?.announce(byId.get(id)!.name,true,()=>{saved.value=without(saved.value,[id])})
 }
 async function search(){
   searching.value=!searching.value
@@ -73,7 +132,7 @@ async function search(){
   <main>
     <div class="top" :class="{ searching }">
       <span class="eyebrow"><Sparkle/> {{ page==='Home'?'The gallery':page }}</span>
-      <SearchField ref="field" v-model="query" :placeholder="collections?'Search collections…':collection?'Search in '+collection+'…':'Search wallpapers…'" @keydown.esc="searching=false"/>
+      <SearchField ref="field" v-model="query" :placeholder="placeholder" @keydown.esc="searching=false"/>
     </div>
     <template v-if="home">
       <FeaturedGallery :saved="saved" :previewing="!!selected"
@@ -84,31 +143,46 @@ async function search(){
     <section v-else :key="collection || page" class="library" aria-labelledby="heading">
       <a v-if="collection" class="crumb" href="#/collections" @click.exact.prevent="navigate('Collections')">← All collections</a>
       <CollectionCover v-if="volume" detail :volume="volume" :saved="bookmarks.includes(volume.name)" @save="bookmark(volume.name)"/>
-      <nav class="pins" aria-label="Saved collections" v-if="page==='Favorites'&&pinned.length">
+      <div class="heading">
+        <h2 id="heading">{{heading}}</h2>
+        <span role="status" aria-live="polite" class="count" :key="collections ? matching.length : visible.length">{{collections ? matching.length : view==='downloads'?log.length:visible.length}}</span>
+        <div class="rule"></div>
+        <button v-if="!collections&&view!=='downloads'" class="icon" aria-label="Compact grid" :aria-pressed="dense" @click="dense=!dense">
+          <Grid2X2 v-if="dense"/><Grid3X3 v-else/>
+        </button>
+      </div>
+      <LibraryTools v-if="personal" :scope="view" :folders="folders" :ids="visible.map(a=>a.id)" :has-history="!!ids.length"
+        v-model:picked="picked" v-model:selecting="selecting" @change="switchScope" @remove="remove" @edit="edit" @clear="clearHistory"/>
+      <nav class="pins" aria-label="Saved collections" v-if="personal&&!view&&pinned.length&&!selecting">
         <a v-for="v in pinned" :key="v.name" :href="'#/collections/'+slug(v.name)" @click.exact.prevent="navigate('Collections',v.name)">
           <img :src="v.cover.src" alt=""/>{{v.name}} <ArrowUpRight :size="16"/>
         </a>
       </nav>
-      <div class="heading">
-        <h2 id="heading">{{heading}}</h2>
-        <span role="status" aria-live="polite" class="count" :key="collections ? matching.length : visible.length">{{collections ? matching.length : visible.length}}</span>
-        <div class="rule"></div>
-        <button v-if="!collections" class="icon" aria-label="Compact grid" :aria-pressed="dense" @click="dense=!dense">
-          <Grid2X2 v-if="dense"/><Grid3X3 v-else/>
-        </button>
-      </div>
       <div v-if="collections&&!matching.length" class="empty" role="status"><SearchX/>No matching collections.<button class="primary" @click="query=''">Clear search</button></div>
       <div v-else-if="collections" class="volumes">
         <CollectionCover v-for="v in matching" :key="v.name" :volume="v" :saved="bookmarks.includes(v.name)" @open="navigate('Collections',v.name)"/>
       </div>
       <template v-else>
-        <CatalogTools :pool="pool" :criteria="criteria" :tag="filter" :locked="!!collection" @apply="apply"/>
+        <div v-if="personal&&view==='downloads'" class="request-log">
+          <button v-for="(r,i) in log" :key="r.time+'-'+i" @click="open(byId.get(r.id)!)">
+            <img :src="byId.get(r.id)?.src" alt=""/>
+            <span>{{byId.get(r.id)?.name}}<small>{{r.format}} · {{r.width}} × {{r.height}}</small></span>
+            <time>{{new Date(r.time).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}}</time>
+            <ArrowUpRight :size="16"/>
+          </button>
+        </div>
+        <template v-else>
+        <CatalogTools v-if="!personal||(!selecting&&ids.length)" :pool="pool" :criteria="criteria" :tag="filter" :locked="!!collection" @apply="apply"/>
         <TransitionGroup tag="div" name="results" class="grid" :class="{dense}">
-          <MoonCard catalog v-for="item in visible" :key="item.id" :item="item" :saved="saved.includes(item.id)" @open="open(item)" @toggle="toggle(item.id)"/>
+          <MoonCard catalog v-for="item in visible" :key="item.id" :item="item" :saved="saved.includes(item.id)" @open="tile(item)" @toggle="toggle(item.id)" :selecting="selecting" :checked="picked.includes(item.id)" @request="request(item.id,'WebP',item.size)"/>
         </TransitionGroup>
+        </template>
         <div v-if="!visible.length" class="empty" role="status">
-          <template v-if="page==='Favorites'&&!saved.length"><Heart/> Tap the heart on a wallpaper to save it here.</template>
-          <template v-else><SearchX/> No matching wallpapers. <button class="primary" @click="apply(collection || 'All',defaults(),true)">Show all</button></template>
+          <template v-if="personal&&!ids.length"><Heart/> {{emptyMessage}}
+            <button v-if="folder" class="primary" @click="switchScope('')">All saved</button>
+            <button v-else class="primary" @click="navigate('Wallpapers')">Browse wallpapers</button>
+          </template>
+          <template v-else><SearchX/> {{personal&&view==='downloads'?'No matching requests.':'No matching wallpapers.'}} <button class="primary" @click="apply(collection || 'All',defaults(),true)">Show all</button></template>
         </div>
         <section v-if="volume && !term && volume.related.length" class="related" aria-labelledby="related">
           <div class="heading"><h2 id="related">You may also like</h2><div class="rule"></div></div>
@@ -120,5 +194,5 @@ async function search(){
     </section>
   </main>
   <FavoriteNotice ref="notice"/>
-  <WallpaperPreview v-if="selected" :item="selected" :items="viewerItems" :saved="saved.includes(selected.id)" @toggle="toggle(selected.id)" @open="open" @close="close"/>
+  <WallpaperPreview v-if="selected" :item="selected" :items="viewerItems" :saved="saved.includes(selected.id)" @request="(format,size)=>request(selected!.id,format,size)" @toggle="toggle(selected.id)" @open="open" @close="close"/>
 </template>

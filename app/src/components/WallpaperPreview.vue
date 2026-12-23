@@ -8,7 +8,7 @@ import FavoriteButton from './FavoriteButton.vue'
 import ScreenOverlay from './ScreenOverlay.vue'
 
 const props = defineProps<{item:Wallpaper,items:Wallpaper[],saved:boolean}>()
-const emit = defineEmits<{ close: [], toggle: [], open:[Wallpaper] }>()
+const emit = defineEmits<{ request:[format:'JPG'|'WebP',size:{width:number,height:number}], close: [], toggle: [], open:[Wallpaper] }>()
 const modal=ref<HTMLDialogElement>()
 const canvas=ref<HTMLCanvasElement>()
 const image=ref<HTMLImageElement>()
@@ -128,6 +128,7 @@ async function download(send=false){
       a.href=url
       a.download=name
       a.click()
+      emit('request','JPG',crop.value)
     }
   }catch(e){
     if((e as Error).name!=='AbortError')message.value=send?'Sharing unavailable. Try Download JPG.':'Could not create the JPG. Please try again.'
@@ -178,7 +179,7 @@ onBeforeUnmount(()=>modal.value?.close())
           <button class="primary" :disabled="!ready" @click="download()"><Download/> Download JPG <small>{{crop.width}} × {{crop.height}}</small></button>
           <button v-if="canSend" class="icon glass" aria-label="Share cropped JPG" @click="download(true)" :disabled="!ready"><Share/></button>
         </div>
-        <a :href="item.src" :download="item.name+'.webp'"><Download :size="16"/> Original WebP <span>· {{source.width}} × {{source.height}}</span></a>
+        <a @click="emit('request','WebP',source)" :href="item.src" :download="item.name+'.webp'"><Download :size="16"/> Original WebP <span>· {{source.width}} × {{source.height}}</span></a>
       </div>
     </div>
   </dialog>

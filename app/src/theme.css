@@ -172,3 +172,11 @@ html[data-motion=reduce] *,html[data-motion=reduce] *::before,html[data-motion=r
 @media(max-width:799px){
   .top.searching + .library .cover.detail{display:none}
 }
+.request-log{display:grid;gap:8px}
+.request-log button{display:flex;align-items:center;text-align:left;gap:12px;border:1px solid var(--line);border-radius:var(--radius);padding:10px;background:var(--surface)}
+.request-log button:hover{background:var(--raised)}
+.request-log img{width:54px;height:60px;object-fit:cover;border-radius:10px}
+.request-log small,.request-log time{display:block;color:var(--muted);font-size:12px}
+.request-log time{margin-left:auto}
+.request-log svg{color:var(--accent)}
+@media(max-width:480px){.request-log time{max-width:60px}.request-log button{gap:8px;font-size:14px}}

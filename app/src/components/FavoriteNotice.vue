@@ -6,9 +6,9 @@ import { ref } from 'vue'
 const open = ref(false)
 const version = ref(0)
 const name = ref('')
-const saved = ref(false)
+const saved = ref<boolean|null>(false)
 let undo = () => {}
-function announce(title: string, added: boolean, revert: () => void) {
+function announce(title: string, added: boolean|null, revert: () => void) {
   name.value = title
   saved.value = added
   undo = revert
@@ -21,7 +21,7 @@ defineExpose({announce})
   <ToastProvider :duration="5000">
     <ToastRoot v-model:open="open" :key="version" class="ndv-notice">
       <Heart :fill="saved?'currentColor':'none'" :size="18"/>
-      <ToastTitle>{{ name }} {{ saved?'saved':'removed' }}</ToastTitle>
+      <ToastTitle>{{ name }} {{ saved===null?'':saved?'saved':'removed' }}</ToastTitle>
       <ToastAction alt-text="Undo favorite change" @click="undo()"><Undo2 :size="15"/>Undo</ToastAction>
       <ToastClose class="icon" aria-label="Dismiss notification"><X/></ToastClose>
     </ToastRoot>
