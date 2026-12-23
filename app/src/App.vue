@@ -116,6 +116,12 @@ function toggle(id:number) {
   saved.value=[...saved.value,id]
   notice.value?.announce(byId.get(id)!.name,true,()=>{saved.value=without(saved.value,[id])})
 }
+const rail=ref<InstanceType<typeof NavigationRail>>()
+async function dismissSearch(){
+  searching.value=false
+  await nextTick()
+  if(window.matchMedia('(max-width:799px)').matches)rail.value?.focusSearch()
+}
 async function search(){
   searching.value=!searching.value
   if(query.value)query.value=''
@@ -128,11 +134,11 @@ async function search(){
 </script>
 
 <template>
-  <NavigationRail :page="page" :searching="searching" :count="saved.length" @search="search" @navigate="navigate"/>
+  <NavigationRail ref="rail" :page="page" :searching="searching" :count="saved.length" @search="search" @navigate="navigate"/>
   <main>
     <div class="top" :class="{ searching }">
       <span class="eyebrow"><Sparkle/> {{ page==='Home'?'The gallery':page }}</span>
-      <SearchField ref="field" v-model="query" :placeholder="placeholder" @keydown.esc="searching=false"/>
+      <SearchField ref="field" v-model="query" :placeholder="placeholder" @keydown.esc="dismissSearch"/>
     </div>
     <template v-if="home">
       <FeaturedGallery :saved="saved" :previewing="!!selected"

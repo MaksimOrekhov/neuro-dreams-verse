@@ -166,7 +166,7 @@ html[data-motion=reduce] *,html[data-motion=reduce] *::before,html[data-motion=r
 .pins a{padding:5px 16px 5px 5px;border-radius:var(--pill);background:var(--surface);border:1px solid var(--line);font-size:14px}
 .pins img{width:36px;height:36px;border-radius:50%}
 .pins svg{color:var(--accent)}
-@media(min-width:710px) and (max-width:799px),(min-width:1060px){
+@media(min-width:710px) and (max-width:799px),(min-width:900px){
   .volumes{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(max-width:799px){

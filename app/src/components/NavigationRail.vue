@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import {ref} from 'vue'
 import { useLocalStorage, useMediaQuery } from '@vueuse/core'
 import { House, Images, Layers3, Heart, ChevronsLeft, ChevronsRight, Search, ArrowLeft } from '@lucide/vue'
 const props = defineProps<{ page: string, searching: boolean, count: number }>()
 defineEmits<{ navigate: [name: string], search: [] }>()
+const searchTrigger=ref<HTMLButtonElement>()
+defineExpose({focusSearch:()=>searchTrigger.value?.focus()})
 const compact = useLocalStorage('ndv.compact', false)
 const tablet = useMediaQuery('(min-width:800px) and (max-width:1199px)')
 const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favorites: Heart }
@@ -15,7 +18,7 @@ const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favori
         <img src="/logo.svg" alt="">
         <strong>NeuroDreams<span>Verse</span></strong>
       </a>
-      <button class="icon mobile" :aria-label="searching?'Close search':'Search'" @click="$emit('search')">
+      <button ref="searchTrigger" class="icon mobile" :aria-label="searching?'Close search':'Search'" @click="$emit('search')">
         <ArrowLeft v-if="searching"/><Search v-else/>
       </button>
       <button class="icon fold" :aria-label="compact?'Expand sidebar':'Collapse sidebar'"

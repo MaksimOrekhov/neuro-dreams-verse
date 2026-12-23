@@ -3,6 +3,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch, watchEffect } from 'v
 import { ArrowLeft, ArrowRight, Download, ZoomIn, RotateCcw, Link2, X, Share, Move } from '@lucide/vue'
 import {slug} from '../navigation'
 import type { Wallpaper } from '../catalog'
+import {drawCrop,encodeJpeg} from '../export'
 import {frame,gesture,move,type Point,type Frame} from '../fit'
 import FavoriteButton from './FavoriteButton.vue'
 import ScreenOverlay from './ScreenOverlay.vue'
@@ -14,6 +15,11 @@ const canvas=ref<HTMLCanvasElement>()
 const image=ref<HTMLImageElement>()
 const ready=ref(false)
 const failed=ref(false)
+const attempt=ref(0)
+function retry(){
+  failed.value=false
+  attempt.value++
+}
 const message=ref('')
 const mode=ref('Lock')
 const ratios=[19.5,20,16,18]
@@ -36,6 +42,7 @@ function reset(){
 watch(tall,reset)
 watch(()=>props.item.id,()=>{
   message.value=''
+  attempt.value=0
   source.value=props.item.size
   ready.value=failed.value=false
   reset()
@@ -57,11 +64,12 @@ function loaded(){
 }
 watchEffect(()=>{
   const el=canvas.value
-  if(!el||!ready.value||!image.value)return
-  const {width,height,x,y}=crop.value
-  el.width=width
-  el.height=height
-  el.getContext('2d')!.drawImage(image.value,x,y,width,height,0,0,width,height)
+  if(!el)return
+  if(!ready.value||!image.value){
+    el.width=0
+    return
+  }
+  drawCrop(el,image.value,crop.value)
 },{flush:'post'})
 
 let start:Frame, origin:ReturnType<typeof gesture>
@@ -119,7 +127,7 @@ async function download(send=false){
   if(!ready.value||!canvas.value)return
   const name=props.item.name+'.jpg'
   try{
-    const url=canvas.value.toDataURL('image/jpeg',.96)
+    const url=encodeJpeg(canvas.value)
     if(send){
       const bytes=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
       await navigator.share({files:[new File([bytes],name,{type:'image/jpeg'})]})
@@ -151,11 +159,12 @@ onBeforeUnmount(()=>modal.value?.close())
       <section class="stage" aria-label="Wallpaper fitting">
         <button class="icon glass" :disabled="list.length<2" aria-label="Previous wallpaper" @click="cycle(-1)"><ArrowLeft/></button>
         <div class="device" :style="{aspectRatio:String(ratio)}">
-          <img hidden :key="item.id" ref="image" :src="item.src" alt="" @load="loaded" @error="failed=true">
+          <img hidden :key="item.id" ref="image" :src="item.src+(attempt?'?retry='+attempt:'')" alt="" @load="loaded" @error="failed=true">
           <canvas ref="canvas" tabindex="0" :aria-label="item.name+'. Use arrow keys to reposition, plus and minus to zoom, 0 to reset.'"
             @pointerdown="down" @pointermove="drag" @pointerup="up" @pointercancel="up" @lostpointercapture="up"/>
           <ScreenOverlay v-if="ready" :mode="mode"/>
-          <span v-else role="status">{{failed?'Unable to load image':'Loading…'}}</span>
+          <div v-else-if="failed" class="failure" role="alert">Image unavailable<button class="glass" @click="retry">Retry</button></div>
+          <span v-else role="status">Loading…</span>
         </div>
         <button class="icon glass" :disabled="list.length<2" aria-label="Next wallpaper" @click="cycle(1)"><ArrowRight/></button>
       </section>
@@ -179,7 +188,7 @@ onBeforeUnmount(()=>modal.value?.close())
           <button class="primary" :disabled="!ready" @click="download()"><Download/> Download JPG <small>{{crop.width}} × {{crop.height}}</small></button>
           <button v-if="canSend" class="icon glass" aria-label="Share cropped JPG" @click="download(true)" :disabled="!ready"><Share/></button>
         </div>
-        <a @click="emit('request','WebP',source)" :href="item.src" :download="item.name+'.webp'"><Download :size="16"/> Original WebP <span>· {{source.width}} × {{source.height}}</span></a>
+        <a @click="!failed&&emit('request','WebP',source)" :aria-disabled="failed" :href="failed?undefined:item.src" :download="item.name+'.webp'"><Download :size="16"/> Original WebP <span>· {{source.width}} × {{source.height}}</span></a>
       </div>
     </div>
   </dialog>
@@ -196,6 +205,9 @@ header span{margin-right:auto;margin-left:6px;color:var(--muted);font-size:13px;
 .device{height:min(98cqh,calc((100cqw - 108px) * 1.77),840px);position:relative;overflow:hidden;border-radius:14% / 6.46%;container-type:inline-size;background:#100e18;box-shadow:0 0 0 4px #090910,0 0 0 5px #c5b7dc88,0 22px 50px #0007}
 .device img{display:none}
 .device:focus-within{outline:2px solid var(--accent);outline-offset:6px}
+.failure{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:12px;font-size:13px}
+.failure button{border-radius:24px;min-height:44px}
+.tools a[aria-disabled=true]{opacity:.5;cursor:default}
 .device span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:var(--muted)}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
 canvas:active{cursor:grabbing}
@@ -219,7 +231,7 @@ p{color:var(--muted);font-size:clamp(10px,3vw,12px);margin:2px 0 14px;gap:5px}
 .actions button:disabled{opacity:1}
 .tools a{min-height:42px;color:var(--accent);font-size:13px}
 button:disabled{opacity:.45;cursor:default}
-@media(min-width:740px), (min-width:590px) and (max-height:500px){
+@media(min-width:740px) and (orientation:landscape),(min-width:920px), (min-width:590px) and (max-height:500px){
   dialog{background:radial-gradient(ellipse at 28% 42%,var(--tint),transparent 62%),var(--canvas)}
   .viewer{grid-template-columns:1fr minmax(280px,38%);grid-template-rows:auto minmax(310px,1fr);column-gap:4vw;padding:16px 4vw 28px}
   header{grid-column:1/-1}
