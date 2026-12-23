@@ -147,14 +147,21 @@ h1 .long {font-size:min(12.4cqw,66px)}
 .controls {right:var(--inset);gap:6px}
 .controls .icon:first-child svg {width:16px;fill:currentColor}
 .position {display:none;font-variant-numeric:tabular-nums;font-size:12px;gap:12px}
+.position span {display:block;width:2ch;min-width:19px;text-align:center}
 .position span:last-child {color:#d7cde2}
 .track {width:76px;height:2px;background:#fff3}
 .track div {height:100%;background:#fff;transition:width 550ms ease}
-@container(max-width:355px) {
+@media(max-width:699px){
+  .feature {--inset:clamp(12px,4vw,22px)}
+  .controls {display:contents}
+  .controls .icon {position:absolute;right:var(--inset);bottom:calc(var(--bottom) + 2px)}
+  .controls .icon:nth-last-child(2) {right:calc(var(--inset) + 48px)}
+  .controls .icon:first-child {top:var(--inset);bottom:auto;background:#10091d88;backdrop-filter:blur(10px)}
+}
+@container(max-width:355px){
   .actions {gap:6px}
-  .primary {padding:0 14px;gap:6px}
-  .controls {gap:3px}
-  .controls .icon:first-child {position:absolute;right:0;bottom:calc(100cqw - 34px);background:#10091d88;backdrop-filter:blur(10px)}
+  .primary {padding:0 12px;gap:6px}
+  .controls .icon:nth-last-child(2) {right:calc(var(--inset) + 46px)}
 }
 @media(min-width:700px){
   .feature {--inset:5%;--bottom:14%;height:clamp(340px,31vw,468px)}

@@ -118,3 +118,7 @@ article .favorite svg {width:18px;height:18px}
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+@media(max-width:355px) {
+  .filters {gap:2px;justify-content:space-between}
+  .filters button {padding:0 6px}
+}
