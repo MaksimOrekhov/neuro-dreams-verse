@@ -1,0 +1,5 @@
+# Preserve Prettier output on Windows checkouts, including the hosted runner.
+app/** text=auto eol=lf
+app/**/*.png binary
+app/**/*.webp binary
+.github/workflows/*.yml text eol=lf

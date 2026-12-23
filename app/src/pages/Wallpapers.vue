@@ -8,8 +8,11 @@ const { term, page, visible } = useGallery()
 
 <template>
   <section class="library" aria-labelledby="heading">
-    <GalleryHeading grid :title="term ? 'Search results' : page === 'Home' ? 'Explore' : 'Wallpapers'"
-      :count="visible.length"/>
-    <WallpaperGrid/>
+    <GalleryHeading
+      grid
+      :title="term ? 'Search results' : page === 'Home' ? 'Explore' : 'Wallpapers'"
+      :count="visible.length"
+    />
+    <WallpaperGrid />
   </section>
 </template>

@@ -1,14 +1,24 @@
 {
   "compilerOptions": {
-    "target":"ES2022",
-    "module":"ESNext",
-    "moduleResolution":"Bundler",
-    "strict":true,
-    "noEmit":true,
-    "allowImportingTsExtensions":true,
-    "skipLibCheck":true,
-    "types":["vite/client"],
-    "lib":["ES2022","DOM","DOM.Iterable"]
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "types": ["vite/client", "node"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include":["src/**/*.vue","audit/**/*.vue","audit/**/*.ts","src/**/*.ts"]
+  "include": [
+    "src/**/*.vue",
+    "audit/**/*.vue",
+    "audit/**/*.ts",
+    "src/**/*.ts",
+    "design-system/**/*.ts",
+    "design-system/**/*.vue",
+    "e2e/**/*.ts",
+    "playwright.config.ts",
+    "vite.config.ts"
+  ]
 }

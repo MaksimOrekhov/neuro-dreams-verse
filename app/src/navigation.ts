@@ -7,9 +7,13 @@ import { rememberPosition } from './composables/position'
 export function useNavigation() {
   const route = useRoute()
   const router = useRouter()
-  const page = computed(() => route.name === 'CollectionDetails' ? 'Collections' : String(route.name))
-  const collection = computed(() => themes.find(theme =>
-    slug(theme) === String(route.params.collection).toLowerCase()) ?? '')
+  const page = computed(() =>
+    route.name === 'CollectionDetails' ? 'Collections' : String(route.name),
+  )
+  const collection = computed(
+    () =>
+      themes.find((theme) => slug(theme) === String(route.params.collection).toLowerCase()) ?? '',
+  )
   const params = computed(() => {
     const args = new URLSearchParams()
     for (const [key, value] of Object.entries(route.query)) {
@@ -18,10 +22,14 @@ export function useNavigation() {
     }
     return args
   })
-  const scope = computed(() => page.value === 'Favorites' ? params.value.get('view') ?? '' : '')
-  const filter = computed(() => collection.value || themes.find(t => slug(t) === params.value.get('theme')) || 'All')
+  const scope = computed(() => (page.value === 'Favorites' ? (params.value.get('view') ?? '') : ''))
+  const filter = computed(
+    () => collection.value || themes.find((t) => slug(t) === params.value.get('theme')) || 'All',
+  )
   const criteria = computed(() => readCriteria(params.value))
-  const selected = computed(() => artworks.find(item => slug(item.name) === params.value.get('art')))
+  const selected = computed(() =>
+    artworks.find((item) => slug(item.name) === params.value.get('art')),
+  )
 
   function navigate(name: string, tag = 'All') {
     const detail = name === 'Collections' && tag !== 'All'
@@ -35,10 +43,14 @@ export function useNavigation() {
   const query = computed({
     get: () => params.value.get('q') ?? '',
     set: (value: string) => {
-      const target = { path: route.path, query: { ...route.query, q: value || undefined }, state: { ndvY: 0 } }
+      const target = {
+        path: route.path,
+        query: { ...route.query, q: value || undefined },
+        state: { ndvY: 0 },
+      }
       if (query.value) void router.replace(target)
       else void router.push(target)
-    }
+    },
   })
 
   function apply(tag: string, options: Criteria, clearQuery = false) {
@@ -47,7 +59,11 @@ export function useNavigation() {
     if (scope.value) args.set('view', scope.value)
     encodeCriteria(args, options)
     if (!clearQuery && query.value) args.set('q', query.value)
-    return router.push({ path: route.path, query: Object.fromEntries(args), state: { ndvY: window.scrollY } })
+    return router.push({
+      path: route.path,
+      query: Object.fromEntries(args),
+      state: { ndvY: window.scrollY },
+    })
   }
 
   function open(art: Wallpaper) {
@@ -65,5 +81,18 @@ export function useNavigation() {
     return router.push({ name: 'Favorites', query: { view: view || undefined } })
   }
 
-  return { scope, switchScope, criteria, apply, page, selected, collection, query, filter, navigate, open, close }
+  return {
+    scope,
+    switchScope,
+    criteria,
+    apply,
+    page,
+    selected,
+    collection,
+    query,
+    filter,
+    navigate,
+    open,
+    close,
+  }
 }

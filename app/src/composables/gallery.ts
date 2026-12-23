@@ -12,32 +12,58 @@ function createGallery() {
   const { page, scope, collection, query, filter, criteria } = nav
   const term = computed(() => query.value.trim().toLowerCase())
   const home = computed(() => page.value === 'Home' && !term.value && filter.value === 'All')
-  const volume = computed(() => volumes.find(v => v.name === collection.value))
+  const volume = computed(() => volumes.find((v) => v.name === collection.value))
   const matching = computed(() => searchVolumes(term.value))
-  const folder = computed(() => library.folders.find(f => f.id === scope.value))
-  const view = computed(() => folder.value?.id ?? (['recent', 'downloads'].includes(scope.value) ? scope.value : ''))
-  const ids = computed(() => scopedIds(view.value, library.saved, library.recent, library.requests, library.folders))
+  const folder = computed(() => library.folders.find((f) => f.id === scope.value))
+  const view = computed(
+    () => folder.value?.id ?? (['recent', 'downloads'].includes(scope.value) ? scope.value : ''),
+  )
+  const ids = computed(() =>
+    scopedIds(view.value, library.saved, library.recent, library.requests, library.folders),
+  )
   const pool = computed(() => {
-    const source = page.value === 'Favorites' ? ids.value.flatMap(id => byId.get(id) ?? []) : artworks
+    const source =
+      page.value === 'Favorites' ? ids.value.flatMap((id) => byId.get(id) ?? []) : artworks
     const words = term.value.split(/\s+/)
-    return source.filter(item => {
-      const text = [item.name, item.theme, item.light, item.hair, ...item.palette].join(' ').toLowerCase()
-      return words.every(word => text.includes(word))
+    return source.filter((item) => {
+      const text = [item.name, item.theme, item.light, item.hair, ...item.palette]
+        .join(' ')
+        .toLowerCase()
+      return words.every((word) => text.includes(word))
     })
   })
-  const visible = computed(() => view.value === 'downloads'
-    ? pool.value
-    : results(pool.value, filter.value, criteria.value))
+  const visible = computed(() =>
+    view.value === 'downloads' ? pool.value : results(pool.value, filter.value, criteria.value),
+  )
   const log = computed(() => matchingRequests(library.requests, visible.value))
   const placeholder = computed(() => {
     if (page.value === 'Favorites') {
-      const label = view.value === 'recent' ? 'recent views' : view.value === 'downloads' ? 'download requests' : 'favorites'
+      const label =
+        view.value === 'recent'
+          ? 'recent views'
+          : view.value === 'downloads'
+            ? 'download requests'
+            : 'favorites'
       return 'Search ' + (folder.value?.name || label) + '…'
     }
     if (collection.value) return 'Search in ' + collection.value + '…'
     return page.value === 'Collections' ? 'Search collections…' : 'Search wallpapers…'
   })
-  return { ...nav, library, term, home, volume, matching, folder, view, ids, pool, visible, log, placeholder }
+  return {
+    ...nav,
+    library,
+    term,
+    home,
+    volume,
+    matching,
+    folder,
+    view,
+    ids,
+    pool,
+    visible,
+    log,
+    placeholder,
+  }
 }
 
 type Gallery = ReturnType<typeof createGallery>

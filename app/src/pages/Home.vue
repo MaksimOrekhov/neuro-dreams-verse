@@ -11,10 +11,21 @@ const { home, library, selected, navigate, open } = useGallery()
 
 <template>
   <template v-if="home">
-    <FeaturedGallery :saved="library.saved" :previewing="!!selected"
-      @collection="navigate('Collections', $event)" @toggle="library.toggle" @preview="open"/>
-    <HomeGallery :saved="library.saved" :recent="library.recent" @clear="library.clearHistory('recent')"
-      @navigate="navigate" @toggle="library.toggle" @preview="open"/>
+    <FeaturedGallery
+      :saved="library.saved"
+      :previewing="!!selected"
+      @collection="navigate('Collections', $event)"
+      @toggle="library.toggle"
+      @preview="open"
+    />
+    <HomeGallery
+      :saved="library.saved"
+      :recent="library.recent"
+      @clear="library.clearHistory('recent')"
+      @navigate="navigate"
+      @toggle="library.toggle"
+      @preview="open"
+    />
   </template>
-  <Wallpapers v-else/>
+  <Wallpapers v-else />
 </template>

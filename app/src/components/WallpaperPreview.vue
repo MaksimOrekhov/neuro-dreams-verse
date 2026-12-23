@@ -1,260 +1,640 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
-import { ArrowLeft, ArrowRight, Download, ZoomIn, RotateCcw, Link2, X, Share, Move } from '@lucide/vue'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Download,
+  ZoomIn,
+  RotateCcw,
+  Link2,
+  X,
+  Share,
+  Move,
+} from '@lucide/vue'
 import { slug, type Wallpaper } from '../catalog'
-import {drawCrop,encodeJpeg} from '../export'
-import {frame,gesture,move,type Point,type Frame} from '../fit'
+import { drawCrop, encodeJpeg } from '../export'
+import { frame, gesture, move, type Point, type Frame } from '../fit'
 import FavoriteButton from './FavoriteButton.vue'
 import ScreenOverlay from './ScreenOverlay.vue'
 
-const props = defineProps<{item:Wallpaper,items:Wallpaper[],saved:boolean}>()
-const emit = defineEmits<{ request:[format:'JPG'|'WebP',size:{width:number,height:number}], close: [], toggle: [], open:[Wallpaper] }>()
-const modal=ref<HTMLDialogElement>()
-const canvas=ref<HTMLCanvasElement>()
-const image=ref<HTMLImageElement>()
-const ready=ref(false)
-const failed=ref(false)
-const attempt=ref(0)
-function retry(){
-  failed.value=false
+const props = defineProps<{ item: Wallpaper; items: Wallpaper[]; saved: boolean }>()
+const emit = defineEmits<{
+  request: [format: 'JPG' | 'WebP', size: { width: number; height: number }]
+  close: []
+  toggle: []
+  open: [Wallpaper]
+}>()
+const modal = ref<HTMLDialogElement>()
+const canvas = ref<HTMLCanvasElement>()
+const image = ref<HTMLImageElement>()
+const ready = ref(false)
+const failed = ref(false)
+const attempt = ref(0)
+function retry() {
+  failed.value = false
   attempt.value++
 }
-const message=ref('')
-const mode=ref('Lock')
-const ratios=[19.5,20,16,18]
-const tall=ref(ratios[0])
-const ratio=computed(()=>9/tall.value)
-const source=ref(props.item.size)
-const crop=ref(frame(source.value,ratio.value))
-const center={x:.5,y:.5}
-const pointers=new Map<number,Point>()
-const list=computed(()=>props.items.some(i=>i.id===props.item.id)?props.items:[props.item,...props.items])
-const index=computed(()=>list.value.findIndex(i=>i.id===props.item.id))
-function cycle(direction:number){
-  const n=list.value.length
-  if(n>1)emit('open',list.value[(index.value+direction+n)%n])
+const message = ref('')
+const mode = ref('Lock')
+const ratios = [19.5, 20, 16, 18]
+const tall = ref(ratios[0])
+const ratio = computed(() => 9 / tall.value)
+const source = ref(props.item.size)
+const crop = ref(frame(source.value, ratio.value))
+const center = { x: 0.5, y: 0.5 }
+const pointers = new Map<number, Point>()
+const list = computed(() =>
+  props.items.some((i) => i.id === props.item.id) ? props.items : [props.item, ...props.items],
+)
+const index = computed(() => list.value.findIndex((i) => i.id === props.item.id))
+function cycle(direction: number) {
+  const n = list.value.length
+  if (n > 1) emit('open', list.value[(index.value + direction + n) % n])
 }
-function reset(){
+function reset() {
   pointers.clear()
-  crop.value=frame(source.value,ratio.value)
+  crop.value = frame(source.value, ratio.value)
 }
-watch(tall,reset)
-watch(()=>props.item.id,()=>{
-  message.value=''
-  attempt.value=0
-  source.value=props.item.size
-  ready.value=failed.value=false
-  reset()
-})
-function loaded(){
-  const img=image.value!
-  if(img.naturalWidth!==source.value.width||img.naturalHeight!==source.value.height){
-    source.value={width:img.naturalWidth,height:img.naturalHeight}
+watch(tall, reset)
+watch(
+  () => props.item.id,
+  () => {
+    message.value = ''
+    attempt.value = 0
+    source.value = props.item.size
+    ready.value = failed.value = false
+    reset()
+  },
+)
+function loaded() {
+  const img = image.value!
+  if (img.naturalWidth !== source.value.width || img.naturalHeight !== source.value.height) {
+    source.value = { width: img.naturalWidth, height: img.naturalHeight }
     reset()
   }
-  ready.value=true
+  ready.value = true
   // Warm only the adjacent wallpapers after the current image has loaded.
-  const n=list.value.length
-  if(n>1)for(const step of n===2?[1]:[-1,1]){
-    const neighbor=new Image()
-    neighbor.fetchPriority='low'
-    neighbor.src=list.value[(index.value+step+n)%n].src
-  }
+  const n = list.value.length
+  if (n > 1)
+    for (const step of n === 2 ? [1] : [-1, 1]) {
+      const neighbor = new Image()
+      neighbor.fetchPriority = 'low'
+      neighbor.src = list.value[(index.value + step + n) % n].src
+    }
 }
-watchEffect(()=>{
-  const el=canvas.value
-  if(!el)return
-  if(!ready.value||!image.value){
-    el.width=0
-    return
-  }
-  drawCrop(el,image.value,crop.value)
-},{flush:'post'})
+watchEffect(
+  () => {
+    const el = canvas.value
+    if (!el) return
+    if (!ready.value || !image.value) {
+      el.width = 0
+      return
+    }
+    drawCrop(el, image.value, crop.value)
+  },
+  { flush: 'post' },
+)
 
-let start:Frame, origin:ReturnType<typeof gesture>
-function current(){
-  const rect=canvas.value!.getBoundingClientRect()
-  const g=gesture([...pointers.values()])
-  return {x:(g.x-rect.left)/rect.width,y:(g.y-rect.top)/rect.height,span:g.span}
+let start: Frame, origin: ReturnType<typeof gesture>
+function current() {
+  const rect = canvas.value!.getBoundingClientRect()
+  const g = gesture([...pointers.values()])
+  return { x: (g.x - rect.left) / rect.width, y: (g.y - rect.top) / rect.height, span: g.span }
 }
-function down(e:PointerEvent){
-  if(!ready.value||pointers.size>=2||e.button!==0)return
+function down(e: PointerEvent) {
+  if (!ready.value || pointers.size >= 2 || e.button !== 0) return
   canvas.value!.setPointerCapture(e.pointerId)
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
-  start=crop.value
-  origin=current()
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  start = crop.value
+  origin = current()
 }
-function drag(e:PointerEvent){
-  if(!pointers.has(e.pointerId))return
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
-  const point=current()
-  crop.value=move(source.value,ratio.value,start,start.zoom*(origin.span?point.span/origin.span:1),origin,point)
+function drag(e: PointerEvent) {
+  if (!pointers.has(e.pointerId)) return
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  const point = current()
+  crop.value = move(
+    source.value,
+    ratio.value,
+    start,
+    start.zoom * (origin.span ? point.span / origin.span : 1),
+    origin,
+    point,
+  )
 }
-function up(e:PointerEvent){
-  if(pointers.delete(e.pointerId)&&pointers.size){
-    start=crop.value
-    origin=current()
+function up(e: PointerEvent) {
+  if (pointers.delete(e.pointerId) && pointers.size) {
+    start = crop.value
+    origin = current()
   }
 }
-function zoom(value:number){
-  crop.value=move(source.value,ratio.value,crop.value,value,center,center)
+function zoom(value: number) {
+  crop.value = move(source.value, ratio.value, crop.value, value, center, center)
 }
-function keys(e:KeyboardEvent){
-  if(e.ctrlKey||e.metaKey||e.altKey||e.target instanceof HTMLInputElement)return
-  const onImage=e.target===canvas.value
-  if(onImage&&e.key.startsWith('Arrow')){
-    const x=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft')
-    const y=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp')
-    crop.value=move(source.value,ratio.value,crop.value,crop.value.zoom,center,{x:.5+x*.05,y:.5+y*.05})
-  }else if(e.key==='ArrowLeft'||e.key==='ArrowRight')cycle(e.key==='ArrowLeft'?-1:1)
-  else if(e.key==='+'||e.key==='=')zoom(crop.value.zoom+.1)
-  else if(e.key==='-')zoom(crop.value.zoom-.1)
-  else if(e.key==='0')reset()
+function keys(e: KeyboardEvent) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return
+  const onImage = e.target === canvas.value
+  if (onImage && e.key.startsWith('Arrow')) {
+    const x = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
+    const y = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
+    crop.value = move(source.value, ratio.value, crop.value, crop.value.zoom, center, {
+      x: 0.5 + x * 0.05,
+      y: 0.5 + y * 0.05,
+    })
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') cycle(e.key === 'ArrowLeft' ? -1 : 1)
+  else if (e.key === '+' || e.key === '=') zoom(crop.value.zoom + 0.1)
+  else if (e.key === '-') zoom(crop.value.zoom - 0.1)
+  else if (e.key === '0') reset()
   else return
   e.preventDefault()
 }
-async function share(){
-  const url=new URL(location.pathname,location.origin)
-  url.hash='/wallpapers?art='+slug(props.item.name)
-  try{
+async function share() {
+  const url = new URL(location.pathname, location.origin)
+  url.hash = '/wallpapers?art=' + slug(props.item.name)
+  try {
     await navigator.clipboard.writeText(url.href)
-    message.value='Link copied'
-  }catch{message.value=url.href}
-}
-const canSend=!!navigator.canShare?.({files:[new File(['test'],'wallpaper.jpg',{type:'image/jpeg'})]})
-async function download(send=false){
-  if(!ready.value||!canvas.value)return
-  const name=props.item.name+'.jpg'
-  try{
-    const url=encodeJpeg(canvas.value)
-    if(send){
-      const bytes=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
-      await navigator.share({files:[new File([bytes],name,{type:'image/jpeg'})]})
-    }else{
-      const a=document.createElement('a')
-      a.href=url
-      a.download=name
-      a.click()
-      emit('request','JPG',crop.value)
-    }
-  }catch(e){
-    if((e as Error).name!=='AbortError')message.value=send?'Sharing unavailable. Try Download JPG.':'Could not create the JPG. Please try again.'
+    message.value = 'Link copied'
+  } catch {
+    message.value = url.href
   }
 }
-onMounted(()=>modal.value?.showModal())
-onBeforeUnmount(()=>modal.value?.close())
+const canSend = !!navigator.canShare?.({
+  files: [new File(['test'], 'wallpaper.jpg', { type: 'image/jpeg' })],
+})
+async function download(send = false) {
+  if (!ready.value || !canvas.value) return
+  const name = props.item.name + '.jpg'
+  try {
+    const url = encodeJpeg(canvas.value)
+    if (send) {
+      const bytes = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))
+      await navigator.share({ files: [new File([bytes], name, { type: 'image/jpeg' })] })
+    } else {
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      a.click()
+      emit('request', 'JPG', crop.value)
+    }
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError')
+      message.value = send
+        ? 'Sharing unavailable. Try Download JPG.'
+        : 'Could not create the JPG. Please try again.'
+  }
+}
+onMounted(() => modal.value?.showModal())
+onBeforeUnmount(() => modal.value?.close())
 </script>
 
 <template>
-  <dialog ref="modal" aria-labelledby="wallpaper-title" :style="{'--tint':item.tint}" @cancel.prevent="emit('close')" @keydown="keys">
+  <dialog
+    ref="modal"
+    aria-labelledby="wallpaper-title"
+    :style="{ '--tint': item.tint }"
+    @cancel.prevent="emit('close')"
+    @keydown="keys"
+  >
     <div class="viewer">
       <header>
-        <button class="icon glass" aria-label="Close preview" autofocus @click="emit('close')"><X/></button>
-        <span>{{index+1}} / {{list.length}}</span>
-        <button class="icon glass" aria-label="Copy wallpaper link" title="Copy wallpaper link" @click="share"><Link2/></button>
-        <FavoriteButton :name="item.name" :saved="saved" @toggle="emit('toggle')"/>
-        <button v-if="message" role="status" class="message" @click="message=''">{{message}}</button>
+        <button class="icon glass" aria-label="Close preview" autofocus @click="emit('close')">
+          <X />
+        </button>
+        <span>{{ index + 1 }} / {{ list.length }}</span>
+        <button
+          class="icon glass"
+          aria-label="Copy wallpaper link"
+          title="Copy wallpaper link"
+          @click="share"
+        >
+          <Link2 />
+        </button>
+        <FavoriteButton :name="item.name" :saved="saved" @toggle="emit('toggle')" />
+        <button v-if="message" role="status" class="message" @click="message = ''">
+          {{ message }}
+        </button>
       </header>
       <section class="stage" aria-label="Wallpaper fitting">
-        <button class="icon glass" :disabled="list.length<2" aria-label="Previous wallpaper" @click="cycle(-1)"><ArrowLeft/></button>
-        <div class="device" :style="{aspectRatio:String(ratio)}">
-          <img hidden :key="item.id" ref="image" :src="item.src+(attempt?'?retry='+attempt:'')" alt="" @load="loaded" @error="failed=true">
-          <canvas ref="canvas" tabindex="0" :aria-label="item.name+'. Use arrow keys to reposition, plus and minus to zoom, 0 to reset.'"
-            @pointerdown="down" @pointermove="drag" @pointerup="up" @pointercancel="up" @lostpointercapture="up"/>
-          <ScreenOverlay v-if="ready" :mode="mode"/>
-          <div v-else-if="failed" class="failure" role="alert">Image unavailable<button class="glass" @click="retry">Retry</button></div>
+        <button
+          class="icon glass"
+          :disabled="list.length < 2"
+          aria-label="Previous wallpaper"
+          @click="cycle(-1)"
+        >
+          <ArrowLeft />
+        </button>
+        <div class="device" :style="{ aspectRatio: String(ratio) }">
+          <img
+            :key="item.id"
+            ref="image"
+            hidden
+            :src="item.src + (attempt ? '?retry=' + attempt : '')"
+            alt=""
+            @load="loaded"
+            @error="failed = true"
+          />
+          <canvas
+            ref="canvas"
+            tabindex="0"
+            :aria-label="
+              item.name + '. Use arrow keys to reposition, plus and minus to zoom, 0 to reset.'
+            "
+            @pointerdown="down"
+            @pointermove="drag"
+            @pointerup="up"
+            @pointercancel="up"
+            @lostpointercapture="up"
+          />
+          <ScreenOverlay v-if="ready" :mode="mode" />
+          <div v-else-if="failed" class="failure" role="alert">
+            Image unavailable<button class="glass" @click="retry">Retry</button>
+          </div>
           <span v-else role="status">Loading…</span>
         </div>
-        <button class="icon glass" :disabled="list.length<2" aria-label="Next wallpaper" @click="cycle(1)"><ArrowRight/></button>
+        <button
+          class="icon glass"
+          :disabled="list.length < 2"
+          aria-label="Next wallpaper"
+          @click="cycle(1)"
+        >
+          <ArrowRight />
+        </button>
       </section>
       <div class="tools">
-        <div class="eyebrow">{{item.theme}}</div>
-        <h2 id="wallpaper-title" aria-live="polite">{{item.name}}</h2>
+        <div class="eyebrow">{{ item.theme }}</div>
+        <h2 id="wallpaper-title" aria-live="polite">{{ item.name }}</h2>
         <div class="choices" role="group" aria-label="Screen preview">
-          <button v-for="m in ['Clean','Lock','Home']" :key="m" :aria-pressed="mode===m" @click="mode=m">{{m}}</button>
+          <button
+            v-for="m in ['Clean', 'Lock', 'Home']"
+            :key="m"
+            :aria-pressed="mode === m"
+            @click="mode = m"
+          >
+            {{ m }}
+          </button>
         </div>
         <div class="ratios" role="group" aria-label="Aspect ratio">
-          <button v-for="r in ratios" :key="r" :aria-pressed="tall===r" @click="tall=r">9:{{r}}</button>
+          <button v-for="r in ratios" :key="r" :aria-pressed="tall === r" @click="tall = r">
+            9:{{ r }}
+          </button>
         </div>
         <div class="scale">
-          <ZoomIn :size="18"/>
-          <input type="range" min="1" max="3" step=".01" :value="crop.zoom" aria-label="Zoom" @input="zoom(($event.target as HTMLInputElement).valueAsNumber)">
-          <output>{{Math.round(crop.zoom*100)}}%</output>
-          <button class="icon" aria-label="Reset position and zoom" title="Reset position and zoom" @click="reset"><RotateCcw/></button>
+          <ZoomIn :size="18" />
+          <input
+            type="range"
+            min="1"
+            max="3"
+            step=".01"
+            :value="crop.zoom"
+            aria-label="Zoom"
+            @input="zoom(($event.target as HTMLInputElement).valueAsNumber)"
+          />
+          <output>{{ Math.round(crop.zoom * 100) }}%</output>
+          <button
+            class="icon"
+            aria-label="Reset position and zoom"
+            title="Reset position and zoom"
+            @click="reset"
+          >
+            <RotateCcw />
+          </button>
         </div>
-        <p><Move :size="14"/> Drag to reposition · Overlays stay off downloads</p>
+        <p><Move :size="14" /> Drag to reposition · Overlays stay off downloads</p>
         <div class="actions">
-          <button class="primary" :disabled="!ready" @click="download()"><Download/> Download JPG <small>{{crop.width}} × {{crop.height}}</small></button>
-          <button v-if="canSend" class="icon glass" aria-label="Share cropped JPG" @click="download(true)" :disabled="!ready"><Share/></button>
+          <button class="primary" :disabled="!ready" @click="download()">
+            <Download /> Download JPG <small>{{ crop.width }} × {{ crop.height }}</small>
+          </button>
+          <button
+            v-if="canSend"
+            class="icon glass"
+            aria-label="Share cropped JPG"
+            :disabled="!ready"
+            @click="download(true)"
+          >
+            <Share />
+          </button>
         </div>
-        <a @click="!failed&&emit('request','WebP',source)" :aria-disabled="failed" :href="failed?undefined:item.src" :download="item.name+'.webp'"><Download :size="16"/> Original WebP <span>· {{source.width}} × {{source.height}}</span></a>
+        <a
+          :aria-disabled="failed"
+          :href="failed ? undefined : item.src"
+          :download="item.name + '.webp'"
+          @click="!failed && emit('request', 'WebP', source)"
+          ><Download :size="16" /> Original WebP
+          <span>· {{ source.width }} × {{ source.height }}</span></a
+        >
       </div>
     </div>
   </dialog>
 </template>
 <style scoped>
-dialog{position:fixed;inset:0;margin:0;padding:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;color:var(--text);background:radial-gradient(ellipse at 50% 20%,var(--tint),transparent 65%),var(--canvas);overscroll-behavior:contain}
-dialog::backdrop{background:var(--canvas)}
-.viewer{display:grid;grid-template-rows:auto minmax(232px,1fr) auto;gap:12px;height:100%;padding:max(8px,env(safe-area-inset-top)) var(--gutter) max(6px,env(safe-area-inset-bottom));max-width:1280px;margin:auto}
-header,.stage,.actions,.scale,.choices,.ratios,.tools a,p{display:flex;align-items:center;gap:8px}
-header{position:relative;z-index:2}
-header span{margin-right:auto;margin-left:6px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
-.message{position:absolute;top:110%;right:0;padding:10px 18px;font-size:13px;background:var(--raised);border:1px solid var(--line);border-radius:16px;max-width:100%;overflow-wrap:anywhere;user-select:all}
-.stage{justify-content:space-between;min-width:0;container-type:size;max-width:580px;width:100%;margin:auto;height:100%}
-.device{height:min(98cqh,calc((100cqw - 108px) * 1.77),840px);position:relative;overflow:hidden;border-radius:14% / 6.46%;container-type:inline-size;background:#100e18;box-shadow:0 0 0 4px #090910,0 0 0 5px #c5b7dc88,0 22px 50px #0007}
-.device img{display:none}
-.device:focus-within{outline:2px solid var(--accent);outline-offset:6px}
-.failure{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:12px;font-size:13px}
-.failure button{border-radius:24px;min-height:44px}
-.tools a[aria-disabled=true]{opacity:.5;cursor:default}
-.device span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:var(--muted)}
-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
-canvas:active{cursor:grabbing}
-.tools{container-type:inline-size;width:min(100%,390px);min-width:0;margin:auto;text-align:center}
-.eyebrow{display:none}
-h2{font:550 32px/1.1 var(--serif);letter-spacing:-.025em;margin:0 0 10px}
-.choices{border-radius:30px;background:#06050b77;border:1px solid var(--line);padding:3px;gap:2px}
-.choices button,.ratios button{flex:1;min-height:38px;border-radius:28px;font-size:13px;color:var(--muted);transition:background var(--motion),color var(--motion)}
-.choices button[aria-pressed=true]{background:var(--raised);box-shadow:inset 0 0 0 1px var(--line);color:var(--text)}
-.ratios{margin:10px 0 2px;gap:6px}
-.ratios button{box-shadow:inset 0 0 0 1px var(--line)}
-.ratios [aria-pressed=true]{background:#c9b1ff19;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.scale{padding-left:10px;color:var(--accent)}
-input{flex:1;min-width:0;height:42px;accent-color:var(--accent);cursor:pointer}
-output{font-size:13px;width:40px;font-variant-numeric:tabular-nums}
-p,.tools a{justify-content:center}
-p{color:var(--muted);font-size:clamp(10px,3vw,12px);margin:2px 0 14px;gap:5px}
-.primary{flex:1;padding:0 8px;gap:8px;font-size:13px}
-.primary small{font-size:11px;font-weight:550;width:64px}
-.primary small,.tools a span{font-variant-numeric:tabular-nums;white-space:nowrap}
-.actions button:disabled{opacity:1}
-.tools a{min-height:42px;color:var(--accent);font-size:13px}
-button:disabled{opacity:.45;cursor:default}
-@media(min-width:740px) and (orientation:landscape),(min-width:920px), (min-width:590px) and (max-height:500px){
-  dialog{background:radial-gradient(ellipse at 28% 42%,var(--tint),transparent 62%),var(--canvas)}
-  .viewer{grid-template-columns:1fr minmax(280px,38%);grid-template-rows:auto minmax(310px,1fr);column-gap:4vw;padding:16px 4vw 28px}
-  header{grid-column:1/-1}
-  .stage{max-height:88dvh}
-  .tools{text-align:left}
-  .eyebrow{display:flex;justify-content:start}
-  h2{font-size:min(14cqw,4vw,56px);margin:6px 0 24px}
-  .ratios{margin:16px 0 8px}
-  p{margin:6px 0 22px}
-  .tools a{margin-top:8px}
+dialog {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  color: var(--text);
+  background: radial-gradient(ellipse at 50% 20%, var(--tint), transparent 65%), var(--canvas);
+  overscroll-behavior: contain;
 }
-@media(max-height:670px){
-  .viewer{gap:6px;padding:6px 12px;grid-template-rows:auto minmax(200px,1fr) auto}
-  .eyebrow,p{display:none}
-  h2{font-size:26px;margin:0 0 6px}
-  .ratios,.tools a{margin:5px 0 0}
-  .tools a{min-height:34px}
-  .tools{text-align:center}
+dialog::backdrop {
+  background: var(--canvas);
 }
-@media(min-width:590px) and (max-height:500px){
-  .viewer{grid-template-rows:auto minmax(268px,1fr);grid-template-columns:1fr 280px}
+.viewer {
+  display: grid;
+  grid-template-rows: auto minmax(232px, 1fr) auto;
+  gap: 12px;
+  height: 100%;
+  padding: max(8px, env(safe-area-inset-top)) var(--gutter) max(6px, env(safe-area-inset-bottom));
+  max-width: 1280px;
+  margin: auto;
 }
-@media(prefers-reduced-motion:no-preference){
-  dialog[open],.device canvas{animation:appear .26s ease-out}
-  @keyframes appear{from{opacity:0}}
+header,
+.stage,
+.actions,
+.scale,
+.choices,
+.ratios,
+.tools a,
+p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header {
+  position: relative;
+  z-index: 2;
+}
+header span {
+  margin-right: auto;
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.message {
+  position: absolute;
+  top: 110%;
+  right: 0;
+  padding: 10px 18px;
+  font-size: 13px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.stage {
+  justify-content: space-between;
+  min-width: 0;
+  container-type: size;
+  max-width: 580px;
+  width: 100%;
+  margin: auto;
+  height: 100%;
+}
+.device {
+  height: min(98cqh, calc((100cqw - 108px) * 1.77), 840px);
+  position: relative;
+  overflow: hidden;
+  border-radius: 14% / 6.46%;
+  container-type: inline-size;
+  background: #100e18;
+  box-shadow:
+    0 0 0 4px #090910,
+    0 0 0 5px #c5b7dc88,
+    0 22px 50px #0007;
+}
+.device img {
+  display: none;
+}
+.device:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+.failure {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.failure button {
+  border-radius: 24px;
+  min-height: 44px;
+}
+.tools a[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.device span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+canvas:active {
+  cursor: grabbing;
+}
+.tools {
+  container-type: inline-size;
+  width: min(100%, 390px);
+  min-width: 0;
+  margin: auto;
+  text-align: center;
+}
+.eyebrow {
+  display: none;
+}
+h2 {
+  font: 550 32px/1.1 var(--serif);
+  letter-spacing: -0.025em;
+  margin: 0 0 10px;
+}
+.choices {
+  border-radius: 30px;
+  background: #06050b77;
+  border: 1px solid var(--line);
+  padding: 3px;
+  gap: 2px;
+}
+.choices button,
+.ratios button {
+  flex: 1;
+  min-height: 38px;
+  border-radius: 28px;
+  font-size: 13px;
+  color: var(--muted);
+  transition:
+    background var(--motion),
+    color var(--motion);
+}
+.choices button[aria-pressed='true'] {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+}
+.ratios {
+  margin: 10px 0 2px;
+  gap: 6px;
+}
+.ratios button {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ratios [aria-pressed='true'] {
+  background: #c9b1ff19;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.scale {
+  padding-left: 10px;
+  color: var(--accent);
+}
+input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+output {
+  font-size: 13px;
+  width: 40px;
+  font-variant-numeric: tabular-nums;
+}
+p,
+.tools a {
+  justify-content: center;
+}
+p {
+  color: var(--muted);
+  font-size: clamp(10px, 3vw, 12px);
+  margin: 2px 0 14px;
+  gap: 5px;
+}
+.primary {
+  flex: 1;
+  padding: 0 8px;
+  gap: 8px;
+  font-size: 13px;
+}
+.primary small {
+  font-size: 11px;
+  font-weight: 550;
+  width: 64px;
+}
+.primary small,
+.tools a span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.actions button:disabled {
+  opacity: 1;
+}
+.tools a {
+  min-height: 42px;
+  color: var(--accent);
+  font-size: 13px;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (min-width: 740px) and (orientation: landscape),
+  (min-width: 920px),
+  (min-width: 590px) and (max-height: 500px) {
+  dialog {
+    background: radial-gradient(ellipse at 28% 42%, var(--tint), transparent 62%), var(--canvas);
+  }
+  .viewer {
+    grid-template-columns: 1fr minmax(280px, 38%);
+    grid-template-rows: auto minmax(310px, 1fr);
+    column-gap: 4vw;
+    padding: 16px 4vw 28px;
+  }
+  header {
+    grid-column: 1/-1;
+  }
+  .stage {
+    max-height: 88dvh;
+  }
+  .tools {
+    text-align: left;
+  }
+  .eyebrow {
+    display: flex;
+    justify-content: start;
+  }
+  h2 {
+    font-size: min(14cqw, 4vw, 56px);
+    margin: 6px 0 24px;
+  }
+  .ratios {
+    margin: 16px 0 8px;
+  }
+  p {
+    margin: 6px 0 22px;
+  }
+  .tools a {
+    margin-top: 8px;
+  }
+}
+@media (max-height: 670px) {
+  .viewer {
+    gap: 6px;
+    padding: 6px 12px;
+    grid-template-rows: auto minmax(200px, 1fr) auto;
+  }
+  .eyebrow,
+  p {
+    display: none;
+  }
+  h2 {
+    font-size: 26px;
+    margin: 0 0 6px;
+  }
+  .ratios,
+  .tools a {
+    margin: 5px 0 0;
+  }
+  .tools a {
+    min-height: 34px;
+  }
+  .tools {
+    text-align: center;
+  }
+}
+@media (min-width: 590px) and (max-height: 500px) {
+  .viewer {
+    grid-template-rows: auto minmax(268px, 1fr);
+    grid-template-columns: 1fr 280px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open],
+  .device canvas {
+    animation: appear 0.26s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
 }
 </style>
