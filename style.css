@@ -24,7 +24,7 @@ h2{font-size:26px;letter-spacing:-1px;margin:26px 0 10px}
 sup{font-size:13px;margin-left:4px}
 nav{gap:6px;overflow:auto;scrollbar-width:none;margin-bottom:15px}
 nav button{padding:0 clamp(7px,2.7vw,15px);border-radius:25px;font-size:13px;background:#ffffff0d;min-height:39px}
-nav [aria-pressed=true],a[aria-current]{background:var(--accent);color:#120f17}
+nav [aria-pressed=true]{background:var(--accent);color:#120f17}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 article,.tile{position:relative;overflow:hidden;border-radius:15px}
 .tile{display:block;width:100%;aspect-ratio: .64;text-align:left}
@@ -65,11 +65,11 @@ aside a[aria-current] svg{fill:#c5abff28}
 .grid{grid-template-columns:repeat(3,1fr);gap:18px}
 .sets{grid-template-columns:1fr 1fr}
 .hero{height:360px;padding:40px;background:linear-gradient(90deg,#211732 20%,transparent 72%),var(--art) right 22%/72% auto no-repeat}
-.hero.moon{background:linear-gradient(90deg,#181127 4%,#30204c 27%,transparent 66%),url('./art0.webp') right 24%/68% auto no-repeat,#211732}
+.hero.moon{background:linear-gradient(90deg,#181127 4%,#30204c 33%,transparent 66%),url('./art0.webp') right 24%/68% auto no-repeat,#211732}
 .controls{right:25px;gap:7px;background:#100e1799;border-radius:32px}
 }
 @media(min-width:960px){
-#app{--rail:246px;padding-left:var(--rail)}
+#app{--rail:264px;padding-left:var(--rail)}
 #app.compact{--rail:78px}
 main{padding:0 36px 56px}
 header,aside{position:fixed;left:0;width:var(--rail);background:#15121e;border:0;border-right:1px solid #ffffff0f;margin:0}

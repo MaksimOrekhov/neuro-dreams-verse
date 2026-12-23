@@ -4,24 +4,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./logo.svg"><title>NeuroDreamsVerse · Fantasy wallpapers</title>
 <meta name="theme-color" content="#100e17">
-<link rel="stylesheet" href="./style.css?v=21">
+<link rel="stylesheet" href="./style.css?v=22">
 <script defer src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
-<script defer src="./app.js?v=21"></script>
+<script defer src="./app.js?v=22"></script>
 <body>
 <svg style="display:none"><symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3 12C-3 5 6-1 12 6 18-1 27 5 21 12Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol></svg>
 <div id="app" v-cloak :class="{compact}">
 <header>
 <a href="#Home" class="brand" @click="reset"><img src="./logo.svg" alt=""><strong>NeuroDreams<span>Verse</span></strong></a>
-<button class="shrink" @click="compact=!compact" :aria-label="compact?'Expand sidebar':'Collapse sidebar'"><icon name="panel"/></button>
-<button class="find" aria-label="Search" @click="searching=!searching;query=''"><icon name="search"/></button>
+<button class="shrink" @click="compact=!compact" :aria-label="compact?'Expand sidebar':'Collapse sidebar'"><icon name="panel"></icon></button>
+<button class="find" aria-label="Search" @click="searching=!searching;query=''"><icon name="search"></icon></button>
 </header>
 <aside>
-<a v-for="name in pages" :href="'#'+name" @click="reset" :title="name" :aria-label="name" :aria-current="page===name?'page':null"><icon :name="name"/><span>{{name}}</span></a>
+<a v-for="name in pages" :href="'#'+name" @click="reset" :title="name" :aria-label="name" :aria-current="page===name?'page':null"><icon :name="name"></icon><span>{{name}}</span></a>
 </aside>
 <main>
 <div class="top">
 <b>{{page}}</b>
-<div class="search" :class="{active:searching}"><icon name="search"/><input type="search" v-model="query" aria-label="Search wallpapers" placeholder="Search wallpapers…"></div>
+<div class="search" :class="{active:searching}"><icon name="search"></icon><input type="search" v-model="query" aria-label="Search wallpapers" placeholder="Search wallpapers…"></div>
 </div>
 <section v-if="page==='Home'&&!query" class="hero" :class="{moon:!current}" :style="{'--art':'url('+src(current)+')'}">
 <div><small>✦ &nbsp; Featured wallpaper</small>
