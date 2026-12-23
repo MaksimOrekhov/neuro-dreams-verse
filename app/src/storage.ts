@@ -61,7 +61,7 @@ function validate(data: Record<string, unknown>) {
 }
 
 type State = ReturnType<typeof validate>
-type StorageAccess = Pick<Storage, 'getItem' | 'setItem'>
+export type StorageAccess = Pick<Storage, 'getItem' | 'setItem'>
 const defaults = validate({})
 const fields = Object.keys(defaults) as (keyof State)[]
 
@@ -86,6 +86,45 @@ export function useLibraryStorage(access: () => StorageAccess = () => window.loc
   const snapshot = new Map<string, string>()
   const persisted = new Map<string, string | null>()
   let storage: StorageAccess
+  const undoKey = 'ndv.undo.v1'
+  let edits = new Map<string, string>()
+
+  function readEdits() {
+    const raw = storage.getItem(undoKey)
+    if (raw === null) return new Map<string, string>()
+    const pairs: unknown = JSON.parse(raw)
+    if (!Array.isArray(pairs) || !pairs.every(pair => Array.isArray(pair) && pair.length === 2
+      && pair.every(value => typeof value === 'string'))) throw new Error('Unknown undo metadata')
+    return new Map<string, string>(pairs)
+  }
+
+  // Keep the last operation per affected identity, including removals. A delayed
+  // storage event cannot hide a remove/re-add cycle when Undo calls load().
+  function mark(keys: string[]) {
+    const token = crypto.randomUUID()
+    if (!temporary.value) {
+      try {
+        if (checkVersion() === version) edits = readEdits()
+        else temporary.value = true
+      } catch {
+        temporary.value = true
+      }
+    }
+    for (const key of keys) {
+      edits.delete(key)
+      edits.set(key, token)
+    }
+    // Missing tokens fail closed. Keep at least the entire current batch.
+    edits = new Map([...edits].slice(-Math.max(512, keys.length)))
+    if (!temporary.value) {
+      try {
+        storage.setItem(undoKey, JSON.stringify([...edits]))
+      } catch {
+        temporary.value = true
+      }
+    }
+    return (key: string) => edits.get(key) === token
+  }
 
   function checkVersion() {
     const current = storage.getItem(versionKey)
@@ -115,6 +154,7 @@ export function useLibraryStorage(access: () => StorageAccess = () => window.loc
       const clean = validate(data)
       Object.assign(state, clean)
       if (temporary.value) return
+      edits = readEdits()
       for (const field of fields) {
         const next = JSON.stringify(clean[field])
         snapshot.set(field, next)
@@ -158,5 +198,5 @@ export function useLibraryStorage(access: () => StorageAccess = () => window.loc
     }
   })
 
-  return { ...toRefs(state), temporary, recovered, load }
+  return { ...toRefs(state), temporary, recovered, load, mark }
 }
