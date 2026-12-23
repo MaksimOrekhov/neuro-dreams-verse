@@ -2,6 +2,7 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useDocumentVisibility, useElementVisibility } from '@vueuse/core'
 import emblaCarouselVue from 'embla-carousel-vue'
+import { slug } from '../navigation'
 import { slideClock } from '../clock'
 import { useReducedMotion } from '../motion'
 import Fade from 'embla-carousel-fade'
@@ -10,7 +11,7 @@ import { artworks, type Wallpaper } from '../catalog'
 import FavoriteButton from './FavoriteButton.vue'
 
 const props = defineProps<{ saved: number[], previewing: boolean }>()
-defineEmits<{ preview: [item: Wallpaper], toggle: [id: number] }>()
+defineEmits<{ preview: [item: Wallpaper], toggle: [id: number], collection:[theme:string] }>()
 
 const delay = 7000
 const reduced = useReducedMotion()
@@ -86,17 +87,22 @@ watch(api, instance => {
 </script>
 
 <template>
+  <div class="stage" :style="{ '--ambient': current.tint }">
   <section class="feature" aria-roledescription="carousel" aria-label="Featured wallpapers"
     @pointerenter="enter" @pointerleave="hovering=false" @focusin="onFocus" @focusout="keyboard=false"
     @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
     <div ref="viewport" class="viewport" aria-hidden="true">
       <div class="slides">
-        <div v-for="(item,i) in artworks" :key="item.id" class="slide" :style="{ '--tint': item.tint }">
+        <div v-for="(item,i) in artworks" :key="item.id" class="slide" :style="{ '--tint': item.tint, '--portrait':item.portrait, '--landscape':item.landscape }">
           <img :src="item.src" alt="" :fetchpriority="i===0?'high':'auto'" draggable="false">
         </div>
       </div>
     </div>
     <div class="shade"></div>
+    <a class="theme-link glass" :href="'#/collections/'+slug(current.theme)"
+      :aria-label="'Open '+current.theme+' collection'" @click.exact.prevent="$emit('collection',current.theme)">
+      {{current.theme}} <ArrowUpRight :size="16"/>
+    </a>
     <div class="feature-title">
       <span class="eyebrow"><Sparkles /> Featured wallpaper</span>
       <h1 :aria-live="canPlay?'off':'polite'">
@@ -123,9 +129,16 @@ watch(api, instance => {
       <button class="icon glass" aria-label="Next wallpaper" @click="step(1)"><ChevronRight /></button>
     </div>
   </section>
+  </div>
 </template>
 
 <style scoped>
+.stage {position:relative;isolation:isolate}
+.stage::before {content:'';position:absolute;inset:-10% -1% -8%;background:var(--ambient);mask-image:radial-gradient(ellipse at 60% 48%,black 46%,transparent 73%);filter:blur(38px);opacity:.64;transition:background-color 800ms ease;pointer-events:none}
+.theme-link {position:absolute;top:var(--inset);left:var(--inset);display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;width:112px;font-weight:550;font-size:13px;border-radius:var(--pill);background:#150e23a3;transition:background var(--motion)}
+.theme-link:hover {background:#322840}
+@media(min-width:700px){.theme-link{top:9%}}
+
 .feature {
   --inset: clamp(16px,5vw,28px);
   --bottom:22px;
@@ -145,7 +158,7 @@ watch(api, instance => {
 .viewport:active {cursor:grabbing}
 .slides {display:flex;height:100%;touch-action:pan-y pinch-zoom}
 .slide {flex:0 0 100%;min-width:0;position:relative;background:var(--tint)}
-.slide img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;user-select:none}
+.slide img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--portrait);user-select:none}
 .shade {
   pointer-events:none;
   background:linear-gradient(0deg,#0d091bef 1%,#10091c91 30%,transparent 67%);
@@ -187,7 +200,7 @@ h1 .long {font-size:min(12.4cqw,66px)}
 @media(min-width:700px){
   .feature {--inset:5%;--bottom:14%;height:clamp(340px,31vw,468px)}
   .slide {background:linear-gradient(115deg,#100d1c 0%,var(--tint) 75%)}
-  .slide img {left:auto;width:78%;object-position:center 25%;mask-image:linear-gradient(90deg,transparent 1%,black 46%)}
+  .slide img {left:auto;width:78%;object-position:var(--landscape);mask-image:linear-gradient(90deg,transparent 1%,black 46%)}
   .shade {background:linear-gradient(0deg,#10081f99,transparent 40%),linear-gradient(90deg,#13102144,transparent 70%)}
   .feature-title {bottom:calc(var(--bottom) + 72px)}
   h1 {font-size:clamp(62px,8.5cqw,106px);margin-top:16px}

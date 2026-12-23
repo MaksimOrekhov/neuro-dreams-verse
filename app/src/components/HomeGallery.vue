@@ -1,0 +1,95 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { ArrowRight, ArrowUpRight, History } from '@lucide/vue'
+import { artworks, type Wallpaper } from '../catalog'
+import { slug } from '../navigation'
+import MoonCard from '../ui/MoonCard.vue'
+
+const props = defineProps<{ saved:number[], recent:number[] }>()
+defineEmits<{ preview:[item:Wallpaper], toggle:[id:number], navigate:[name:string,tag?:string], clear:[] }>()
+const find = (ids:number[]) => ids.map(id=>artworks.find(item=>item.id===id)).filter((item):item is Wallpaper=>!!item)
+// Editorial order within the most recent demo batch.
+const releases = find([4,5,6,7])
+const featured = find([1,2])
+const history = computed(()=>find(props.recent))
+</script>
+
+<template>
+  <div class="home">
+    <section aria-labelledby="latest">
+      <div class="heading">
+        <h2 id="latest">New releases</h2><div class="rule"></div>
+        <a href="#/wallpapers" @click.exact.prevent="$emit('navigate','Wallpapers')">View all <ArrowRight/></a>
+      </div>
+      <div class="releases">
+        <MoonCard v-for="item in releases" :key="item.id" :item="item" :saved="saved.includes(item.id)"
+          @open="$emit('preview',item)" @toggle="$emit('toggle',item.id)"/>
+      </div>
+    </section>
+    <section aria-labelledby="featured">
+      <div class="heading">
+        <h2 id="featured">Featured collections</h2><div class="rule"></div>
+        <a href="#/collections" @click.exact.prevent="$emit('navigate','Collections')" aria-label="View all collections">View all <ArrowRight/></a>
+      </div>
+      <div class="posters">
+        <a v-for="item in featured" :key="item.id" :href="'#/collections/'+slug(item.theme)"
+          @click.exact.prevent="$emit('navigate','Collections',item.theme)" :style="{'--tint':item.tint}">
+          <img loading="lazy" :src="item.src" :style="{objectPosition:item.landscape}" alt="">
+          <span class="eyebrow">{{ artworks.filter(w=>w.theme===item.theme).length }} wallpapers</span>
+          <strong>{{item.theme}}</strong>
+          <ArrowUpRight/>
+        </a>
+      </div>
+    </section>
+    <section v-if="history.length" aria-labelledby="recent">
+      <div class="heading">
+        <h2 id="recent">Recently viewed</h2><div class="rule"></div>
+        <button aria-label="Clear recently viewed" @click="$emit('clear')"><History/> Clear</button>
+      </div>
+      <div class="history">
+        <button v-for="item in history" :key="item.id" @click="$emit('preview',item)">
+          <img :src="item.src" loading="lazy" alt="">
+          <span>{{item.name}}<small>{{item.theme}}</small></span>
+          <ArrowUpRight/>
+        </button>
+      </div>
+    </section>
+    <a class="browse" href="#/wallpapers" @click.exact.prevent="$emit('navigate','Wallpapers')">
+      Browse all wallpapers <ArrowRight/>
+    </a>
+  </div>
+</template>
+
+<style scoped>
+.home {position:relative}
+section {margin-top:clamp(24px,3vw,44px)}
+.heading {margin-bottom:var(--space-4)}
+.heading h2 {font-size:clamp(26px,5.8vw,40px);text-wrap:balance}
+.heading a,.heading button,.browse {display:inline-flex;align-items:center;gap:7px;color:var(--accent);min-height:44px;font-size:13px;font-weight:550;white-space:nowrap}
+.heading svg,.history svg {width:17px}
+.releases,.posters,.history {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.releases :deep(.tile) {aspect-ratio:.72}
+.posters,.history {grid-template-columns:1fr}
+.posters a {position:relative;overflow:hidden;border-radius:var(--radius-xl);background:linear-gradient(115deg,#16111e,var(--tint));display:flex;flex-direction:column;justify-content:center;align-items:start;gap:6px;isolation:isolate;padding:7%;aspect-ratio:2.15}
+.posters img {position:absolute;inset:0 0 0 auto;width:72%;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,black 65%);z-index:-1;transition:transform var(--slow) var(--ease)}
+.posters .eyebrow {color:#eadfee;font-size:9px}
+.posters strong {font:500 clamp(38px,5vw,62px)/1 var(--serif);letter-spacing:-.04em}
+.posters svg {margin-top:10px;width:20px;height:20px}
+.history button {text-align:left;display:flex;align-items:center;gap:14px;background:var(--surface);padding:10px;border-radius:var(--radius);transition:background var(--motion)}
+.history img {width:56px;aspect-ratio:1;border-radius:10px}
+.history small {display:block;color:var(--muted);margin-top:3px}
+.history svg {margin-left:auto;margin-right:8px;color:var(--muted)}
+.browse {display:flex;justify-content:center;width:fit-content;margin:36px auto 0;border-radius:var(--pill);padding:0 22px;gap:12px;border:1px solid var(--line);font-size:14px}
+.browse svg {width:18px}
+@media(min-width:660px){
+  .posters,.history {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .releases {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .releases :deep(.tile span){font-size:clamp(21px,2.1vw,30px);padding-inline:14px}
+  .posters a {aspect-ratio:1.9}
+}
+@media(hover:hover){
+  .heading a:hover,.heading button:hover {color:white}
+  .posters a:hover img {transform:scale(1.045)}
+  .history button:hover,.browse:hover {background:var(--raised)}
+}
+</style>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { ToggleGroupRoot, ToggleGroupItem } from 'reka-ui'
 import { ArrowUpRight, Grid2X2, Grid3X3, Sparkle, Heart, SearchX } from '@lucide/vue'
 import FavoriteNotice from './components/FavoriteNotice.vue'
 import NavigationRail from './components/NavigationRail.vue'
 import SearchField from './components/SearchField.vue'
+import HomeGallery from './components/HomeGallery.vue'
 import FeaturedGallery from './components/FeaturedGallery.vue'
 import WallpaperPreview from './components/WallpaperPreview.vue'
 import MoonCard from './ui/MoonCard.vue'
@@ -17,6 +18,11 @@ const saved = useLocalStorage<number[]>('ndv.saved',[])
 const dense = useLocalStorage('ndv.dense',false)
 const field = ref<InstanceType<typeof SearchField>>()
 const term = computed(()=>query.value.trim().toLowerCase())
+const home = computed(()=>page.value==='Home'&&!term.value&&filter.value==='All')
+const recent = useLocalStorage<number[]>('ndv.recent',[])
+watch(selected, item=>{
+  if(item) recent.value=[item.id,...recent.value.filter(id=>id!==item.id)].slice(0,8)
+},{immediate:true})
 const collections = computed(()=>page.value==='Collections' && !collection.value)
 const matching=computed(()=>themes.filter(t=>slug(t).includes(term.value)))
 const heading = computed(()=>collection.value || (term.value?'Search results':page.value==='Home'?'Explore':page.value))
@@ -54,9 +60,13 @@ async function search(){
       <span class="eyebrow"><Sparkle/> {{ page==='Home'?'The gallery':page }}</span>
       <SearchField ref="field" v-model="query" :placeholder="collections?'Search collections…':'Search wallpapers…'" @keydown.esc="searching=false"/>
     </div>
-    <FeaturedGallery v-if="page==='Home'&&!term" :saved="saved" :previewing="!!selected"
-      @toggle="toggle" @preview="open"/>
-    <section :key="collection || page" class="library" aria-labelledby="heading">
+    <template v-if="home">
+      <FeaturedGallery :saved="saved" :previewing="!!selected"
+        @collection="navigate('Collections',$event)" @toggle="toggle" @preview="open"/>
+      <HomeGallery :saved="saved" :recent="recent" @clear="recent=[]"
+        @navigate="navigate" @toggle="toggle" @preview="open"/>
+    </template>
+    <section v-else :key="collection || page" class="library" aria-labelledby="heading">
       <a v-if="collection" class="crumb" href="#/collections" @click.prevent="navigate('Collections')">← All collections</a>
       <div class="heading">
         <h2 id="heading">{{heading}}</h2>
