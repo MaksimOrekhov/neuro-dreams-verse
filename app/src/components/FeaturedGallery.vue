@@ -133,9 +133,14 @@ watch(api, (instance) => {
             }"
           >
             <img
+              v-if="
+                i === index ||
+                i === (index + 1) % featured.length ||
+                i === (index + featured.length - 1) % featured.length
+              "
               :src="item.src"
               alt=""
-              :fetchpriority="i === 0 ? 'high' : 'auto'"
+              :fetchpriority="i === index ? 'high' : 'auto'"
               draggable="false"
             />
           </div>

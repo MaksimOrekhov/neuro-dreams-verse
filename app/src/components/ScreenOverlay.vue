@@ -46,7 +46,7 @@ defineProps<{ mode: string }>()
   justify-content: space-between;
 }
 .status {
-  margin: 6% 9% 12%;
+  margin: 5% 9% 0;
   gap: 1cqw;
   font-size: 4cqw;
   font-weight: 650;
@@ -60,13 +60,17 @@ defineProps<{ mode: string }>()
 }
 small,
 time {
-  display: block;
+  position: absolute;
+  top: 8%;
+  left: 0;
+  width: 100%;
   font-size: 5cqw;
   font-weight: 550;
   line-height: 1.1;
 }
 time {
-  font-size: 24cqw;
+  top: 11%;
+  font-size: var(--clock, 20cqw);
   letter-spacing: -0.055em;
 }
 .shortcuts,

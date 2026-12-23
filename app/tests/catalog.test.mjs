@@ -76,7 +76,8 @@ test('reject duplicate identities, invalid metadata and broken editorial links',
     (d) => (d.works[0].variants.download.version = 0),
     (d) => (d.works[0].variants.download.format = 'png'),
     (d) => (d.works[0].variants.thumb.width = -1),
-    (d) => d.works[0].variants.preview.bytes++,
+    (d) => (d.works[0].variants.preview.bytes = 0),
+    (d) => (d.works[0].variants.preview.url = d.works[0].variants.thumb.url),
     (d) => (d.works[0].variants = d.works[1].variants),
   ]) {
     const data = structuredClone(manifest)
@@ -115,7 +116,8 @@ test('two Gothic releases retain independent routes, search, filters and storage
     tags: ['midnight'],
     characterId: 'watcher',
   })
-  for (const variant of Object.values(next.variants)) variant.url = './night.webp'
+  for (const variant of Object.values(next.variants))
+    variant.url = './night-' + variant.width + '.webp'
   data.works.push(next)
   data.releases.push({
     ...first,

@@ -14,7 +14,7 @@ test('both size labels are visible before the image load event', async (t) => {
   const { default: Viewer } = await server.ssrLoadModule('/src/components/WallpaperPreview.vue')
   const { artworks } = await server.ssrLoadModule('/src/catalog.ts')
   for (const item of artworks) {
-    const data = await readFile(new URL('../public/' + item.src, import.meta.url))
+    const data = await readFile(new URL('../public/' + item.variants.download.url, import.meta.url))
     assert.equal(data.toString('ascii', 12, 16), 'VP8 ')
     const width = data.readUInt16LE(26) & 16383
     const height = data.readUInt16LE(28) & 16383

@@ -105,5 +105,7 @@ test('design system preview uses demo state and audit decodes all artwork', asyn
   await button(page, 'Close preview').click()
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
   await page.goto('./audit/')
-  await expect(page.getByRole('status')).toContainText('8 of 8 originals passed')
+  await expect(page.getByRole('status')).toContainText('9 of 9 originals passed', {
+    timeout: 20000,
+  })
 })

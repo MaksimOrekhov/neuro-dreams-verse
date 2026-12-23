@@ -23,7 +23,8 @@ async function dimensions(page: Page, action: Locator) {
 test('cropping, zoom, reset and decoded JPG and WebP downloads', async ({ page }) => {
   await page.goto('./#/wallpapers?art=moonveil')
   const canvas = page.locator('dialog canvas')
-  await expect(canvas).toHaveAttribute('width', '285')
+  await expect(canvas).toHaveAttribute('width', /^[1-9]\d*$/)
+  await expect(page.locator('dialog .primary')).toContainText('285 × 617')
   const pixels = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL())
   const original = await pixels()
   await button(page, 'Clean').click()
@@ -37,7 +38,7 @@ test('cropping, zoom, reset and decoded JPG and WebP downloads', async ({ page }
   await expect(page.locator('output')).toHaveText('100%')
   expect(await pixels()).toBe(original)
   await button(page, '9:16').click()
-  await expect(canvas).toHaveAttribute('width', '347')
+  await expect(page.locator('dialog .primary')).toContainText('347 × 617')
   expect(await dimensions(page, page.locator('dialog .primary'))).toEqual({
     name: 'Moonveil.jpg',
     image: [347, 617],
@@ -55,14 +56,16 @@ test('cropping, zoom, reset and decoded JPG and WebP downloads', async ({ page }
 test('an image failure clears stale pixels and retry restores export @critical', async ({
   page,
 }) => {
-  await page.route('**/art7.webp', (route) => route.abort())
+  await page.route('**/art7-v1-preview.webp', (route) => route.abort())
   await page.goto('./#/wallpapers?art=moonveil')
   const canvas = page.locator('dialog canvas')
-  await expect(canvas).toHaveAttribute('width', '285')
+  await expect(canvas).toHaveAttribute('width', /^[1-9]\d*$/)
+  await expect(page.locator('dialog .primary')).toContainText('285 × 617')
   await button(page, 'Next wallpaper').click()
   await expect(canvas).toHaveAttribute('width', '0')
   await expect(page.locator('dialog .primary')).toBeDisabled()
   await button(page, 'Retry').click()
-  await expect(canvas).toHaveAttribute('width', '285')
+  await expect(canvas).toHaveAttribute('width', /^[1-9]\d*$/)
+  await expect(page.locator('dialog .primary')).toContainText('285 × 617')
   await expect(page.locator('dialog .primary')).toBeEnabled()
 })

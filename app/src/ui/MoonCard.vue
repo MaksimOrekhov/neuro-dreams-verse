@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Check, Download, ImageOff, RotateCw, Eye } from '@lucide/vue'
 import type { Wallpaper } from '../catalog'
+import { useOriginal } from '../composables/original'
 import FavoriteButton from '../components/FavoriteButton.vue'
 const props = defineProps<{
   item: Wallpaper
@@ -10,7 +11,11 @@ const props = defineProps<{
   selecting?: boolean
   checked?: boolean
 }>()
-defineEmits<{ open: []; toggle: []; request: [] }>()
+const emit = defineEmits<{ open: []; toggle: []; request: [] }>()
+const { pending, error, downloadOriginal } = useOriginal(
+  () => props.item,
+  () => emit('request'),
+)
 const state = ref<'pending' | 'ready' | 'failed'>('pending')
 const dimensions = ref('')
 const attempt = ref(0)
@@ -55,16 +60,26 @@ function retry() {
     </button>
     <FavoriteButton v-if="!selecting" :name="item.name" :saved="saved" @toggle="$emit('toggle')" />
     <div v-if="catalog" class="file">
-      <small>{{
+      <small v-if="error" role="status">Retry WebP</small>
+      <small v-else>{{
         state === 'ready' ? dimensions : state === 'failed' ? 'Unavailable' : 'Loading…'
       }}</small>
       <a
         v-if="!selecting && state === 'ready'"
         :href="item.variants.download.url"
         :download="item.name + '.webp'"
-        :title="'Download WebP · ' + dimensions + ' px'"
-        :aria-label="'Download ' + item.name + ' · WebP · ' + dimensions + ' px'"
-        @click="$emit('request')"
+        :title="'Download WebP · ' + dimensions + ' px · ' + item.variants.download.bytes + ' B'"
+        :aria-label="
+          'Download ' +
+          item.name +
+          ' · WebP · ' +
+          dimensions +
+          ' px · ' +
+          item.variants.download.bytes +
+          ' B'
+        "
+        :aria-busy="pending"
+        @click.prevent="downloadOriginal"
         ><Download :size="17"
       /></a>
     </div>

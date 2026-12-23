@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-import { validateAssets } from './scripts/validateAssets'
-import { manifest } from './src/content/manifest'
+import { validateAssets } from './scripts/validateAssets.ts'
+import { manifest } from './src/content/manifest.ts'
 
 export default defineConfig({
   base: './',

@@ -47,3 +47,27 @@ export function move(
   )
   return next
 }
+
+// Normalize each axis separately because derivative dimensions are rounded.
+export function project(crop: Frame, original: Size, target: Size) {
+  return {
+    x: (crop.x / original.width) * target.width,
+    y: (crop.y / original.height) * target.height,
+    width: (crop.width / original.width) * target.width,
+    height: (crop.height / original.height) * target.height,
+  }
+}
+
+export function initialFrame(size: Size, ratio: number, portrait: string) {
+  const [x, y] = portrait.split(' ').map((value) => parseFloat(value) / 100)
+  const crop = frame(size, ratio)
+  return frame(size, ratio, 1, { x, y: y + (0.14 * crop.height) / size.height })
+}
+
+export function displaySize(css: Size, dpr: number) {
+  const scale = Math.min(2, dpr, 1680 / Math.max(1, css.width, css.height))
+  return {
+    width: Math.max(1, Math.round(css.width * scale)),
+    height: Math.max(1, Math.round(css.height * scale)),
+  }
+}

@@ -1,3 +1,4 @@
+import { checkDownload } from '../mediaLimits.ts'
 import { colors, hair, lighting, type Traits } from '../filters.ts'
 
 export const themes = ['Celestial', 'Gothic', 'Nature', 'Myth'] as const
@@ -114,6 +115,7 @@ export function validateManifest(data: Manifest) {
       )
       files.set(v.url, signature)
     }
+    checkDownload(w.variants.download, key + ' ' + w.slug)
   }
   const works = new Map(data.works.map((w) => [w.id, w]))
   unique(
