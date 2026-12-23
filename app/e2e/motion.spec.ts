@@ -1,0 +1,71 @@
+import { test, expect } from '@playwright/test'
+import { button, ready, seed } from './helpers'
+
+test.use({ reducedMotion: 'no-preference' })
+
+for (const width of [320, 1366]) {
+  test('hero controls stay fixed and title never disappears at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('./#/home')
+    await ready(page)
+    await button(page, 'Pause slideshow').click()
+    const result = await page.evaluate(async () => {
+      const anchors = ['.feature-title .eyebrow', '.feature .primary', '.feature .controls']
+      const position = () =>
+        anchors.flatMap((selector) => {
+          const { x, y } = document.querySelector(selector)!.getBoundingClientRect()
+          return [x, y]
+        })
+      const start = position()
+      let shift = 0
+      let minOpacity = 1
+      const seen = new Set<string>()
+      for (let slide = 0; slide < 4; slide++) {
+        document.querySelector<HTMLButtonElement>('.feature [aria-label="Next wallpaper"]')!.click()
+        const until = performance.now() + 500
+        do {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+          shift = Math.max(shift, ...position().map((n, i) => Math.abs(n - start[i])))
+          const titles = [...document.querySelectorAll('h1 span')].filter((el) =>
+            el.textContent?.trim(),
+          )
+          const opacity = titles.reduce((sum, el) => sum + Number(getComputedStyle(el).opacity), 0)
+          minOpacity = Math.min(minOpacity, opacity)
+        } while (performance.now() < until)
+        seen.add(document.querySelector('h1')!.textContent!)
+      }
+      return { shift, minOpacity, titles: seen.size }
+    })
+    expect(result.shift).toBeLessThan(1)
+    expect(result.minOpacity).toBeGreaterThan(0.5)
+    expect(result.titles).toBe(4)
+  })
+}
+
+test('rapid Saved and Recent transitions never stack old and new cards', async ({ page }) => {
+  await seed(page, { saved: [0, 1], recent: [6] })
+  await page.goto('./#/favorites')
+  await ready(page)
+  const errors = await page.evaluate(async () => {
+    const tabs = document.querySelectorAll<HTMLButtonElement>('.tabs button')
+    const failures: string[] = []
+    for (let i = 0; i < 16; i++) {
+      const target = i % 2 === 0 ? 1 : 0
+      tabs[target].click()
+      for (let frame = 0; frame < 4; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        const cards = [...document.querySelectorAll('.grid article')]
+        const expected = tabs[1].getAttribute('aria-pressed') === 'true' ? 1 : 2
+        if (cards.length !== expected) failures.push('unexpected card count ' + cards.length)
+        if (cards.length === 2) {
+          const [a, b] = cards.map((el) => el.getBoundingClientRect())
+          if (a.right > b.left + 1 && a.bottom > b.top + 1) failures.push('overlap')
+        }
+      }
+      if (tabs[target].getAttribute('aria-pressed') !== 'true') failures.push('wrong tab')
+    }
+    return failures
+  })
+  expect(errors).toEqual([])
+  await expect(page.locator('.grid article')).toHaveCount(2)
+})
