@@ -180,3 +180,15 @@ aside{backdrop-filter:blur(20px)}
 @keyframes drift{0%,100%{opacity:0}50%{opacity:.85;transform:translate(8px,-32px)}}
 @keyframes beat{50%{transform:scale(1.35)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}.dust{display:none}}
+
+@media(max-width:459px){
+ .controls{right:12px;gap:4px;font-size:0;bottom:22px}
+ .controls button{width:44px;background:#120d2188;border-radius:50%;border:var(--line)}
+ .controls em,.track{display:none}
+ .hero{padding-inline:16px}
+ .primary{padding-inline:15px}
+ .actions{gap:7px}
+}
+@media(max-width:349px){
+ .controls{top:12px;bottom:auto}
+}
