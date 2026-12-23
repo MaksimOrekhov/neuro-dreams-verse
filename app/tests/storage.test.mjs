@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nextTick } from 'vue'
 import { useLibraryStorage } from '../src/storage.ts'
+import { useLibraryActions } from '../src/libraryActions.ts'
 import { matchingRequests } from '../src/library.ts'
 
 function fixture(values = {}) {
@@ -162,4 +163,166 @@ test('downloads retain repeated Moonveil requests in search order and exclude mi
   const history = [request, { ...request, id: 1 }, { ...request, time: 1 }]
   assert.deepEqual(matchingRequests(history, [{ id: 0 }]), [history[0], history[2]])
   assert.deepEqual(matchingRequests(history, []), [])
+})
+
+// Both tabs use the production actions and independent reactive state. load() simulates
+// a delivered storage event. Some cases intentionally delay it until Undo is invoked.
+function twoTabs(initial) {
+  const values = Object.entries(initial).map(([field, value]) => ['ndv.' + field, JSON.stringify(value)])
+  const shared = fixture(Object.fromEntries(values))
+  function tab() {
+    const state = shared.open()
+    return { ...state, actions: useLibraryActions(state) }
+  }
+  const a = tab()
+  const b = tab()
+  async function sync(target) {
+    await nextTick()
+    target.load()
+    await nextTick()
+    assert.equal(a.temporary.value || b.temporary.value, false)
+  }
+  return { a, b, sync }
+}
+
+test('Undo removal restores only missing favorites and memberships in surviving folders', async () => {
+  const other = { id: 'other', name: 'Other', ids: [0] }
+  const { a, b, sync } = twoTabs({ saved: [0, 1, 6, 2], folders: [folder, other] })
+  const undo = a.actions.remove([0, 6])
+  await sync(b)
+  b.actions.remove([2])
+  b.actions.save(3)
+  b.actions.edit({ kind: 'delete', id: other.id })
+  b.actions.edit({ kind: 'add', id: folder.id, ids: [3] })
+  b.actions.edit({ kind: 'create', folder: { id: 'new', name: 'New', ids: [1] } })
+  await sync(a)
+  undo()
+  await sync(b)
+  assert.deepEqual(b.saved.value, [0, 1, 6, 3])
+  assert.deepEqual(b.folders.value, [
+    { ...folder, ids: [0, 6, 3] }, { id: 'new', name: 'New', ids: [1] }
+  ])
+})
+
+test('Undo respects a re-saved favorite and its new folder choices before storage events arrive', async () => {
+  const { a, b, sync } = twoTabs({ saved: [0, 6], folders: [folder] })
+  const undo = a.actions.remove([0])
+  await sync(b)
+  b.actions.save(3)
+  b.actions.save(0)
+  await nextTick()
+  undo()
+  await sync(b)
+  assert.deepEqual(b.saved.value, [6, 3, 0])
+  assert.deepEqual(b.folders.value[0].ids, [6])
+})
+
+test('Undo save preserves another tab’s new favorites and dependent folder assignments', async () => {
+  const { a, b, sync } = twoTabs({ saved: [0, 6], folders: [folder] })
+  const undo = a.actions.save(1)
+  await sync(b)
+  b.actions.save(2)
+  await sync(a)
+  undo()
+  await sync(b)
+  assert.deepEqual(b.saved.value, [0, 6, 2])
+  const undoAgain = a.actions.save(1)
+  await sync(b)
+  b.actions.edit({ kind: 'add', id: folder.id, ids: [1] })
+  await sync(a)
+  undoAgain()
+  await sync(b)
+  assert.deepEqual(b.saved.value, [0, 6, 2, 1])
+  assert.deepEqual(b.folders.value[0].ids, [0, 6, 1])
+})
+
+test('Undo filing removes only the newly added members, including with a delayed event', async () => {
+  const { a, b, sync } = twoTabs({ saved: [0, 6, 1, 2], folders: [folder] })
+  const undo = a.actions.edit({ kind: 'add', id: folder.id, ids: [0, 1] })
+  await sync(b)
+  b.actions.edit({ kind: 'remove', id: folder.id, ids: [6] })
+  b.actions.edit({ kind: 'add', id: folder.id, ids: [2] })
+  await nextTick()
+  undo()
+  await sync(b)
+  assert.deepEqual(b.folders.value[0].ids, [0, 2])
+})
+
+test('Undo unfiling skips unsaved works and deleted folders', async () => {
+  const { a, b, sync } = twoTabs({ saved: [0, 6, 1], folders: [folder] })
+  const undo = a.actions.edit({ kind: 'remove', id: folder.id, ids: [0, 6] })
+  await sync(b)
+  b.actions.remove([6])
+  b.actions.edit({ kind: 'add', id: folder.id, ids: [1] })
+  await sync(a)
+  undo()
+  await sync(b)
+  assert.deepEqual(b.folders.value[0].ids, [0, 1])
+  const undoAgain = a.actions.edit({ kind: 'remove', id: folder.id, ids: [0] })
+  await sync(b)
+  b.actions.edit({ kind: 'delete', id: folder.id })
+  await sync(a)
+  undoAgain()
+  await sync(b)
+  assert.deepEqual(b.folders.value, [])
+})
+
+test('Undo folder creation keeps unrelated folders and preserves a subsequently edited folder', async () => {
+  const { a, b, sync } = twoTabs({ saved: [0, 6, 1] })
+  const undo = a.actions.edit({ kind: 'create', folder })
+  await sync(b)
+  const other = { id: 'other', name: 'Other', ids: [] }
+  b.actions.edit({ kind: 'create', folder: other })
+  await sync(a)
+  undo()
+  await sync(b)
+  assert.deepEqual(b.folders.value, [other])
+  const undoAgain = a.actions.edit({ kind: 'create', folder })
+  await sync(b)
+  b.actions.edit({ kind: 'add', id: folder.id, ids: [1] })
+  await sync(a)
+  undoAgain()
+  await sync(b)
+  assert.deepEqual(b.folders.value, [other, { ...folder, ids: [0, 6, 1] }])
+})
+
+test('Undo folder deletion respects new names, membership and folder order', async () => {
+  const other = { id: 'other', name: 'Other', ids: [] }
+  const { a, b, sync } = twoTabs({ saved: [0, 6], folders: [folder, other] })
+  const undo = a.actions.edit({ kind: 'delete', id: folder.id })
+  await sync(b)
+  b.actions.remove([6])
+  b.actions.edit({ kind: 'add', id: other.id, ids: [0] })
+  await sync(a)
+  undo()
+  await sync(b)
+  assert.deepEqual(b.folders.value, [{ ...folder, ids: [0] }, { ...other, ids: [0] }])
+  const undoAgain = a.actions.edit({ kind: 'delete', id: folder.id })
+  await sync(b)
+  const replacement = { id: 'new', name: folder.name.toUpperCase(), ids: [] }
+  b.actions.edit({ kind: 'create', folder: replacement })
+  await sync(a)
+  undoAgain()
+  await sync(b)
+  assert.deepEqual(b.folders.value.map(item => item.id), [other.id, replacement.id])
+})
+
+test('Undo clear merges recent views and repeated requests behind newer activity within limits', async () => {
+  const old = Array.from({ length: 100 }, (_, i) => ({ ...request, time: 100 - i }))
+  const { a, b, sync } = twoTabs({ recent: [0, 6, 1], requests: old })
+  const undo = a.actions.clearHistory('recent')
+  await sync(b)
+  b.recent.value = [6, 3]
+  await nextTick()
+  undo()
+  await sync(b)
+  assert.deepEqual(b.recent.value, [6, 3, 0, 1])
+  const undoRequests = a.actions.clearHistory('downloads')
+  await sync(b)
+  const latest = { ...request, time: 101 }
+  b.requests.value = [latest, latest]
+  await nextTick()
+  undoRequests()
+  await sync(b)
+  assert.deepEqual(b.requests.value, [latest, latest, ...old.slice(0, 98)])
 })

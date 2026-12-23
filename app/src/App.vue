@@ -16,11 +16,14 @@ import {useNavigation,slug} from './navigation'
 import CollectionCover from './components/CollectionCover.vue'
 import {volumes,searchVolumes} from './collections'
 import LibraryTools from './components/LibraryTools.vue'
-import {matchingRequests,assign,without,removeSaved,record,scopedIds,type Folder,type RequestEntry} from './library'
+import { matchingRequests, without, record, scopedIds, type RequestEntry } from './library'
+import { useLibraryActions, type FolderEdit } from './libraryActions'
 import { artworks,type Wallpaper } from './catalog'
 
 const {scope,switchScope,criteria,apply,page,selected,collection,query,filter,searching,navigate,open,close}=useNavigation()
-const { saved, dense, compact, recent, collections: bookmarks, folders, requests, temporary, recovered, load } = useLibraryStorage()
+const library = useLibraryStorage()
+const actions = useLibraryActions(library)
+const { saved, dense, compact, recent, collections: bookmarks, folders, requests, temporary, recovered, load } = library
 useEventListener(window, 'storage', event => {
   if (event.key === null || event.key.startsWith('ndv.')) load()
 })
@@ -74,31 +77,19 @@ watch([page,view,query,filter,criteria],()=>{
 function request(id:number,format:RequestEntry['format'],size:{width:number,height:number}){
   requests.value=record(requests.value,id,format,size)
 }
-function edit(next:Folder[],message:string){
-  const before=folders.value
-  folders.value=next
-  notice.value?.announce(message,null,()=>{folders.value=before})
+function edit(change: FolderEdit, message: string) {
+  const undo = actions.edit(change)
+  if (undo) notice.value?.announce(message, null, undo)
 }
-function clearHistory(){
-  if(view.value==='recent'){
-    const prior=recent.value
-    recent.value=[]
-    notice.value?.announce('Recent views cleared',null,()=>{recent.value=assign(recent.value,prior).slice(0,8)})
-  }else{
-    const prior=requests.value
-    requests.value=[]
-    notice.value?.announce('History cleared',null,()=>{requests.value=[...requests.value,...prior].slice(0,100)})
-  }
+function clearHistory() {
+  const scope = view.value === 'recent' ? 'recent' : 'downloads'
+  const undo = actions.clearHistory(scope)
+  notice.value?.announce(scope === 'recent' ? 'Recent views cleared' : 'History cleared', null, undo)
 }
-function remove(items:number[]){
-  const before={saved:saved.value,folders:folders.value}
-  const next=removeSaved(saved.value,folders.value,items)
-  saved.value=next.saved
-  folders.value=next.folders
-  notice.value?.announce(items.length===1?byId.get(items[0])!.name:items.length+' wallpapers',false,()=>{
-    saved.value=before.saved
-    folders.value=before.folders
-  })
+function remove(items: number[]) {
+  const undo = actions.remove(items)
+  const title = items.length === 1 ? byId.get(items[0])!.name : items.length + ' wallpapers'
+  notice.value?.announce(title, false, undo)
 }
 function tile(item:Wallpaper){
   if(!selecting.value)return open(item)
@@ -118,8 +109,8 @@ const viewerItems=computed(()=>{
 const notice = ref<InstanceType<typeof FavoriteNotice>>()
 function toggle(id:number) {
   if(saved.value.includes(id))return remove([id])
-  saved.value=[...saved.value,id]
-  notice.value?.announce(byId.get(id)!.name,true,()=>{saved.value=without(saved.value,[id])})
+  const undo = actions.save(id)
+  notice.value?.announce(byId.get(id)!.name, true, undo)
 }
 const rail=ref<InstanceType<typeof NavigationRail>>()
 async function dismissSearch(){
