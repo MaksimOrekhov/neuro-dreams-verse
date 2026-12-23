@@ -206,5 +206,6 @@ export function useLibraryStorage(access: () => StorageAccess = () => window.loc
     }
   })
 
-  return { ...toRefs(state), temporary, recovered, load, mark }
+  const tokenFor = (key: string) => edits.get(key)
+  return { ...toRefs(state), temporary, recovered, load, mark, tokenFor }
 }

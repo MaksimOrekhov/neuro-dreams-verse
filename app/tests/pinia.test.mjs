@@ -24,6 +24,48 @@ async function deliver(tab) {
 const folder = { id: 'legacy', name: 'Moon', ids: [] }
 const file = (tab, kind, ids) => tab.edit({ kind, ids, id: folder.id }, kind)
 
+for (const kind of ['remove', 'delete']) {
+  for (const delayed of [false, true]) {
+    test(`Undo folder ${kind} respects re-saves with ${delayed ? 'delayed' : 'delivered'} events`, async () => {
+      const { a, b, open } = tabs({ saved: [0], folders: [{ ...folder, ids: [0] }] })
+      if (kind === 'remove') file(a, kind, [0])
+      else a.edit({ kind, id: folder.id }, 'Delete')
+      await deliver(b)
+      b.toggle(0)
+      await nextTick()
+      if (!delayed) await deliver(a)
+      b.toggle(0)
+      await nextTick()
+      if (!delayed) await deliver(a)
+      a.undo()
+      await deliver(b)
+      for (const tab of [a, b, open()]) {
+        assert.deepEqual(tab.saved, [0])
+        assert.deepEqual(tab.folders, [folder])
+      }
+    })
+  }
+
+  test(`Undo folder ${kind} restores unchanged legacy and tokenized members only`, async () => {
+    const { a, b, open } = tabs({ saved: [0, 1], folders: [{ ...folder, ids: [0, 1] }] })
+    a.toggle(2)
+    file(a, 'add', [2])
+    await deliver(b)
+    if (kind === 'remove') file(a, kind, [0, 1, 2])
+    else a.edit({ kind, id: folder.id }, 'Delete')
+    await deliver(b)
+    b.toggle(0)
+    await nextTick()
+    b.toggle(0)
+    b.toggle(3)
+    await nextTick()
+    a.undo()
+    await nextTick()
+    assert.deepEqual(open().folders[0].ids, [1, 2])
+    assert.deepEqual(open().saved, [1, 2, 0, 3])
+  })
+}
+
 for (const delayed of [false, true]) {
   const mode = delayed ? 'delayed' : 'delivered'
   test('Undo skips a newer save of ID zero with events ' + mode, async () => {

@@ -24,7 +24,14 @@ const album = (id: string) => 'folder:' + id
 const member = (folder: string, id: number) => 'member:' + folder + ':' + id
 
 export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>) {
-  const { saved, folders, recent, requests, load, mark } = library
+  const { saved, folders, recent, requests, load, mark, tokenFor } = library
+
+  // An unfiled member no longer receives folder edits when its favorite is removed.
+  // Remember the save independently. Untouched legacy saves have no token.
+  function sameSave(ids: number[]) {
+    const original = new Map(ids.map(id => [id, tokenFor(favorite(id))]))
+    return (id: number) => saved.value.includes(id) && original.get(id) === tokenFor(favorite(id))
+  }
 
   function undo(revert: () => void) {
     let active = true
@@ -90,6 +97,7 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
     const folder = folders.value.find(item => item.id === change.id)
     if (!folder) return
     if (change.kind === 'delete') {
+      const unchanged = sameSave(folder.ids)
       const current = mark([album(folder.id), ...folder.ids.map(id => member(folder.id, id))])
       const order = folders.value.map(item => item.id)
       folders.value = folders.value.filter(item => item.id !== folder.id)
@@ -97,7 +105,7 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
         if (!current(album(folder.id))) return
         if (folders.value.some(item => item.id === folder.id ||
           item.name.trim().toLowerCase() === folder.name.trim().toLowerCase())) return
-        const ids = folder.ids.filter(id => saved.value.includes(id))
+        const ids = folder.ids.filter(unchanged)
         const restored = restoreOrder(folders.value.map(item => item.id), order, [folder.id])
         folders.value.splice(restored.indexOf(folder.id), 0, { ...folder, ids })
       })
@@ -106,6 +114,7 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
     const before = folder.ids
     const adding = change.kind === 'add'
     const changed = change.ids.filter(id => saved.value.includes(id) && before.includes(id) !== adding)
+    const unchanged = sameSave(changed)
     const matches = mark([album(folder.id), ...changed.map(id => member(folder.id, id))])
     folder.ids = adding ? assign(before, changed) : without(before, changed)
     return undo(() => {
@@ -114,7 +123,7 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
       const pending = changed.filter(id => matches(member(change.id, id)))
       current.ids = adding
         ? without(current.ids, pending)
-        : restoreOrder(current.ids, before, pending.filter(id => saved.value.includes(id)))
+        : restoreOrder(current.ids, before, pending.filter(unchanged))
     })
   }
 
