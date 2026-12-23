@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
-import { ToggleGroupRoot, ToggleGroupItem } from 'reka-ui'
+import CatalogTools from './components/CatalogTools.vue'
+import { defaults, results } from './filters'
 import { ArrowUpRight, Grid2X2, Grid3X3, Sparkle, Heart, SearchX } from '@lucide/vue'
 import FavoriteNotice from './components/FavoriteNotice.vue'
 import NavigationRail from './components/NavigationRail.vue'
@@ -13,7 +14,7 @@ import MoonCard from './ui/MoonCard.vue'
 import {useNavigation,slug} from './navigation'
 import { artworks, themes } from './catalog'
 
-const {page,selected,collection,query,filter,searching,navigate,open,close}=useNavigation()
+const {criteria,apply,page,selected,collection,query,filter,searching,navigate,open,close}=useNavigation()
 const saved = useLocalStorage<number[]>('ndv.saved',[])
 const dense = useLocalStorage('ndv.dense',false)
 const field = ref<InstanceType<typeof SearchField>>()
@@ -26,11 +27,11 @@ watch(selected, item=>{
 const collections = computed(()=>page.value==='Collections' && !collection.value)
 const matching=computed(()=>themes.filter(t=>slug(t).includes(term.value)))
 const heading = computed(()=>collection.value || (term.value?'Search results':page.value==='Home'?'Explore':page.value))
-const visible = computed(()=>artworks.filter(item=>
+const pool = computed(()=>artworks.filter(item=>
   (page.value!=='Favorites'||saved.value.includes(item.id)) &&
-  (filter.value==='All'||filter.value===item.theme) &&
-  (item.name+' '+item.theme).toLowerCase().includes(term.value)
+  term.value.split(/\s+/).every(word=>[item.name,item.theme,item.light,item.hair,...item.palette].join(' ').toLowerCase().includes(word))
 ))
+const visible=computed(()=>results(pool.value,filter.value,criteria.value))
 const notice = ref<InstanceType<typeof FavoriteNotice>>()
 function toggle(id:number) {
   const prior = saved.value.indexOf(id)
@@ -70,7 +71,7 @@ async function search(){
       <a v-if="collection" class="crumb" href="#/collections" @click.prevent="navigate('Collections')">← All collections</a>
       <div class="heading">
         <h2 id="heading">{{heading}}</h2>
-        <span class="count" :key="collections ? matching.length : visible.length">{{collections ? matching.length : visible.length}}</span>
+        <span role="status" aria-live="polite" class="count" :key="collections ? matching.length : visible.length">{{collections ? matching.length : visible.length}}</span>
         <div class="rule"></div>
         <button v-if="!collections" class="icon" aria-label="Compact grid" :aria-pressed="dense" @click="dense=!dense">
           <Grid2X2 v-if="dense"/><Grid3X3 v-else/>
@@ -84,16 +85,13 @@ async function search(){
         </a>
       </div>
       <template v-else>
-        <ToggleGroupRoot v-if="!collection" type="single" :model-value="filter" @update:model-value="v=>{if(v)filter=String(v)}"
-          aria-label="Filter by theme" class="filters">
-          <ToggleGroupItem v-for="tag in ['All',...themes]" :key="tag" :value="tag">{{tag}}</ToggleGroupItem>
-        </ToggleGroupRoot>
+        <CatalogTools :pool="pool" :criteria="criteria" :tag="filter" :locked="!!collection" @apply="apply"/>
         <TransitionGroup tag="div" name="results" class="grid" :class="{dense}">
-          <MoonCard v-for="item in visible" :key="item.id" :item="item" :saved="saved.includes(item.id)" @open="open(item)" @toggle="toggle(item.id)"/>
+          <MoonCard catalog v-for="item in visible" :key="item.id" :item="item" :saved="saved.includes(item.id)" @open="open(item)" @toggle="toggle(item.id)"/>
         </TransitionGroup>
         <div v-if="!visible.length" class="empty" role="status">
           <template v-if="page==='Favorites'&&!saved.length"><Heart/> Tap the heart on a wallpaper to save it here.</template>
-          <template v-else><SearchX/> No matching wallpapers. <button class="primary" @click="query='';if(!collection)filter='All'">Clear filters</button></template>
+          <template v-else><SearchX/> No matching wallpapers. <button class="primary" @click="apply(collection || 'All',defaults(),true)">Show all</button></template>
         </div>
       </template>
     </section>

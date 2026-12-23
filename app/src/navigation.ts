@@ -1,10 +1,11 @@
+import { defaults, encodeCriteria, readCriteria, type Criteria } from './filters'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { artworks, themes, type Wallpaper } from './catalog'
 
 const pages = ['Home','Wallpapers','Collections','Favorites']
 export const slug = (name:string) => name.toLowerCase().replaceAll(' ','-')
-type Route = { page:string, tag:string, query:string, art?:Wallpaper, collection?:boolean }
+type Route = { criteria:Criteria, page:string, tag:string, query:string, art?:Wallpaper, collection?:boolean }
 
 function parse():Route {
   const [path,params] = location.hash.slice(1).replace(/^\//,'').split('?')
@@ -14,7 +15,7 @@ function parse():Route {
   const collection = page==='Collections' && !!sub
   const tag = themes.find(t=>slug(t)===(collection?sub:args.get('theme'))) || 'All'
   return {
-    page, collection:collection && tag!=='All', tag, query:args.get('q') || '',
+    criteria:readCriteria(args), page, collection:collection && tag!=='All', tag, query:args.get('q') || '',
     art:artworks.find(item=>slug(item.name)===args.get('art'))
   }
 }
@@ -24,6 +25,7 @@ function href(route:Route){
   let path = '#/'+slug(route.page)
   if(route.collection) path+='/'+slug(route.tag)
   else if(route.tag!=='All') args.set('theme',slug(route.tag))
+  encodeCriteria(args,route.criteria)
   if(route.query) args.set('q',route.query)
   if(route.art) args.set('art',slug(route.art.name))
   return path+(args.size?'?'+args.toString():'')
@@ -86,7 +88,7 @@ export function useNavigation(){
   })
   function navigate(name:string, tag='All'){
     searching.value=false
-    const next={page:name,tag,query:'',collection:name==='Collections'&&tag!=='All'}
+    const next={criteria:defaults(),page:name,tag,query:'',collection:name==='Collections'&&tag!=='All'}
     if(href(next)===href(route.value))return window.scrollTo(0,0)
     commit(next)
   }
@@ -105,7 +107,12 @@ export function useNavigation(){
       commit({...route.value,tag},false,window.scrollY)
     }
   })
+  const criteria=computed(()=>route.value.criteria)
+  function apply(tag:string, options:Criteria, clearQuery=false){
+    const next={...route.value,tag,criteria:options,query:clearQuery?'':route.value.query}
+    if(href(next)!==href(route.value))commit(next,false,window.scrollY)
+  }
   function open(art:Wallpaper){ commit({...route.value,art},false,window.scrollY) }
   function close(){ if(selected.value)history.back() }
-  return {page,selected,collection,query,filter,searching,navigate,open,close}
+  return {criteria,apply,page,selected,collection,query,filter,searching,navigate,open,close}
 }
