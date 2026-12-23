@@ -173,7 +173,8 @@ async function search(){
         </div>
         <template v-else>
         <CatalogTools v-if="!personal||(!selecting&&ids.length)" :pool="pool" :criteria="criteria" :tag="filter" :locked="!!collection" @apply="apply"/>
-        <TransitionGroup tag="div" name="results" class="grid" :class="{dense}">
+        <!-- Replace the whole grid on library navigation so leaving cards cannot overlap the next view. -->
+        <TransitionGroup :key="view" tag="div" name="results" class="grid" :class="{dense}">
           <MoonCard catalog v-for="item in visible" :key="item.id" :item="item" :saved="saved.includes(item.id)" @open="tile(item)" @toggle="toggle(item.id)" :selecting="selecting" :checked="picked.includes(item.id)" @request="request(item.id,'WebP',item.size)"/>
         </TransitionGroup>
         </template>
