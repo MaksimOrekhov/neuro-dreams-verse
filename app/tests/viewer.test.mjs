@@ -6,7 +6,7 @@ import {h} from 'vue'
 import {renderToString} from 'vue/server-renderer'
 
 test('both size labels are visible before the image load event',async t=>{
-  const server=await createServer({server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true}})
+  const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})
   t.after(()=>server.close())
   const {default:Viewer}=await server.ssrLoadModule('/src/components/WallpaperPreview.vue')
   const {artworks}=await server.ssrLoadModule('/src/catalog.ts')

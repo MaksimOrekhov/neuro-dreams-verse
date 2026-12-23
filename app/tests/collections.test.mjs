@@ -1,0 +1,17 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createServer} from 'vite'
+
+test('collection covers, related work and scoped discovery',async t=>{
+  const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  const {volumes,searchVolumes}=await server.ssrLoadModule('/src/collections.ts')
+  assert.equal(volumes.length,4)
+  for(const v of volumes){
+    assert.ok(v.works.includes(v.cover))
+    assert.ok(v.related.length && v.related.every(w=>w.theme!==v.name))
+    assert.deepEqual(searchVolumes(v.cover.name).map(match=>match.name),[v.name])
+  }
+  assert.deepEqual(searchVolumes('  BLUE frostfall ').map(v=>v.name),['Nature'])
+  assert.deepEqual(searchVolumes('gothic frostfall'),[])
+})
