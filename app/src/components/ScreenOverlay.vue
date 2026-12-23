@@ -15,8 +15,7 @@ defineProps<{ mode: string }>()
 <template>
   <div v-if="mode !== 'Clean'" aria-hidden="true" class="screen">
     <div class="status">
-      <span>{{ mode === 'Home' ? '9:41' : '' }}</span
-      ><Signal /><Wifi /><BatteryFull />
+      <span>{{ mode === 'Home' ? '9:41' : '' }}</span><Signal /><Wifi /><BatteryFull />
     </div>
     <template v-if="mode === 'Lock'">
       <small>Monday, June 9</small><time>9:41</time>
