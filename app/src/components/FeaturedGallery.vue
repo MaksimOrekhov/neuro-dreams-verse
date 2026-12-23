@@ -132,15 +132,15 @@ watch(api, instance => {
   pointer-events:none;
   background:linear-gradient(0deg,#0d091bef 1%,#10091c91 30%,transparent 67%);
 }
-.feature-title {position:absolute;bottom:calc(var(--bottom) + 60px);left:var(--inset);pointer-events:none}
+.feature-title {position:absolute;right:var(--inset);bottom:calc(var(--bottom) + 60px);left:var(--inset);pointer-events:none}
 .eyebrow {color:#f3e7ff;text-shadow:0 1px 5px #090615}
 .eyebrow svg {width:15px;height:15px}
-h1 {display:grid;font:500 clamp(42px,15cqw,76px)/1.07 var(--serif);margin:7px 0 0;letter-spacing:-.045em;text-shadow:0 2px 20px #140b2e44}
-h1 span {grid-area:1/1;white-space:nowrap;align-self:end}
+/* The eyebrow and controls must stay still for every title and during font swap. */
+h1 {position:relative;height:1.07em;width:100%;font:500 clamp(42px,15cqw,76px)/1.07 var(--serif);margin:7px 0 0;letter-spacing:-.045em;text-shadow:0 2px 20px #140b2e44}
+h1 span {position:absolute;inset:0 auto 0 0;display:flex;align-items:center;white-space:nowrap}
 h1 .long {font-size:min(12.4cqw,66px)}
-.title-enter-active,.title-leave-active {transition:opacity 380ms,transform 520ms cubic-bezier(.2,.7,.25,1)}
-.title-enter-from {opacity:0;transform:translateY(9px)}
-.title-leave-to {opacity:0;transform:translateY(-8px)}
+.title-enter-active,.title-leave-active {transition:opacity 380ms ease}
+.title-enter-from,.title-leave-to {opacity:0}
 .actions,.controls,.position {display:flex;align-items:center}
 .actions,.controls {position:absolute;bottom:var(--bottom);height:46px}
 .actions {left:var(--inset);gap:10px}
