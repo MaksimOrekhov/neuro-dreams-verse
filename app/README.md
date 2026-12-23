@@ -1,5 +1,7 @@
 # Moonlight UI
 
+See [application architecture](../docs/architecture.md) for routes, Pinia, storage and cross-tab Undo.
+
 The Vue source lives in app. Use Node 22.12 or newer and run npm ci, then npm run dev.
 Run npm run build to type-check and create app/dist. Run node publish.mjs from app
 to refresh the GitHub Pages root, then commit the source and build together.
