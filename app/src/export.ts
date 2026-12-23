@@ -1,16 +1,104 @@
-import type { Frame } from './fit'
+import type { Frame, Size } from './fit'
+import type { Variant } from './content/schema'
+import { project } from './fit.ts'
 
-export function drawCrop(canvas: HTMLCanvasElement, image: HTMLImageElement, crop: Frame) {
-  const { width, height, x, y } = crop
-  canvas.width = width
-  canvas.height = height
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('Canvas unavailable')
-  context.drawImage(image, x, y, width, height, 0, 0, width, height)
+export function drawCrop(
+  canvas: HTMLCanvasElement,
+  image: HTMLImageElement,
+  crop: Frame,
+  original: Size,
+  target: Size,
+) {
+  const rect = project(crop, original, { width: image.naturalWidth, height: image.naturalHeight })
+  if (canvas.width !== target.width) canvas.width = target.width
+  if (canvas.height !== target.height) canvas.height = target.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx || ctx.isContextLost?.()) throw Error('Canvas unavailable')
+  ctx.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, target.width, target.height)
+}
+
+export async function decode(blob: Blob, signal?: AbortSignal) {
+  const url = URL.createObjectURL(blob)
+  const image = new Image()
+  const cancel = () => image.removeAttribute('src')
+  try {
+    signal?.throwIfAborted()
+    signal?.addEventListener('abort', cancel)
+    image.src = url
+    await image.decode()
+    signal?.throwIfAborted()
+    return image
+  } finally {
+    signal?.removeEventListener('abort', cancel)
+    URL.revokeObjectURL(url)
+  }
+}
+
+export async function loadVariant(file: Variant, signal?: AbortSignal) {
+  const response = await fetch(file.url, { signal })
+  if (!response.ok) throw Error('File unavailable')
+  const blob = await response.blob()
+  const header = String.fromCharCode(...new Uint8Array(await blob.slice(0, 16).arrayBuffer()))
+  if (
+    blob.size !== file.bytes ||
+    file.format !== 'webp' ||
+    !header.startsWith('RIFF') ||
+    header.slice(8) !== 'WEBPVP8 '
+  )
+    throw Error('WebP metadata mismatch')
+  const img = await decode(blob, signal)
+  if (img.naturalWidth !== file.width || img.naturalHeight !== file.height)
+    throw Error('Dimensions mismatch')
+  return img
 }
 
 export function encodeJpeg(canvas: HTMLCanvasElement) {
-  const data = canvas.toDataURL('image/jpeg', 0.96)
-  if (!data.startsWith('data:image/jpeg;base64,')) throw new Error('JPEG encoding failed')
-  return data
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob?.type === 'image/jpeg' && blob.size) resolve(blob)
+        else reject(Error('JPEG encoding failed'))
+      },
+      'image/jpeg',
+      0.96,
+    )
+  })
+}
+
+export async function renderJpeg(image: HTMLImageElement, crop: Frame, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  const { naturalWidth: width, naturalHeight: height } = image
+  if (
+    crop.width * crop.height > 12_000_000 ||
+    Math.max(crop.width, crop.height) > 8192 ||
+    crop.x < 0 ||
+    crop.y < 0 ||
+    crop.x + crop.width > width ||
+    crop.y + crop.height > height
+  )
+    throw Error('Unsupported crop')
+  const canvas = document.createElement('canvas')
+  const release = () => {
+    canvas.width = canvas.height = 0
+  }
+  signal?.addEventListener('abort', release)
+  try {
+    drawCrop(canvas, image, crop, { width, height }, crop)
+    const blob = await encodeJpeg(canvas)
+    signal?.throwIfAborted()
+    return blob
+  } finally {
+    signal?.removeEventListener('abort', release)
+    release()
+  }
+}
+
+export async function exportJpeg(file: Variant, crop: Frame, signal: AbortSignal) {
+  if (file.width * file.height > 16_000_000) throw Error('Original too large')
+  const image = await loadVariant(file, signal)
+  try {
+    return await renderJpeg(image, crop, signal)
+  } finally {
+    image.removeAttribute('src')
+  }
 }

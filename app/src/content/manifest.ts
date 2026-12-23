@@ -1,10 +1,5 @@
-import type { Manifest, Variant } from './schema'
-
-// The demo has one real file per work. Each role can be replaced independently.
-function demo(url: string, bytes: number) {
-  const file: Variant = { url, bytes, version: 1, format: 'webp', width: 617, height: 617 }
-  return { thumb: { ...file }, preview: { ...file }, download: { ...file } }
-}
+import type { Manifest } from './schema'
+import demos from './demos.assets.ts'
 
 export const manifest: Manifest = {
   version: 1,
@@ -23,7 +18,7 @@ export const manifest: Manifest = {
       palette: ['Violet', 'Silver'],
       light: 'Soft',
       hair: 'Silver',
-      variants: demo('./art0.webp', 156908),
+      variants: demos.art0,
     },
     {
       id: 1,
@@ -39,7 +34,7 @@ export const manifest: Manifest = {
       palette: ['Red', 'Gold'],
       light: 'Dark',
       hair: 'Black',
-      variants: demo('./art1.webp', 140190),
+      variants: demos.art1,
     },
     {
       id: 2,
@@ -55,7 +50,7 @@ export const manifest: Manifest = {
       palette: ['Green', 'Gold'],
       light: 'Soft',
       hair: 'Black',
-      variants: demo('./art2.webp', 163750),
+      variants: demos.art2,
     },
     {
       id: 3,
@@ -71,7 +66,7 @@ export const manifest: Manifest = {
       palette: ['Rose', 'Red'],
       light: 'Bright',
       hair: 'Auburn',
-      variants: demo('./art3.webp', 159054),
+      variants: demos.art3,
     },
     {
       id: 4,
@@ -87,7 +82,7 @@ export const manifest: Manifest = {
       palette: ['Gold'],
       light: 'Bright',
       hair: 'Blonde',
-      variants: demo('./art4.webp', 164314),
+      variants: demos.art4,
     },
     {
       id: 5,
@@ -103,7 +98,7 @@ export const manifest: Manifest = {
       palette: ['Blue', 'Silver'],
       light: 'Bright',
       hair: 'Silver',
-      variants: demo('./art5.webp', 168342),
+      variants: demos.art5,
     },
     {
       id: 6,
@@ -119,7 +114,7 @@ export const manifest: Manifest = {
       palette: ['Red', 'Silver'],
       light: 'Dark',
       hair: 'Black',
-      variants: demo('./art6.webp', 128610),
+      variants: demos.art6,
     },
     {
       id: 7,
@@ -135,7 +130,7 @@ export const manifest: Manifest = {
       palette: ['Violet', 'Rose'],
       light: 'Soft',
       hair: 'Violet',
-      variants: demo('./art7.webp', 165734),
+      variants: demos.art7,
     },
   ],
   releases: [

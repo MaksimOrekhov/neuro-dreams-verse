@@ -62,8 +62,16 @@ function retry() {
         v-if="!selecting && state === 'ready'"
         :href="item.variants.download.url"
         :download="item.name + '.webp'"
-        :title="'Download WebP · ' + dimensions + ' px'"
-        :aria-label="'Download ' + item.name + ' · WebP · ' + dimensions + ' px'"
+        :title="'Download WebP · ' + dimensions + ' px · ' + item.variants.download.bytes + ' B'"
+        :aria-label="
+          'Download ' +
+          item.name +
+          ' · WebP · ' +
+          dimensions +
+          ' px · ' +
+          item.variants.download.bytes +
+          ' B'
+        "
         @click="$emit('request')"
         ><Download :size="17"
       /></a>

@@ -12,12 +12,17 @@ import {
   Move,
 } from '@lucide/vue'
 import { type Wallpaper } from '../catalog'
-import { drawCrop, encodeJpeg } from '../export'
-import { frame, gesture, move, type Point, type Frame } from '../fit'
+import { drawCrop, exportJpeg } from '../export'
+import { initialFrame, displaySize, gesture, move, type Point, type Frame } from '../fit'
 import FavoriteButton from './FavoriteButton.vue'
 import ScreenOverlay from './ScreenOverlay.vue'
 
-const props = defineProps<{ item: Wallpaper; items: Wallpaper[]; saved: boolean }>()
+const props = defineProps<{
+  item: Wallpaper
+  items: Wallpaper[]
+  saved: boolean
+  sharePath?: string
+}>()
 const emit = defineEmits<{
   request: [format: 'JPG' | 'WebP', size: { width: number; height: number }]
   close: []
@@ -30,6 +35,10 @@ const image = ref<HTMLImageElement>()
 const ready = ref(false)
 const failed = ref(false)
 const attempt = ref(0)
+function unavailable() {
+  failed.value = true
+  ready.value = false
+}
 function retry() {
   failed.value = false
   attempt.value++
@@ -39,12 +48,24 @@ const mode = ref('Lock')
 const ratios = [19.5, 20, 16, 18]
 const tall = ref(ratios[0])
 const ratio = computed(() => 9 / tall.value)
-function previewSize() {
-  const { width, height } = props.item.variants.preview
-  return { width, height }
+const source = computed(() => props.item.size)
+function initial() {
+  return initialFrame(source.value, ratio.value, props.item.portrait)
 }
-const source = ref(previewSize())
-const crop = ref(frame(source.value, ratio.value))
+const crop = ref(initial())
+const display = ref({ width: 0, height: 0 })
+const previewUrl = computed(() => {
+  const thumb = props.item.variants.thumb
+  const scale = Math.max(
+    display.value.width / crop.value.width,
+    display.value.height / crop.value.height,
+  )
+  return display.value.width &&
+    scale <= thumb.width / source.value.width &&
+    scale <= thumb.height / source.value.height
+    ? thumb.url
+    : props.item.src
+})
 const center = { x: 0.5, y: 0.5 }
 const pointers = new Map<number, Point>()
 const list = computed(() =>
@@ -53,11 +74,12 @@ const list = computed(() =>
 const index = computed(() => list.value.findIndex((i) => i.id === props.item.id))
 function cycle(direction: number) {
   const n = list.value.length
+  cancelExport()
   if (n > 1) emit('open', list.value[(index.value + direction + n) % n])
 }
 function reset() {
   pointers.clear()
-  crop.value = frame(source.value, ratio.value)
+  crop.value = initial()
 }
 watch(tall, reset)
 watch(
@@ -65,26 +87,30 @@ watch(
   () => {
     message.value = ''
     attempt.value = 0
-    source.value = previewSize()
+    cancelExport()
+    clearNeighbor()
     ready.value = failed.value = false
     reset()
   },
 )
-function loaded() {
-  const img = image.value!
-  if (img.naturalWidth !== source.value.width || img.naturalHeight !== source.value.height) {
-    source.value = { width: img.naturalWidth, height: img.naturalHeight }
-    reset()
-  }
+let neighbor: HTMLImageElement | undefined
+function clearNeighbor() {
+  neighbor?.removeAttribute('src')
+  neighbor = undefined
+}
+// Redraw when the adaptive image changes even if the previous source was already ready.
+const revision = ref(0)
+function loaded(e: Event) {
+  if (e.target !== image.value) return
+  revision.value++
   ready.value = true
-  // Warm only the adjacent wallpapers after the current image has loaded.
-  const n = list.value.length
-  if (n > 1)
-    for (const step of n === 2 ? [1] : [-1, 1]) {
-      const neighbor = new Image()
-      neighbor.fetchPriority = 'low'
-      neighbor.src = list.value[(index.value + step + n) % n].src
-    }
+  failed.value = false
+  if (list.value.length > 1 && !neighbor) {
+    const next = list.value[(index.value + 1) % list.value.length]
+    neighbor = new Image()
+    neighbor.fetchPriority = 'low'
+    neighbor.src = next.src
+  }
 }
 watchEffect(
   () => {
@@ -94,7 +120,13 @@ watchEffect(
       el.width = 0
       return
     }
-    drawCrop(el, image.value, crop.value)
+    if (!revision.value || !display.value.width || !image.value.naturalWidth) return
+    try {
+      drawCrop(el, image.value, crop.value, source.value, display.value)
+    } catch {
+      failed.value = true
+      ready.value = false
+    }
   },
   { flush: 'post' },
 )
@@ -152,8 +184,7 @@ function keys(e: KeyboardEvent) {
   e.preventDefault()
 }
 async function share() {
-  const url = new URL(location.pathname, location.origin)
-  url.hash = '/wallpapers?art=' + props.item.slug
+  const url = new URL(props.sharePath ?? '#/wallpapers?art=' + props.item.slug, location.href)
   try {
     await navigator.clipboard.writeText(url.href)
     message.value = 'Link copied'
@@ -164,30 +195,72 @@ async function share() {
 const canSend = !!navigator.canShare?.({
   files: [new File(['test'], 'wallpaper.jpg', { type: 'image/jpeg' })],
 })
+const busy = ref(false)
+let job: AbortController | undefined
+function cancelExport() {
+  job?.abort()
+  job = undefined
+  busy.value = false
+}
+watch(crop, cancelExport, { flush: 'sync' })
+function close() {
+  cancelExport()
+  emit('close')
+}
 async function download(send = false) {
-  if (!ready.value || !canvas.value) return
-  const name = props.item.name + '.jpg'
+  if (!ready.value || job) return
+  const task = new AbortController()
+  job = task
+  busy.value = true
+  message.value = ''
+  const item = props.item
+  const selection = { ...crop.value }
   try {
-    const url = encodeJpeg(canvas.value)
+    const blob = await exportJpeg(item.variants.download, selection, task.signal)
+    if (job !== task || props.item.id !== item.id) return
+    const name = item.name + '.jpg'
     if (send) {
-      const bytes = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))
-      await navigator.share({ files: [new File([bytes], name, { type: 'image/jpeg' })] })
+      await navigator.share({ files: [new File([blob], name, { type: 'image/jpeg' })] })
     } else {
       const a = document.createElement('a')
-      a.href = url
-      a.download = name
-      a.click()
-      emit('request', 'JPG', crop.value)
+      const url = URL.createObjectURL(blob)
+      try {
+        a.href = url
+        a.download = name
+        a.click()
+        emit('request', 'JPG', selection)
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
     }
   } catch (e) {
-    if ((e as Error).name !== 'AbortError')
+    if (job === task && (e as Error).name !== 'AbortError')
       message.value = send
         ? 'Sharing unavailable. Try Download JPG.'
-        : 'Could not create the JPG. Please try again.'
+        : 'Could not create the JPG. Try again or save the original.'
+  } finally {
+    if (job === task) cancelExport()
   }
 }
-onMounted(() => modal.value?.showModal())
-onBeforeUnmount(() => modal.value?.close())
+let observer: ResizeObserver
+onMounted(() => {
+  modal.value?.showModal()
+  function measure() {
+    if (canvas.value)
+      display.value = displaySize(canvas.value.getBoundingClientRect(), window.devicePixelRatio)
+  }
+  measure()
+  observer = new ResizeObserver(measure)
+  observer.observe(canvas.value!)
+})
+onBeforeUnmount(() => {
+  cancelExport()
+  clearNeighbor()
+  observer?.disconnect()
+  if (canvas.value) canvas.value.width = canvas.value.height = 0
+  image.value?.removeAttribute('src')
+  modal.value?.close()
+})
 </script>
 
 <template>
@@ -195,12 +268,12 @@ onBeforeUnmount(() => modal.value?.close())
     ref="modal"
     aria-labelledby="wallpaper-title"
     :style="{ '--tint': item.tint }"
-    @cancel.prevent="emit('close')"
+    @cancel.prevent="close"
     @keydown="keys"
   >
     <div class="viewer">
       <header>
-        <button class="icon glass" aria-label="Close preview" autofocus @click="emit('close')">
+        <button class="icon glass" aria-label="Close preview" autofocus @click="close">
           <X />
         </button>
         <span>{{ index + 1 }} / {{ list.length }}</span>
@@ -213,7 +286,8 @@ onBeforeUnmount(() => modal.value?.close())
           <Link2 />
         </button>
         <FavoriteButton :name="item.name" :saved="saved" @toggle="emit('toggle')" />
-        <button v-if="message" role="status" class="message" @click="message = ''">
+        <button v-if="busy" class="message" @click="cancelExport">Preparing JPG · Cancel</button>
+        <button v-else-if="message" role="status" class="message" @click="message = ''">
           {{ message }}
         </button>
       </header>
@@ -226,15 +300,16 @@ onBeforeUnmount(() => modal.value?.close())
         >
           <ArrowLeft />
         </button>
-        <div class="device" :style="{ aspectRatio: String(ratio) }">
+        <div class="device" :style="{ aspectRatio: String(ratio), '--clock': 9.5 / ratio + 'cqw' }">
           <img
+            v-if="display.width"
             :key="item.id"
             ref="image"
             hidden
-            :src="item.src + (attempt ? '?retry=' + attempt : '')"
+            :src="previewUrl + (attempt ? '?retry=' + attempt : '')"
             :alt="item.alt"
             @load="loaded"
-            @error="failed = true"
+            @error="unavailable"
           />
           <canvas
             ref="canvas"
@@ -305,14 +380,14 @@ onBeforeUnmount(() => modal.value?.close())
         </div>
         <p><Move :size="14" /> Drag to reposition · Overlays stay off downloads</p>
         <div class="actions">
-          <button class="primary" :disabled="!ready" @click="download()">
+          <button class="primary" :aria-busy="busy" :disabled="!ready || busy" @click="download()">
             <Download /> Download JPG <small>{{ crop.width }} × {{ crop.height }}</small>
           </button>
           <button
             v-if="canSend"
             class="icon glass"
             aria-label="Share cropped JPG"
-            :disabled="!ready"
+            :disabled="!ready || busy"
             @click="download(true)"
           >
             <Share />
@@ -324,7 +399,8 @@ onBeforeUnmount(() => modal.value?.close())
           :download="item.name + '.webp'"
           @click="!failed && emit('request', 'WebP', item.size)"
           ><Download :size="16" /> Original WebP
-          <span>· {{ item.size.width }} × {{ item.size.height }}</span></a
+          <span>· {{ item.size.width }} × {{ item.size.height }}</span
+          ><small>{{ item.variants.download.bytes.toLocaleString('en-US') }} B</small></a
         >
       </div>
     </div>
@@ -542,7 +618,7 @@ p {
 .primary small {
   font-size: 11px;
   font-weight: 550;
-  width: 64px;
+  width: 72px;
 }
 .primary small,
 .tools a span {
@@ -551,6 +627,20 @@ p {
 }
 .actions button:disabled {
   opacity: 1;
+}
+.tools a small {
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+@media (max-width: 370px) {
+  .tools a {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .tools a svg {
+    display: none;
+  }
 }
 .tools a {
   min-height: 42px;

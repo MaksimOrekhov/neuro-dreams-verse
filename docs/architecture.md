@@ -84,3 +84,12 @@ still conflict. In memory mode edits and Undo remain local to the tab.
 - Keep catalog changes behind data and selection helpers. Preserve stable work IDs and existing links when replacing demo data. Reuse Moonlight tokens and controls across pages.
 - Run `npm test` and `npm run build` from `app`. The rendered Downloads test installs the production routes with memory history. Routing and Pinia tests exercise navigation and independent tabs without touching a user profile.
 - For browser checks use a fresh context. Check filters, scroll, direct preview, switching art, Back/Forward, rapid navigation, focus and a second tab. Run `npm run preview -- --base /neuro-dreams-verse/` to exercise the Pages subpath locally.
+
+## Preview and export
+
+- Home mounts the active carousel image and its two neighbors. Catalog cards lazy-load thumbs. The fitting dialog chooses a thumb only when it covers the current crop at display density. Otherwise it uses the preview. It warms one next preview at low priority.
+- `fit.ts` defines a bounded rectangle in original pixels and uses portrait focal coordinates on reset. Each axis is normalized against the original before projection into a derivative. This preserves composition across rounded dimensions. The clock uses a percentage of the device height. ScreenOverlay is a sibling of the canvas.
+- A ResizeObserver keeps the interactive canvas within the CSS box at up to 2× density and 1680 pixels on its longest side. The preview component releases the observer, adjacent image and backing store on unmount.
+- `export.ts` fetches the download only on explicit export or share. It checks bytes, WebP signature and decoded size. A temporary canvas draws only the original crop and encodes a JPEG Blob at quality 0.96. No base64 copy is needed. The download link gets a short-lived object URL. Sharing receives a File.
+- One controller owns each operation. Changing the crop or work, closing Preview or choosing Cancel aborts loading, releases the canvas and invalidates outstanding callbacks. Browser encoders may still finish internally. Only a current download dispatch records a JPG request. Original WebP links preserve the existing request-based history. The browser does not confirm saving to Photos.
+- The [audit page](hd-verification.md) independently loads every variant for diagnostics. Use /audit/?sample to test the portrait without automatic downloads. The audit fixture does not enter the gallery, storage or editorial ordering.

@@ -1,46 +1,56 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { frame } from '../src/fit'
-import { drawCrop, encodeJpeg } from '../src/export'
+import { audit } from './check'
+import assets from '../src/content/holly-archer-v1.assets'
 import { artworks, type Wallpaper } from '../src/catalog'
 import WallpaperPreview from '../src/components/WallpaperPreview.vue'
 import { ArrowLeft, Check, TriangleAlert } from '@lucide/vue'
 
 const rows = ref<{ name: string; status: string; ok: boolean }[]>([])
-const sample = {
-  ...artworks[0],
-  src: '../' + artworks[0].src,
+function relative(item: Wallpaper): Wallpaper {
+  const { thumb, preview, download } = item.variants
+  const local = (file: typeof thumb) => ({ ...file, url: '../' + file.url })
+  return {
+    ...item,
+    src: local(preview).url,
+    variants: { thumb: local(thumb), preview: local(preview), download: local(download) },
+  }
+}
+const samples = artworks.map(relative)
+const variants = assets['holly-archer']
+const hd = relative({
+  ...artworks[3],
+  id: 10001,
+  slug: 'holly-archer',
+  name: 'Holly Archer',
+  title: 'Holly Archer',
+  alt: 'Auburn-haired elven archer wearing holly',
+  portrait: '62% 30%',
+  variants,
+  src: variants.preview.url,
+  size: { width: variants.download.width, height: variants.download.height },
+})
+const sample = samples[0]
+const broken = {
+  ...samples[1],
+  name: 'Offline sample',
+  src: 'data:image/webp,invalid',
   variants: {
-    ...artworks[0].variants,
-    download: { ...artworks[0].variants.download, url: '../' + artworks[0].variants.download.url },
+    ...samples[1].variants,
+    thumb: { ...samples[1].variants.thumb, url: 'data:image/webp,invalid' },
   },
 }
-const broken = { ...artworks[1], name: 'Offline sample', src: 'data:image/webp,invalid' }
 const saved = ref<number[]>([])
 const selected = ref<Wallpaper>()
-async function decode(src: string) {
-  const img = new Image()
-  img.src = src
-  await img.decode()
-  return img
-}
+const manual = new URLSearchParams(location.search).has('sample')
 onMounted(async () => {
-  for (const item of artworks) {
+  if (manual) {
+    if (location.hash === '#holly-archer') selected.value = hd
+    return
+  }
+  for (const item of [...samples, hd]) {
     try {
-      const img = await decode('../' + item.src)
-      if (img.naturalWidth !== item.size.width || img.naturalHeight !== item.size.height)
-        throw Error('Source size mismatch')
-      const canvas = document.createElement('canvas')
-      for (const height of [19.5, 20, 16, 18]) {
-        for (const zoom of [1, 2.25]) {
-          const crop = frame(item.size, 9 / height, zoom)
-          drawCrop(canvas, img, crop)
-          const jpg = await decode(encodeJpeg(canvas))
-          if (jpg.naturalWidth !== crop.width || jpg.naturalHeight !== crop.height)
-            throw Error('Crop size mismatch')
-        }
-      }
-      rows.value.push({ name: item.name, status: 'WebP + 8 JPGs', ok: true })
+      rows.value.push({ name: item.name, status: await audit(item), ok: true })
     } catch (error) {
       rows.value.push({ name: item.name, status: String(error), ok: false })
     }
@@ -50,19 +60,24 @@ onMounted(async () => {
 <template>
   <main>
     <a href="../#/home"><ArrowLeft :size="16" /> Back to gallery</a>
-    <div class="eyebrow">NeuroDreamsVerse · NDV-013</div>
+    <div class="eyebrow">NeuroDreamsVerse · NDV-018</div>
     <h1>Release checks</h1>
-    <p>
-      Each original is decoded, cropped at four ratios and two zoom levels, then encoded as JPEG and
-      checked against the expected dimensions. Files stay in memory.
-    </p>
-    <h2 role="status">
-      {{ rows.filter((row) => row.ok).length }} of {{ artworks.length }} originals passed
-    </h2>
-    <div v-for="r in rows" :key="r.name" class="row">
-      <Check v-if="r.ok" :size="16" /><TriangleAlert v-else :size="16" />{{ r.name
-      }}<span>{{ r.status }}</span>
-    </div>
+    <button class="primary" @click="selected = hd">Try Holly Archer</button>
+    <p>1440 × 2176 WebP · 1004 × 2176 default crop. No upscaling.</p>
+    <template v-if="!manual">
+      <p>
+        Checks format, dimensions, bytes and decoding for each variant. Compares eight decoded crops
+        per work to clean source pixels and preview pixels. Lower mean absolute error (MAE) is
+        better.
+      </p>
+      <h2 role="status">
+        {{ rows.filter((row) => row.ok).length }} of {{ samples.length + 1 }} originals passed
+      </h2>
+      <div v-for="r in rows" :key="r.name" class="row">
+        <Check v-if="r.ok" :size="16" /><TriangleAlert v-else :size="16" />{{ r.name
+        }}<span>{{ r.status }}</span>
+      </div>
+    </template>
     <h2>Image recovery</h2>
     <p>
       Open the preview and move to the next wallpaper. The offline sample should show Retry with no
@@ -72,7 +87,10 @@ onMounted(async () => {
     <WallpaperPreview
       v-if="selected"
       :item="selected"
-      :items="[sample, broken]"
+      :share-path="
+        selected.id === hd.id ? '?sample#holly-archer' : '../#/wallpapers?art=' + selected.slug
+      "
+      :items="selected.id === hd.id ? [hd] : [sample, broken]"
       :saved="saved.includes(selected.id)"
       @toggle="
         saved = saved.includes(selected.id)
