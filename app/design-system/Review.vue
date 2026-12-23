@@ -493,8 +493,10 @@ function applyTheme() {
           </div>
         </div>
       </section>
-      <footer><a class="back" href="#kit">Back to top ↑</a><a href="../">Open gallery ↗</a></footer>
     </div>
+    <footer class="wrap">
+      <a class="back" href="#kit">Back to top ↑</a><a href="../">Open gallery ↗</a>
+    </footer>
     <ToastRoot :key="sequence" v-model:open="show" class="toast"
       ><Check :size="18" /><ToastTitle>{{ notice }}</ToastTitle
       ><ToastClose class="icon" aria-label="Dismiss"><X /></ToastClose
