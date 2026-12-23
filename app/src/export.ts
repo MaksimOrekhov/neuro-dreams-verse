@@ -1,5 +1,6 @@
 import type { Frame, Size } from './fit'
 import type { Variant } from './content/schema'
+import { checkDownload, cropViolation } from './mediaLimits.ts'
 import { project } from './fit.ts'
 
 export function drawCrop(
@@ -34,7 +35,7 @@ export async function decode(blob: Blob, signal?: AbortSignal) {
   }
 }
 
-export async function loadVariant(file: Variant, signal?: AbortSignal) {
+async function fetchWebp(file: Variant, signal?: AbortSignal) {
   const response = await fetch(file.url, { signal })
   if (!response.ok) throw Error('File unavailable')
   const blob = await response.blob()
@@ -46,10 +47,37 @@ export async function loadVariant(file: Variant, signal?: AbortSignal) {
     header.slice(8) !== 'WEBPVP8 '
   )
     throw Error('WebP metadata mismatch')
+  return blob
+}
+
+async function verifiedImage(blob: Blob, file: Variant, signal?: AbortSignal) {
   const img = await decode(blob, signal)
   if (img.naturalWidth !== file.width || img.naturalHeight !== file.height)
     throw Error('Dimensions mismatch')
   return img
+}
+
+export async function loadVariant(file: Variant, signal?: AbortSignal) {
+  return verifiedImage(await fetchWebp(file, signal), file, signal)
+}
+
+export async function originalFile(file: Variant, signal: AbortSignal) {
+  const blob = await fetchWebp(file, signal)
+  const img = await verifiedImage(blob, file, signal)
+  img.removeAttribute('src')
+  return blob
+}
+
+export function saveFile(blob: Blob, name: string) {
+  const a = document.createElement('a')
+  const url = URL.createObjectURL(blob)
+  try {
+    a.href = url
+    a.download = name
+    a.click()
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 }
 
 export function encodeJpeg(canvas: HTMLCanvasElement) {
@@ -69,8 +97,7 @@ export async function renderJpeg(image: HTMLImageElement, crop: Frame, signal?: 
   signal?.throwIfAborted()
   const { naturalWidth: width, naturalHeight: height } = image
   if (
-    crop.width * crop.height > 12_000_000 ||
-    Math.max(crop.width, crop.height) > 8192 ||
+    cropViolation(crop) ||
     crop.x < 0 ||
     crop.y < 0 ||
     crop.x + crop.width > width ||
@@ -94,7 +121,7 @@ export async function renderJpeg(image: HTMLImageElement, crop: Frame, signal?: 
 }
 
 export async function exportJpeg(file: Variant, crop: Frame, signal: AbortSignal) {
-  if (file.width * file.height > 16_000_000) throw Error('Original too large')
+  checkDownload(file, file.url)
   const image = await loadVariant(file, signal)
   try {
     return await renderJpeg(image, crop, signal)

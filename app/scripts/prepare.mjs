@@ -1,3 +1,4 @@
+import { checkDownload, downloadSize, limits } from '../src/mediaLimits.ts'
 import sharp from 'sharp'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { format, resolveConfig } from 'prettier'
@@ -6,8 +7,17 @@ import { pathToFileURL } from 'node:url'
 export async function prepare(input, slug, version, legacy = false) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || !Number.isSafeInteger(version) || version < 1)
     throw Error('Use a lowercase slug and positive version')
-  const master = sharp(input, { failOn: 'warning', limitInputPixels: 48_000_000 })
-  const meta = await master.metadata()
+  const master = sharp(input, { failOn: 'warning', limitInputPixels: limits.master })
+  const meta = await master.metadata().catch((cause) => {
+    throw Error(
+      slug +
+        ' — check file integrity and limit of ' +
+        limits.master +
+        ' master pixels. Reduce oversized inputs before preparing.',
+      { cause },
+    )
+  })
+  const size = downloadSize(meta.autoOrient)
   if (!['png', 'jpeg', 'webp'].includes(meta.format) || meta.pages > 1)
     throw Error('Use a still PNG, JPEG or WebP')
   const base = master.autoOrient().flatten({ background: '#100e18' }).toColourspace('srgb')
@@ -15,16 +25,17 @@ export async function prepare(input, slug, version, legacy = false) {
   for (const [role, edge, quality] of [
     ['thumb', 384, 88],
     ['preview', legacy ? 560 : 1600, 91],
-    ['download', 0, 96],
+    ['download', Math.max(size.width, size.height), 96],
   ]) {
     const image = base.clone()
-    if (edge) image.resize(edge, edge, { fit: 'inside', withoutEnlargement: true })
+    image.resize(edge, edge, { fit: 'inside', withoutEnlargement: true })
     const original = legacy && role === 'download'
     const bytes = original
       ? await readFile(input)
       : await image.webp({ quality, effort: 5, smartSubsample: true }).toBuffer()
     const decoded = sharp(bytes, { failOn: 'warning' })
     const info = await decoded.metadata()
+    if (role === 'download') checkDownload(info, slug)
     if (
       info.format !== 'webp' ||
       info.space !== 'srgb' ||

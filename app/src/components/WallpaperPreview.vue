@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,7 +12,9 @@ import {
   Move,
 } from '@lucide/vue'
 import { type Wallpaper } from '../catalog'
-import { drawCrop, exportJpeg } from '../export'
+import { ratios } from '../mediaLimits'
+import { useOriginal } from '../composables/original'
+import { drawCrop, exportJpeg, saveFile } from '../export'
 import { initialFrame, displaySize, gesture, move, type Point, type Frame } from '../fit'
 import FavoriteButton from './FavoriteButton.vue'
 import ScreenOverlay from './ScreenOverlay.vue'
@@ -45,7 +47,6 @@ function retry() {
 }
 const message = ref('')
 const mode = ref('Lock')
-const ratios = [19.5, 20, 16, 18]
 const tall = ref(ratios[0])
 const ratio = computed(() => 9 / tall.value)
 const source = computed(() => props.item.size)
@@ -192,54 +193,106 @@ async function share() {
     message.value = url.href
   }
 }
-const canSend = !!navigator.canShare?.({
-  files: [new File(['test'], 'wallpaper.jpg', { type: 'image/jpeg' })],
-})
+const {
+  pending: originalBusy,
+  error: originalError,
+  downloadOriginal,
+  cancel: cancelOriginal,
+} = useOriginal(
+  () => props.item,
+  () => emit('request', 'WebP', props.item.size),
+)
+const canSend = typeof navigator.share === 'function' && typeof navigator.canShare === 'function'
+const prepared = shallowRef<File>()
+const shareNow = ref(false)
+const sharing = ref(false)
 const busy = ref(false)
 let job: AbortController | undefined
 function cancelExport() {
   job?.abort()
   job = undefined
   busy.value = false
+  prepared.value = undefined
+  shareNow.value = false
 }
 watch(crop, cancelExport, { flush: 'sync' })
+watch(
+  ready,
+  (value) => {
+    if (!value) cancelExport()
+  },
+  { flush: 'sync' },
+)
 function close() {
   cancelExport()
+  cancelOriginal()
   emit('close')
 }
+function original() {
+  message.value = ''
+  void downloadOriginal()
+}
+
+// The retry path must reach navigator.share before any await or network operation.
+async function sendPrepared(retry: boolean) {
+  const file = prepared.value
+  if (!file || !ready.value || sharing.value) return
+  const data = { files: [file] }
+  const fallback = 'Sharing unavailable. Try Download JPG.'
+  shareNow.value = false
+  sharing.value = true
+  try {
+    if (!navigator.canShare?.(data)) {
+      message.value = fallback
+      return
+    }
+    if (!retry && navigator.userActivation?.isActive === false) {
+      shareNow.value = true
+      return
+    }
+    await navigator.share(data)
+    if (prepared.value === file) prepared.value = undefined
+  } catch (e) {
+    if (prepared.value !== file) return
+    const name = (e as Error).name
+    if (name === 'NotAllowedError' && !retry) shareNow.value = true
+    else if (name !== 'AbortError') message.value = fallback
+  } finally {
+    sharing.value = false
+  }
+}
+
 async function download(send = false) {
-  if (!ready.value || job) return
-  const task = new AbortController()
-  job = task
-  busy.value = true
+  if (!ready.value || job || sharing.value) return
   message.value = ''
   const item = props.item
   const selection = { ...crop.value }
-  try {
-    const blob = await exportJpeg(item.variants.download, selection, task.signal)
-    if (job !== task || props.item.id !== item.id) return
-    const name = item.name + '.jpg'
-    if (send) {
-      await navigator.share({ files: [new File([blob], name, { type: 'image/jpeg' })] })
-    } else {
-      const a = document.createElement('a')
-      const url = URL.createObjectURL(blob)
-      try {
-        a.href = url
-        a.download = name
-        a.click()
-        emit('request', 'JPG', selection)
-      } finally {
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+  if (!prepared.value) {
+    const task = new AbortController()
+    job = task
+    busy.value = true
+    try {
+      const blob = await exportJpeg(item.variants.download, selection, task.signal)
+      if (job !== task || props.item.id !== item.id) return
+      prepared.value = new File([blob], item.name + '.jpg', { type: 'image/jpeg' })
+    } catch {
+      if (job === task) message.value = 'Could not create the JPG. Try again or save the original.'
+      return
+    } finally {
+      if (job === task) {
+        job = undefined
+        busy.value = false
       }
     }
-  } catch (e) {
-    if (job === task && (e as Error).name !== 'AbortError')
-      message.value = send
-        ? 'Sharing unavailable. Try Download JPG.'
-        : 'Could not create the JPG. Try again or save the original.'
-  } finally {
-    if (job === task) cancelExport()
+  }
+  if (send) return sendPrepared(shareNow.value)
+  shareNow.value = false
+  try {
+    saveFile(prepared.value, prepared.value.name)
+    emit('request', 'JPG', selection)
+    prepared.value = undefined
+  } catch {
+    message.value = 'Could not save the JPG. Please try again.'
   }
 }
 let observer: ResizeObserver
@@ -287,8 +340,15 @@ onBeforeUnmount(() => {
         </button>
         <FavoriteButton :name="item.name" :saved="saved" @toggle="emit('toggle')" />
         <button v-if="busy" class="message" @click="cancelExport">Preparing JPG · Cancel</button>
+        <button v-else-if="shareNow" class="message" @click="sendPrepared(true)">Share now</button>
         <button v-else-if="message" role="status" class="message" @click="message = ''">
           {{ message }}
+        </button>
+        <button v-else-if="originalError" class="message" role="status" @click="original">
+          {{ originalError }}
+        </button>
+        <button v-else-if="originalBusy" class="message" @click="cancelOriginal">
+          Getting original · Cancel
         </button>
       </header>
       <section class="stage" aria-label="Wallpaper fitting">
@@ -380,24 +440,29 @@ onBeforeUnmount(() => {
         </div>
         <p><Move :size="14" /> Drag to reposition · Overlays stay off downloads</p>
         <div class="actions">
-          <button class="primary" :aria-busy="busy" :disabled="!ready || busy" @click="download()">
+          <button
+            class="primary"
+            :aria-busy="busy"
+            :disabled="!ready || busy || sharing"
+            @click="download()"
+          >
             <Download /> Download JPG <small>{{ crop.width }} × {{ crop.height }}</small>
           </button>
           <button
             v-if="canSend"
             class="icon glass"
             aria-label="Share cropped JPG"
-            :disabled="!ready || busy"
+            :disabled="!ready || busy || sharing"
             @click="download(true)"
           >
             <Share />
           </button>
         </div>
         <a
-          :aria-disabled="failed"
-          :href="failed ? undefined : item.variants.download.url"
+          :aria-busy="originalBusy"
+          :href="item.variants.download.url"
           :download="item.name + '.webp'"
-          @click="!failed && emit('request', 'WebP', item.size)"
+          @click.prevent="original"
           ><Download :size="16" /> Original WebP
           <span>· {{ item.size.width }} × {{ item.size.height }}</span
           ><small>{{ item.variants.download.bytes.toLocaleString('en-US') }} B</small></a
@@ -510,10 +575,7 @@ header span {
   border-radius: 24px;
   min-height: 44px;
 }
-.tools a[aria-disabled='true'] {
-  opacity: 0.5;
-  cursor: default;
-}
+
 .device span {
   position: absolute;
   inset: 0;

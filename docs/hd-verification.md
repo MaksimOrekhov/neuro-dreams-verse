@@ -2,7 +2,7 @@
 
 ## Local evidence
 
-Windows, production Vite preview under /neuro-dreams-verse/, Playwright Chromium, 390 × 844 CSS pixels, DPR 2, reduced motion, loopback without throttling. Median of three fresh browser launches per scenario. Run `npm run build`, then `npm run measure` or `npm run measure -- --hd` in app. For the baseline use the same measurement script with a build from 73bd748. The sample starts at /audit/?sample with automatic batch auditing disabled. It has no baseline equivalent.
+Measurements from the initial NDV-018 implementation (62bf8bf), before the review fixes. Windows, production Vite preview under /neuro-dreams-verse/, Playwright Chromium, 390 × 844 CSS pixels, DPR 2, reduced motion, loopback without throttling. Median of three fresh browser launches per scenario. Run `npm run build`, then `npm run measure` or `npm run measure -- --hd` in app. For the baseline use the same measurement script with a build from 73bd748. The sample starts at /audit/?sample with automatic batch auditing disabled. It has no baseline equivalent.
 
 | Metric | Home → Moonveil before | Home → Moonveil after | Audit → Holly Archer |
 |---|---:|---:|---:|
@@ -23,7 +23,7 @@ Open /audit/ to decode 27 WebPs and check 72 JPEGs across all ratios at 1× and 
 
 The four source PNGs supplied for this task are 1440 × 2176. Holly Archer uses scene-03. The 1× crops are 1004 × 2176 (9:19.5), 979 × 2176 (9:20), 1224 × 2176 (9:16) and 1088 × 2176 (9:18). The 1080-wide default remains open. Review of the four Lock ratios for Moonveil and Holly Archer found the old clock overlapping the eyes at 9:16. The revised clock is above the eyes in these samples. Reviewed 37 updated visual baselines for resized artwork, focal placement, clock and download labels. No comparison thresholds changed.
 
-The app declines JPEG source decodes above 16 MP and output canvases above 12 MP or 8192 pixels on either edge. A 12 MP RGBA surface alone uses about 46 MiB, plus decoded images, encoder and browser overhead. Devices may run out of memory earlier. Save the original when fitting is unavailable. Native sharing requires browser support, a secure context and user activation. Slow preparation can exhaust the activation window.
+Preparation accepts up to 48 MP, automatically reducing Download when needed. Production builds verify every standard ratio at 1×. The app declines JPEG source decodes above 16 MP and output canvases above 12 MP or 8192 pixels on either edge. A 12 MP RGBA surface alone uses about 46 MiB, plus decoded images, encoder and browser overhead. Devices may run out of memory earlier. Save the original when fitting is unavailable. Native sharing requires browser support, a secure context and user activation. After slow preparation or a first NotAllowedError, use Share now to share the same file with fresh activation. Unsupported files can still use Download JPG. Native dismissal is silent. Preview and Original errors are independent. Retry the failed action and check that failed requests never enter Downloads.
 
 ## Physical phones — pending
 
@@ -41,5 +41,6 @@ Repeat this checklist for each row.
 - [ ] Check sharpness, skin tones, highlights, edges and alignment of eyes. Confirm no simulated clock, icons or controls in either file.
 - [ ] Set the crop as the lock screen. Record any OS zoom or movement and check the real clock against the face.
 - [ ] Set the crop as the home screen and check icon placement, scrolling, system blur and zoom.
+- [ ] On a slow connection test Share now if offered. Change the crop and verify that the old file cannot be shared.
 - [ ] Share a cropped JPG to a local destination via Native Share, verify the received file and test dismissal. Verify link copying.
 - [ ] Repeat several openings, exports and cancellations. Record browser reloads, missing files, unresponsive controls, unexpected history entries and any differences from Preview.

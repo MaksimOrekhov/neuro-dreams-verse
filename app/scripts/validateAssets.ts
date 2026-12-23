@@ -22,7 +22,19 @@ export function validateAssets(data: Manifest, root: string) {
         (bytes.readUInt16LE(26) & 16383) !== file.width ||
         (bytes.readUInt16LE(28) & 16383) !== file.height
       )
-        throw new Error('Invalid WebP metadata: ' + file.url)
+        throw new Error(
+          'Invalid WebP metadata: ' +
+            work.slug +
+            ' ' +
+            role +
+            ' ' +
+            file.width +
+            ' × ' +
+            file.height +
+            ' ' +
+            file.url +
+            '. Regenerate assets and update the manifest.',
+        )
     }
   }
 }

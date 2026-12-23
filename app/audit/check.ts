@@ -1,6 +1,7 @@
 import type { Wallpaper } from '../src/catalog'
 import { loadVariant, decode, renderJpeg, drawCrop } from '../src/export'
 import { initialFrame, move, type Frame } from '../src/fit'
+import { ratios } from '../src/mediaLimits'
 import { roles } from '../src/content/schema'
 
 function sample(image: HTMLImageElement, crop?: Frame) {
@@ -51,7 +52,7 @@ export async function audit(item: Wallpaper) {
     const [, preview, original] = images
     let maxError = 0,
       maxPreview = 0
-    for (const height of [19.5, 20, 16, 18]) {
+    for (const height of ratios) {
       const ratio = 9 / height
       const start = initialFrame(item.size, ratio, item.portrait)
       for (const crop of [
