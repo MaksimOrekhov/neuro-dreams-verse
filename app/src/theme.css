@@ -67,6 +67,7 @@ svg.lucide {flex-shrink:0;stroke-width:1.75}
 #app {min-height:100svh}
 main {min-width:0;width:100%;margin-inline:auto;max-width:1380px;padding:0 var(--gutter) calc(92px + env(safe-area-inset-bottom))}
 .top,.top .eyebrow {display:none}
+.storage-note {color:var(--warning);background:var(--surface);padding:10px 14px;border-radius:var(--radius);font-size:14px}
 .crumb {display:inline-flex;align-items:center;color:var(--accent);min-height:44px;font-size:14px;margin-bottom:8px}
 @media(max-width:799px){
   .top.searching {display:block;position:absolute;top:12px;left:calc(var(--gutter) + 48px);right:var(--gutter);animation:reveal var(--motion)}
@@ -74,7 +75,7 @@ main {min-width:0;width:100%;margin-inline:auto;max-width:1380px;padding:0 var(-
 }
 .feature + .library {margin-top:24px}
 .heading {display:flex;align-items:center;gap:12px;margin-bottom:12px;min-height:44px}
-.heading h2 {margin:0;font:500 36px/1 var(--serif);letter-spacing:-.03em}
+.heading :is(h1,h2) {margin:0;font:500 36px/1 var(--serif);letter-spacing:-.03em}
 .count {font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
 .rule {height:1px;flex:1;background:linear-gradient(90deg,#c7a6ff38,var(--line))}
 .heading .icon {color:var(--muted)}
@@ -119,7 +120,7 @@ article .favorite svg {width:18px;height:18px}
   .grid.dense {--cols:5}
 
   .filters {gap:8px;margin-bottom:22px}
-  .heading h2 {font-size:40px}
+  .heading :is(h1,h2) {font-size:40px}
   .feature + .library {margin-top:32px}
   .tile span {padding:70px 20px 20px}
 }

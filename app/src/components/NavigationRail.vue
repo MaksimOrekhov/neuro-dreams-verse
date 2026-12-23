@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import {ref} from 'vue'
-import { useLocalStorage, useMediaQuery } from '@vueuse/core'
+import { useMediaQuery } from '@vueuse/core'
 import { House, Images, Layers3, Heart, ChevronsLeft, ChevronsRight, Search, ArrowLeft } from '@lucide/vue'
 const props = defineProps<{ page: string, searching: boolean, count: number }>()
 defineEmits<{ navigate: [name: string], search: [] }>()
 const searchTrigger=ref<HTMLButtonElement>()
 defineExpose({focusSearch:()=>searchTrigger.value?.focus()})
-const compact = useLocalStorage('ndv.compact', false)
+const compact = defineModel<boolean>('compact', { required: true })
 const tablet = useMediaQuery('(min-width:800px) and (max-width:1199px)')
 const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favorites: Heart }
 </script>
@@ -29,10 +29,9 @@ const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favori
     <nav id="sections" aria-label="Main navigation" :style="{'--slot':Object.keys(sections).indexOf(props.page)}">
       <div class="marker" aria-hidden="true"></div>
       <div class="eyebrow">Library</div>
-      <a v-for="(icon,name) in sections" :key="name" :href="'#/'+name.toLowerCase()" :aria-label="name"
+      <a v-for="(icon,name) in sections" :key="name" :href="'#/'+name.toLowerCase()" :aria-label="name === 'Favorites' && count ? name + ' ' + count : name"
          :title="name" :aria-current="page===name?'page':undefined" @click.exact.prevent="$emit('navigate',name)">
-        <component :is="icon"/><span>{{name}}</span>
-        <small :key="count" v-if="name==='Favorites' && count">{{count}}</small>
+        <component :is="icon"/><span>{{name}}</span> <small :key="count" v-if="name==='Favorites' && count">{{count}}</small>
       </a>
     </nav>
   </div>

@@ -5,7 +5,7 @@ import {Heart,History,Download,FolderPlus,Folder,Trash2,CheckCheck,MonitorSmartp
 import {assign,without,type Folder as Album} from '../library'
 import MoonOverlay from '../ui/MoonOverlay.vue'
 
-const props=defineProps<{scope:string,folders:Album[],ids:number[],hasHistory:boolean}>()
+const props=defineProps<{temporary:boolean,scope:string,folders:Album[],ids:number[],hasHistory:boolean}>()
 const emit=defineEmits<{change:[scope:string],edit:[folders:Album[],message:string],remove:[ids:number[]],clear:[]}>()
 const picked=defineModel<number[]>('picked',{required:true})
 const selecting=defineModel<boolean>('selecting',{required:true})
@@ -43,7 +43,7 @@ function discard(){
 </script>
 <template>
   <div class="personal">
-    <p><MonitorSmartphone :size="16"/> Saved only in this browser on this device.</p>
+    <p v-if="!temporary"><MonitorSmartphone :size="16"/> Saved only in this browser on this device.</p>
     <div class="tabs" role="group" aria-label="Library views">
       <button v-for="tab in tabs" :key="tab.key" :aria-pressed="tab.key===(active?'':scope)" @click="emit('change',tab.key)">
         <component :is="tab.icon" :size="16"/>{{tab.name}}
