@@ -145,7 +145,7 @@ article .favorite svg {width:18px;height:18px}
 .tile:focus-visible::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px var(--accent)}
 .results-move {transition:transform var(--motion)}
 @media(hover:hover) {
-  .primary:hover svg{transform:translate(2px,-2px)}
+  .primary:hover .preview-arrow{transform:translate(2px,-2px)}
   .grid article:hover {box-shadow:0 0 0 1px #cfb8ff55,0 8px 26px #0004}
   .grid article {transition:box-shadow var(--motion)}
   .grid article.results-move {transition:box-shadow var(--motion),transform var(--motion)}

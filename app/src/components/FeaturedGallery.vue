@@ -112,7 +112,7 @@ watch(api, instance => {
       </h1>
     </div>
     <div class="actions">
-      <button class="primary" @click="$emit('preview',current)">Preview <ArrowUpRight /></button>
+      <button class="primary" @click="$emit('preview',current)">Preview <ArrowUpRight class="preview-arrow" /></button>
       <FavoriteButton :name="'featured wallpaper'" :saved="saved.includes(current.id)" @toggle="$emit('toggle',current.id)" />
     </div>
     <div ref="meter" class="controls">
