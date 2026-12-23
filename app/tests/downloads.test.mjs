@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-import { h } from 'vue'
+import { createSSRApp } from 'vue'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
 import { renderToString } from 'vue/server-renderer'
 
 test('Downloads renders rows, count and empty message from the same search results', async t => {
@@ -12,6 +14,7 @@ test('Downloads renders rows, count and empty message from the same search resul
   t.after(() => server.close())
   globalThis.location = { hash: '', search: '' }
   const { default: App } = await server.ssrLoadModule('/src/App.vue')
+  const { createGalleryRouter } = await server.ssrLoadModule('/src/router.ts')
   const history = [1, 2].map(time => ({ id: 0, format: 'JPG', width: 285, height: 617, time }))
   const values = new Map([['ndv.requests', JSON.stringify(history)]])
   const localStorage = {
@@ -27,7 +30,10 @@ test('Downloads renders rows, count and empty message from the same search resul
   })
   for (const [query, expected] of [['', 2], ['&q=moon&sort=invalid&hair=black', 2], ['&q=missing', 0]]) {
     location.hash = '#/favorites?view=downloads&theme=gothic' + query
-    const html = await renderToString(h(App))
+    const router = createGalleryRouter(createMemoryHistory())
+    await router.push(location.hash.slice(1))
+    const app = createSSRApp(App).use(createPinia()).use(router)
+    const html = await renderToString(app)
     assert.match(html, /<h1[^>]*>Favorites<\/h1>/)
     assert.equal(html.match(/class="count"[^>]*>(\d+)/)?.[1], String(expected))
     assert.equal(html.match(/<time\b/g)?.length ?? 0, expected)

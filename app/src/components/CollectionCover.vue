@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {ArrowUpRight,Bookmark,Check} from '@lucide/vue'
 import type {Volume} from '../collections'
-import {slug} from '../navigation'
+import {slug} from '../catalog'
 defineProps<{volume:Volume,saved:boolean,detail?:boolean}>()
 defineEmits<{open:[],save:[]}>()
 </script>

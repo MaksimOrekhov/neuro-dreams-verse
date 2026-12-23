@@ -16,7 +16,8 @@ export function defineLibraryStore(access?: () => StorageAccess) {
     let revert: (() => void) | undefined
 
     function sync(event: StorageEvent) {
-      if (event.key === null || event.key.startsWith('ndv.')) load()
+      // Token writes precede the library write. Undo reads them on demand.
+      if (event.key === null || (event.key.startsWith('ndv.') && event.key !== 'ndv.undo.v1')) load()
     }
     if (typeof window !== 'undefined' && !access) {
       window.addEventListener('storage', sync)

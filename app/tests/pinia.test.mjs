@@ -97,3 +97,47 @@ test('folder creation cannot be undone after another tab changes and restores it
   await nextTick()
   assert.deepEqual(open().folders, [folder])
 })
+
+test('a later unfile takes precedence over Undo of the earlier unfile', async () => {
+  const { a, b, open } = tabs({ saved: [0], folders: [{ ...folder, ids: [0] }] })
+  file(a, 'remove', [0])
+  await deliver(b)
+  file(b, 'add', [0])
+  await nextTick()
+  file(b, 'remove', [0])
+  await nextTick()
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().folders, [folder])
+})
+
+test('legacy library migrates once and damaged tokens cannot authorize a stale Undo', async () => {
+  const { a, open, values } = tabs({ saved: [6, 6, 42], recent: [0], dense: true })
+  assert.deepEqual(a.saved, [6])
+  assert.equal(values.get('ndv.recovery.saved.0'), '[6,6,42]')
+  a.toggle(0)
+  await nextTick()
+  values.set('ndv.undo.v1', '{')
+  a.undo()
+  await nextTick()
+  const restored = open()
+  assert.deepEqual(restored.saved, [6, 0])
+  assert.deepEqual(restored.recent, [0])
+  assert.equal(restored.dense, true)
+  assert.equal(values.get('ndv.recovery.undo.v1.0'), '{')
+  assert.equal(values.has('ndv.recovery.saved.1'), false)
+})
+
+test('quota failure while marking an edit preserves normal in-memory Undo', async () => {
+  const useStore = defineLibraryStore(() => ({
+    getItem: key => key === 'ndv.version' ? '1' : null,
+    setItem() { throw new DOMException('Full', 'QuotaExceededError') }
+  }))
+  const store = useStore(createPinia())
+  store.toggle(0)
+  await nextTick()
+  assert.equal(store.temporary, true)
+  assert.deepEqual(store.saved, [0])
+  store.undo()
+  assert.deepEqual(store.saved, [])
+})

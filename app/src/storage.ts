@@ -92,7 +92,15 @@ export function useLibraryStorage(access: () => StorageAccess = () => window.loc
   function readEdits() {
     const raw = storage.getItem(undoKey)
     if (raw === null) return new Map<string, string>()
-    const pairs: unknown = JSON.parse(raw)
+    let pairs: unknown
+    try {
+      pairs = JSON.parse(raw)
+    } catch {
+      quarantine(storage, 'undo.v1', raw)
+      storage.setItem(undoKey, '[]')
+      recovered.value = true
+      return new Map<string, string>()
+    }
     if (!Array.isArray(pairs) || !pairs.every(pair => Array.isArray(pair) && pair.length === 2
       && pair.every(value => typeof value === 'string'))) throw new Error('Unknown undo metadata')
     return new Map<string, string>(pairs)

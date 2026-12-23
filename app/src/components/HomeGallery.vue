@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowRight, ArrowUpRight, History } from '@lucide/vue'
-import { artworks, type Wallpaper } from '../catalog'
-import { slug } from '../navigation'
+import { artworks, slug, type Wallpaper } from '../catalog'
 import MoonCard from '../ui/MoonCard.vue'
 
 const props = defineProps<{ saved:number[], recent:number[] }>()
