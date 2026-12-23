@@ -3,7 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vue-tsc --noEmit && vite build",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "npm run lint -- --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "build": "npm run typecheck && vite build",
+    "check": "npm run lint && npm run format:check && npm test && npm run build && npm run test:e2e",
     "dev": "vite",
     "preview": "vite preview"
   },
@@ -20,9 +28,20 @@
     "vue-router": "4.6.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
     "@vitejs/plugin-vue": "6.1.2",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-vue": "10.14.0",
+    "globals": "17.15.1",
+    "prettier": "3.10.3",
     "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
     "vite": "7.3.8",
+    "vue-eslint-parser": "10.5.1",
     "vue-tsc": "3.4.4"
   }
 }

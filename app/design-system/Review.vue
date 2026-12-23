@@ -197,6 +197,6 @@ function reset(){theme.value='All';query.value='';gallery.value='Wallpapers'}
     </div>
     <ToastRoot v-model:open="show" :key="sequence" class="toast"><Check :size="18"/><ToastTitle>{{notice}}</ToastTitle><ToastClose class="icon" aria-label="Dismiss"><X/></ToastClose></ToastRoot>
     <ToastViewport class="toasts"/>
-    <WallpaperPreview v-if="selected" :item="selected" @close="selected=undefined"/>
+    <WallpaperPreview v-if="selected" :item="selected" :items="visible" :saved="favorites.includes(selected.id)" @toggle="toggle(selected.id)" @open="selected=$event" @close="selected=undefined"/>
   </ToastProvider>
 </template>
