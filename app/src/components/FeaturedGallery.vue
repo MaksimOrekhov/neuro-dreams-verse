@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useDocumentVisibility, useElementVisibility, usePreferredReducedMotion } from '@vueuse/core'
+import emblaCarouselVue from 'embla-carousel-vue'
+import Autoplay from 'embla-carousel-autoplay'
+import Fade from 'embla-carousel-fade'
+import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, Sparkles } from '@lucide/vue'
+import { artworks, type Wallpaper } from '../catalog'
+import FavoriteButton from './FavoriteButton.vue'
+
+const props = defineProps<{ saved: number[], previewing: boolean }>()
+defineEmits<{ preview: [item: Wallpaper], toggle: [id: number] }>()
+
+const delay = 7000
+const reduced = usePreferredReducedMotion()
+const visibility = useDocumentVisibility()
+const paused = ref(reduced.value === 'reduce')
+const index = ref(0)
+const current = computed(() => artworks[index.value])
+const hovering = ref(false)
+const keyboard = ref(false)
+const dragging = ref(false)
+const playing = ref(false)
+const autoplay = Autoplay({ delay, playOnInit: false, stopOnInteraction: true })
+const [viewport, api] = emblaCarouselVue({
+  loop: true, duration: 35, watchSlides: false, watchFocus: false,
+  breakpoints: { '(prefers-reduced-motion: reduce)': { duration: 0 } }
+}, [Fade(), autoplay])
+const inView = useElementVisibility(viewport)
+const canPlay = computed(() => inView.value && !paused.value && !props.previewing
+  && !hovering.value && !dragging.value && !keyboard.value && visibility.value === 'visible')
+
+function sync() {
+  if (!api.value) return
+  if (canPlay.value) autoplay.play(reduced.value === 'reduce')
+  else autoplay.stop()
+  playing.value = autoplay.isPlaying()
+}
+function select() {
+  index.value = api.value?.selectedScrollSnap() ?? 0
+}
+function step(direction: number) {
+  if (direction > 0) api.value?.scrollNext()
+  else api.value?.scrollPrev()
+  autoplay.reset()
+}
+function togglePlay() {
+  paused.value = !paused.value
+  if (!paused.value) {
+    hovering.value = false
+    keyboard.value = false
+  }
+}
+function enter(event: PointerEvent) {
+  if (event.pointerType === 'mouse') hovering.value = true
+}
+function onFocus(event: FocusEvent) {
+  keyboard.value = (event.target as HTMLElement).matches(':focus-visible')
+}
+watch(reduced, mode => { if (mode === 'reduce') paused.value = true })
+watch(canPlay, sync)
+watch(api, instance => {
+  if (!instance) return
+  instance.on('select', select).on('reInit', sync)
+    .on('pointerDown', () => { dragging.value = true })
+    .on('pointerUp', () => { dragging.value = false })
+  sync()
+})
+</script>
+
+<template>
+  <section class="feature" aria-roledescription="carousel" aria-label="Featured wallpapers"
+    @pointerenter="enter" @pointerleave="hovering=false" @focusin="onFocus" @focusout="keyboard=false"
+    @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
+    <div ref="viewport" class="viewport" aria-hidden="true">
+      <div class="slides">
+        <div v-for="(item,i) in artworks" :key="item.id" class="slide" :style="{ '--tint': item.tint }">
+          <img :src="item.src" alt="" :fetchpriority="i===0?'high':'auto'" draggable="false">
+        </div>
+      </div>
+    </div>
+    <div class="shade"></div>
+    <div class="feature-title">
+      <span class="eyebrow"><Sparkles /> Featured wallpaper</span>
+      <h1 :aria-live="playing?'off':'polite'">
+        <Transition name="title">
+          <span :key="current.id" :class="{long:current.name.length>9}">{{ current.name }}</span>
+        </Transition>
+      </h1>
+    </div>
+    <div class="actions">
+      <button class="primary" @click="$emit('preview',current)">Preview <ArrowUpRight /></button>
+      <FavoriteButton :name="'featured wallpaper'" :saved="saved.includes(current.id)" @toggle="$emit('toggle',current.id)" />
+    </div>
+    <div class="controls">
+      <button class="icon" :aria-label="paused?'Play slideshow':'Pause slideshow'" @click="togglePlay">
+        <Play v-if="paused" /><Pause v-else />
+      </button>
+      <div class="position" aria-hidden="true">
+        <span>{{ String(index+1).padStart(2,'0') }}</span>
+        <div class="track"><div :style="{width:(index+1)/artworks.length*100+'%'}"></div></div>
+        <span>{{ String(artworks.length).padStart(2,'0') }}</span>
+      </div>
+      <button class="icon glass" aria-label="Previous wallpaper" @click="step(-1)"><ChevronLeft /></button>
+      <button class="icon glass" aria-label="Next wallpaper" @click="step(1)"><ChevronRight /></button>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.feature {
+  --inset: clamp(16px,5vw,28px);
+  --bottom:22px;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-radius:var(--radius-xl);
+  height:clamp(360px,108vw,480px);
+  background:#181220;
+  container-type:inline-size;
+  color:#fff;
+  /* Clip once. No stacked borders or individually rounded images. */
+  clip-path:inset(0 round var(--radius-xl));
+}
+.viewport,.shade {position:absolute;inset:-2px;overflow:hidden}
+.viewport {cursor:grab}
+.viewport:active {cursor:grabbing}
+.slides {display:flex;height:100%;touch-action:pan-y pinch-zoom}
+.slide {flex:0 0 100%;min-width:0;position:relative;background:var(--tint)}
+.slide img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;user-select:none}
+.shade {
+  pointer-events:none;
+  background:linear-gradient(0deg,#0d091bef 1%,#10091c91 30%,transparent 67%);
+}
+.feature-title {position:absolute;bottom:calc(var(--bottom) + 60px);left:var(--inset);pointer-events:none}
+.eyebrow {color:#f3e7ff;text-shadow:0 1px 5px #090615}
+.eyebrow svg {width:15px;height:15px}
+h1 {display:grid;font:500 clamp(42px,15cqw,76px)/1.07 var(--serif);margin:7px 0 0;letter-spacing:-.045em;text-shadow:0 2px 20px #140b2e44}
+h1 span {grid-area:1/1;white-space:nowrap;align-self:end}
+h1 .long {font-size:min(12.4cqw,66px)}
+.title-enter-active,.title-leave-active {transition:opacity 380ms,transform 520ms cubic-bezier(.2,.7,.25,1)}
+.title-enter-from {opacity:0;transform:translateY(9px)}
+.title-leave-to {opacity:0;transform:translateY(-8px)}
+.actions,.controls,.position {display:flex;align-items:center}
+.actions,.controls {position:absolute;bottom:var(--bottom);height:46px}
+.actions {left:var(--inset);gap:10px}
+.controls {right:var(--inset);gap:6px}
+.controls .icon:first-child svg {width:16px;fill:currentColor}
+.position {display:none;font-variant-numeric:tabular-nums;font-size:12px;gap:12px}
+.position span:last-child {color:#d7cde2}
+.track {width:76px;height:2px;background:#fff3}
+.track div {height:100%;background:#fff;transition:width 550ms ease}
+@container(max-width:355px) {
+  .actions {gap:6px}
+  .primary {padding:0 14px;gap:6px}
+  .controls {gap:3px}
+  .controls .icon:first-child {position:absolute;right:0;bottom:calc(100cqw - 34px);background:#10091d88;backdrop-filter:blur(10px)}
+}
+@media(min-width:700px){
+  .feature {--inset:5%;--bottom:14%;height:clamp(340px,31vw,468px)}
+  .slide {background:linear-gradient(115deg,#100d1c 0%,var(--tint) 75%)}
+  .slide img {left:auto;width:78%;object-position:center 25%;mask-image:linear-gradient(90deg,transparent 1%,black 46%)}
+  .shade {background:linear-gradient(0deg,#10081f99,transparent 40%),linear-gradient(90deg,#13102144,transparent 70%)}
+  .feature-title {bottom:calc(var(--bottom) + 72px)}
+  h1 {font-size:clamp(62px,8.5cqw,106px);margin-top:16px}
+  h1 .long {font-size:7.1cqw}
+  .actions {gap:14px}
+  .position {display:flex;margin-right:14px}
+  .controls {bottom:7%;right:3.5%;gap:9px}
+}
+</style>
