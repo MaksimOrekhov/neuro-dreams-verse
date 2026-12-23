@@ -24,9 +24,9 @@ function retry(){
       <ImageOff/><span>Image unavailable</span>
       <button :aria-label="'Retry '+item.name" @click="retry"><RotateCw :size="14"/> Retry</button>
     </div>
-    <button v-else class="tile" :class="{pending:state==='pending'}" :aria-pressed="selecting?checked:undefined" :aria-label="selecting?'Select '+item.name:item.name" :disabled="state!=='ready'" @click="$emit('open')">
+    <button v-else class="tile" :class="{pending:state==='pending'}" :aria-pressed="selecting?checked:undefined" :aria-label="(selecting ? 'Select ' : '') + item.theme + ' ' + item.name" :disabled="state!=='ready'" @click="$emit('open')">
       <img :src="item.src+(attempt?'?retry='+attempt:'')" alt="" loading="lazy" @load="loaded" @error="state='failed'">
-      <span><small class="eyebrow">{{item.theme}}</small>{{item.name}}</span>
+      <span><small class="eyebrow">{{item.theme}}</small> {{item.name}}</span>
       <b v-if="selecting" class="mark"><Check v-if="checked" :size="18"/></b>
       <i v-else-if="catalog" class="glass" aria-hidden="true"><Eye :size="19"/></i>
     </button>

@@ -13,6 +13,12 @@ export function removeSaved(saved:number[],folders:Folder[],items:number[]){
 export function record(history:RequestEntry[],id:number,format:RequestEntry['format'],size:{width:number,height:number}){
   return [{id,format,width:size.width,height:size.height,time:Date.now()},...history].slice(0,100)
 }
+// Downloads supports text search only. Catalog filters never hide logged requests.
+export function matchingRequests(history: RequestEntry[], pool: { id: number }[]) {
+  const matches = new Set(pool.map(item => item.id))
+  return history.filter(request => matches.has(request.id))
+}
+
 export function scopedIds(scope:string,saved:number[],recent:number[],history:RequestEntry[],folders:Folder[]){
   if(scope==='recent')return [...recent].reverse()
   if(scope==='downloads')return [...new Set(history.map(r=>r.id))].reverse()

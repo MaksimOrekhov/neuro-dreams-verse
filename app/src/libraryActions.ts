@@ -1,0 +1,117 @@
+import { assign, removeSaved, without, type Folder } from './library.ts'
+import type { useLibraryStorage } from './storage'
+
+export type FolderEdit =
+  | { kind: 'create', folder: Folder }
+  | { kind: 'delete', id: string }
+  | { kind: 'add' | 'remove', id: string, ids: number[] }
+
+// Reinsert only missing items after their nearest surviving predecessor.
+// Keep the current order of everything else, including new items from another tab.
+function restoreOrder<T>(current: T[], order: T[], removed: T[]) {
+  const result = [...current]
+  let position = 0
+  for (const item of order) {
+    const index = result.indexOf(item)
+    if (index >= 0) position = index + 1
+    else if (removed.includes(item)) result.splice(position++, 0, item)
+  }
+  return result
+}
+
+export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>) {
+  const { saved, folders, recent, requests, load } = library
+
+  function undo(revert: () => void) {
+    return () => {
+      // The other tab's storage event may still be queued. In memory mode load is a no-op.
+      load()
+      revert()
+    }
+  }
+
+  function save(id: number) {
+    saved.value = assign(saved.value, [id])
+    return undo(() => {
+      // A newer folder assignment relies on this favorite.
+      if (!folders.value.some(folder => folder.ids.includes(id))) {
+        saved.value = without(saved.value, [id])
+      }
+    })
+  }
+
+  function remove(items: number[]) {
+    const order = saved.value
+    const removed = order.filter(id => items.includes(id))
+    const memberships = new Map(folders.value
+      .filter(folder => folder.ids.some(id => removed.includes(id)))
+      .map(folder => [folder.id, folder.ids]))
+    const next = removeSaved(order, folders.value, removed)
+    saved.value = next.saved
+    folders.value = next.folders
+    return undo(() => {
+      // A re-saved work keeps its newer position and folder choices.
+      const missing = without(removed, saved.value)
+      saved.value = restoreOrder(saved.value, order, missing)
+      for (const folder of folders.value) {
+        const previous = memberships.get(folder.id)
+        if (previous) folder.ids = restoreOrder(folder.ids, previous, missing)
+      }
+    })
+  }
+
+  function edit(change: FolderEdit) {
+    if (change.kind === 'create') {
+      const { id, name, ids } = change.folder
+      folders.value = [...folders.value, change.folder]
+      return undo(() => {
+        // Never delete a folder that another tab has since edited.
+        folders.value = folders.value.filter(folder => folder.id !== id || folder.name !== name
+          || folder.ids.length !== ids.length || folder.ids.some((item, i) => item !== ids[i]))
+      })
+    }
+
+    const folder = folders.value.find(item => item.id === change.id)
+    if (!folder) return
+    if (change.kind === 'delete') {
+      const order = folders.value.map(item => item.id)
+      folders.value = folders.value.filter(item => item.id !== folder.id)
+      return undo(() => {
+        if (folders.value.some(item => item.id === folder.id ||
+          item.name.trim().toLowerCase() === folder.name.trim().toLowerCase())) return
+        const ids = folder.ids.filter(id => saved.value.includes(id))
+        const restored = restoreOrder(folders.value.map(item => item.id), order, [folder.id])
+        folders.value.splice(restored.indexOf(folder.id), 0, { ...folder, ids })
+      })
+    }
+
+    const before = folder.ids
+    const adding = change.kind === 'add'
+    const changed = change.ids.filter(id => saved.value.includes(id) && before.includes(id) !== adding)
+    folder.ids = adding ? assign(before, changed) : without(before, changed)
+    return undo(() => {
+      const current = folders.value.find(item => item.id === change.id)
+      if (!current) return
+      current.ids = adding
+        ? without(current.ids, changed)
+        : restoreOrder(current.ids, before, changed.filter(id => saved.value.includes(id)))
+    })
+  }
+
+  function clearHistory(scope: 'recent' | 'downloads') {
+    if (scope === 'recent') {
+      const prior = recent.value
+      recent.value = []
+      return undo(() => {
+        recent.value = assign(recent.value, prior).slice(0, 8)
+      })
+    }
+    const prior = requests.value
+    requests.value = []
+    return undo(() => {
+      requests.value = [...requests.value, ...prior].slice(0, 100)
+    })
+  }
+
+  return { save, remove, edit, clearHistory }
+}

@@ -2,11 +2,12 @@
 import {computed,ref,watch} from 'vue'
 import {useMediaQuery} from '@vueuse/core'
 import {Heart,History,Download,FolderPlus,Folder,Trash2,CheckCheck,MonitorSmartphone,FolderInput} from '@lucide/vue'
-import {assign,without,type Folder as Album} from '../library'
+import type { Folder as Album } from '../library'
+import type { FolderEdit } from '../libraryActions'
 import MoonOverlay from '../ui/MoonOverlay.vue'
 
-const props=defineProps<{scope:string,folders:Album[],ids:number[],hasHistory:boolean}>()
-const emit=defineEmits<{change:[scope:string],edit:[folders:Album[],message:string],remove:[ids:number[]],clear:[]}>()
+const props=defineProps<{temporary:boolean,scope:string,folders:Album[],ids:number[],hasHistory:boolean}>()
+const emit=defineEmits<{change:[scope:string],edit:[change:FolderEdit,message:string],remove:[ids:number[]],clear:[]}>()
 const picked=defineModel<number[]>('picked',{required:true})
 const selecting=defineModel<boolean>('selecting',{required:true})
 const active=computed(()=>props.folders.find(f=>f.id===props.scope))
@@ -27,23 +28,23 @@ watch(show,()=>name.value='')
 function create(){
   if(!name.value.trim()||duplicate.value)return
   const folder={id:crypto.randomUUID(),name:name.value.trim(),ids:[...picked.value]}
-  emit('edit',[...props.folders,folder],'Folder created')
+  emit('edit', { kind: 'create', folder }, 'Folder created')
   done()
   emit('change',folder.id)
 }
 function update(folder:Album,add:boolean){
-  const ids=add?assign(folder.ids,picked.value):without(folder.ids,picked.value)
-  emit('edit',props.folders.map(f=>f.id===folder.id?{...f,ids}:f),add?'Added to folder':'Removed from folder')
+  emit('edit', { kind: add ? 'add' : 'remove', id: folder.id, ids: picked.value },
+    add ? 'Added to folder' : 'Removed from folder')
   done()
 }
 function discard(){
-  emit('edit',props.folders.filter(f=>f.id!==props.scope),'Folder deleted')
+  emit('edit', { kind: 'delete', id: props.scope }, 'Folder deleted')
   emit('change','')
 }
 </script>
 <template>
   <div class="personal">
-    <p><MonitorSmartphone :size="16"/> Saved only in this browser on this device.</p>
+    <p v-if="!temporary"><MonitorSmartphone :size="16"/> Saved only in this browser on this device.</p>
     <div class="tabs" role="group" aria-label="Library views">
       <button v-for="tab in tabs" :key="tab.key" :aria-pressed="tab.key===(active?'':scope)" @click="emit('change',tab.key)">
         <component :is="tab.icon" :size="16"/>{{tab.name}}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { useLocalStorage } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
+import { useLibraryStorage } from './storage'
 import CatalogTools from './components/CatalogTools.vue'
 import { defaults, results } from './filters'
 import { ArrowUpRight, Grid2X2, Grid3X3, Sparkle, Heart, SearchX } from '@lucide/vue'
@@ -15,31 +16,32 @@ import {useNavigation,slug} from './navigation'
 import CollectionCover from './components/CollectionCover.vue'
 import {volumes,searchVolumes} from './collections'
 import LibraryTools from './components/LibraryTools.vue'
-import {assign,without,removeSaved,record,scopedIds,type Folder,type RequestEntry} from './library'
+import { matchingRequests, without, record, scopedIds, type RequestEntry } from './library'
+import { useLibraryActions, type FolderEdit } from './libraryActions'
 import { artworks,type Wallpaper } from './catalog'
 
 const {scope,switchScope,criteria,apply,page,selected,collection,query,filter,searching,navigate,open,close}=useNavigation()
-const saved = useLocalStorage<number[]>('ndv.saved',[])
-const dense = useLocalStorage('ndv.dense',false)
+const library = useLibraryStorage()
+const actions = useLibraryActions(library)
+const { saved, dense, compact, recent, collections: bookmarks, folders, requests, temporary, recovered, load } = library
+useEventListener(window, 'storage', event => {
+  if (event.key === null || event.key.startsWith('ndv.')) load()
+})
 const field = ref<InstanceType<typeof SearchField>>()
 const term = computed(()=>query.value.trim().toLowerCase())
 const home = computed(()=>page.value==='Home'&&!term.value&&filter.value==='All')
-const recent = useLocalStorage<number[]>('ndv.recent',[])
 watch(selected, item=>{
   if(item) recent.value=[item.id,...recent.value.filter(id=>id!==item.id)].slice(0,8)
 },{immediate:true})
 const collections = computed(()=>page.value==='Collections' && !collection.value)
 const matching=computed(()=>searchVolumes(term.value))
 const volume=computed(()=>volumes.find(v=>v.name===collection.value))
-const bookmarks=useLocalStorage<string[]>('ndv.collections',[])
 const pinned=computed(()=>matching.value.filter(v=>bookmarks.value.includes(v.name)))
 function bookmark(name:string){
   bookmarks.value=bookmarks.value.includes(name)?bookmarks.value.filter(n=>n!==name):[...bookmarks.value,name]
 }
 const heading = computed(()=>page.value==='Favorites'?'Favorites':collection.value ? 'Wallpapers' : collections.value ? 'Collections' : (term.value?'Search results':page.value==='Home'?'Explore':page.value))
 const personal=computed(()=>page.value==='Favorites')
-const folders=useLocalStorage<Folder[]>('ndv.folders',[])
-const requests=useLocalStorage<RequestEntry[]>('ndv.requests',[])
 const folder=computed(()=>folders.value.find(f=>f.id===scope.value))
 const view=computed(()=>folder.value?.id||(['recent','downloads'].includes(scope.value)?scope.value:''))
 const picked=ref<number[]>([])
@@ -54,8 +56,14 @@ const ordered=computed(()=>personal.value?ids.value.flatMap(id=>byId.get(id)??[]
 const pool=computed(()=>ordered.value.filter(item=>
   term.value.split(/\s+/).every(word=>[item.name,item.theme,item.light,item.hair,...item.palette].join(' ').toLowerCase().includes(word))
 ))
-const visible=computed(()=>results(pool.value,filter.value,criteria.value))
-const log=computed(()=>requests.value.filter(r=>pool.value.some(a=>a.id===r.id)))
+const visible = computed(() => view.value === 'downloads'
+  ? pool.value
+  : results(pool.value, filter.value, criteria.value))
+const log = computed(() => matchingRequests(requests.value, visible.value))
+const count = computed(() => {
+  if (collections.value) return matching.value.length
+  return view.value === 'downloads' ? log.value.length : visible.value.length
+})
 const emptyMessage=computed(()=>{
   if(view.value==='recent')return 'Open a wallpaper to see it here.'
   if(view.value==='downloads')return 'Your next JPG or WebP download request will appear here.'
@@ -69,31 +77,19 @@ watch([page,view,query,filter,criteria],()=>{
 function request(id:number,format:RequestEntry['format'],size:{width:number,height:number}){
   requests.value=record(requests.value,id,format,size)
 }
-function edit(next:Folder[],message:string){
-  const before=folders.value
-  folders.value=next
-  notice.value?.announce(message,null,()=>{folders.value=before})
+function edit(change: FolderEdit, message: string) {
+  const undo = actions.edit(change)
+  if (undo) notice.value?.announce(message, null, undo)
 }
-function clearHistory(){
-  if(view.value==='recent'){
-    const prior=recent.value
-    recent.value=[]
-    notice.value?.announce('Recent views cleared',null,()=>{recent.value=assign(recent.value,prior).slice(0,8)})
-  }else{
-    const prior=requests.value
-    requests.value=[]
-    notice.value?.announce('History cleared',null,()=>{requests.value=[...requests.value,...prior].slice(0,100)})
-  }
+function clearHistory() {
+  const scope = view.value === 'recent' ? 'recent' : 'downloads'
+  const undo = actions.clearHistory(scope)
+  notice.value?.announce(scope === 'recent' ? 'Recent views cleared' : 'History cleared', null, undo)
 }
-function remove(items:number[]){
-  const before={saved:saved.value,folders:folders.value}
-  const next=removeSaved(saved.value,folders.value,items)
-  saved.value=next.saved
-  folders.value=next.folders
-  notice.value?.announce(items.length===1?byId.get(items[0])!.name:items.length+' wallpapers',false,()=>{
-    saved.value=before.saved
-    folders.value=before.folders
-  })
+function remove(items: number[]) {
+  const undo = actions.remove(items)
+  const title = items.length === 1 ? byId.get(items[0])!.name : items.length + ' wallpapers'
+  notice.value?.announce(title, false, undo)
 }
 function tile(item:Wallpaper){
   if(!selecting.value)return open(item)
@@ -113,8 +109,8 @@ const viewerItems=computed(()=>{
 const notice = ref<InstanceType<typeof FavoriteNotice>>()
 function toggle(id:number) {
   if(saved.value.includes(id))return remove([id])
-  saved.value=[...saved.value,id]
-  notice.value?.announce(byId.get(id)!.name,true,()=>{saved.value=without(saved.value,[id])})
+  const undo = actions.save(id)
+  notice.value?.announce(byId.get(id)!.name, true, undo)
 }
 const rail=ref<InstanceType<typeof NavigationRail>>()
 async function dismissSearch(){
@@ -134,12 +130,15 @@ async function search(){
 </script>
 
 <template>
-  <NavigationRail ref="rail" :page="page" :searching="searching" :count="saved.length" @search="search" @navigate="navigate"/>
+  <NavigationRail ref="rail" v-model:compact="compact" :page="page" :searching="searching" :count="saved.length" @search="search" @navigate="navigate"/>
   <main>
     <div class="top" :class="{ searching }">
       <span class="eyebrow"><Sparkle/> {{ page==='Home'?'The gallery':page }}</span>
       <SearchField ref="field" v-model="query" :placeholder="placeholder" @keydown.esc="dismissSearch"/>
     </div>
+    <p v-if="temporary || recovered" class="storage-note" role="status">
+      {{ temporary ? 'Storage unavailable or incompatible. Changes are temporary and will be lost on reload.' : 'Library repaired. Original data is backed up in this browser.' }}
+    </p>
     <template v-if="home">
       <FeaturedGallery :saved="saved" :previewing="!!selected"
         @collection="navigate('Collections',$event)" @toggle="toggle" @preview="open"/>
@@ -150,14 +149,14 @@ async function search(){
       <a v-if="collection" class="crumb" href="#/collections" @click.exact.prevent="navigate('Collections')">← All collections</a>
       <CollectionCover v-if="volume" detail :volume="volume" :saved="bookmarks.includes(volume.name)" @save="bookmark(volume.name)"/>
       <div class="heading">
-        <h2 id="heading">{{heading}}</h2>
-        <span role="status" aria-live="polite" class="count" :key="collections ? matching.length : visible.length">{{collections ? matching.length : view==='downloads'?log.length:visible.length}}</span>
+        <component :is="collection ? 'h2' : 'h1'" id="heading">{{heading}}</component>
+        <span role="status" aria-live="polite" class="count" :key="count">{{ count }}</span>
         <div class="rule"></div>
         <button v-if="!collections&&view!=='downloads'" class="icon" aria-label="Compact grid" :aria-pressed="dense" @click="dense=!dense">
           <Grid2X2 v-if="dense"/><Grid3X3 v-else/>
         </button>
       </div>
-      <LibraryTools v-if="personal" :scope="view" :folders="folders" :ids="visible.map(a=>a.id)" :has-history="!!ids.length"
+      <LibraryTools v-if="personal" :temporary="temporary" :scope="view" :folders="folders" :ids="visible.map(a=>a.id)" :has-history="!!ids.length"
         v-model:picked="picked" v-model:selecting="selecting" @change="switchScope" @remove="remove" @edit="edit" @clear="clearHistory"/>
       <nav class="pins" aria-label="Saved collections" v-if="personal&&!view&&pinned.length&&!selecting">
         <a v-for="v in pinned" :key="v.name" :href="'#/collections/'+slug(v.name)" @click.exact.prevent="navigate('Collections',v.name)">
@@ -184,7 +183,7 @@ async function search(){
           <MoonCard catalog v-for="item in visible" :key="item.id" :item="item" :saved="saved.includes(item.id)" @open="tile(item)" @toggle="toggle(item.id)" :selecting="selecting" :checked="picked.includes(item.id)" @request="request(item.id,'WebP',item.size)"/>
         </TransitionGroup>
         </template>
-        <div v-if="!visible.length" class="empty" role="status">
+        <div v-if="!count" class="empty" role="status">
           <template v-if="personal&&!ids.length"><Heart/> {{emptyMessage}}
             <button v-if="folder" class="primary" @click="switchScope('')">All saved</button>
             <button v-else class="primary" @click="navigate('Wallpapers')">Browse wallpapers</button>
