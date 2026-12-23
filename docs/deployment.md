@@ -1,0 +1,85 @@
+# GitHub Pages release runbook
+
+## State before migration
+
+The public site is [NeuroDreamsVerse](https://maksimorekhov.github.io/neuro-dreams-verse/).
+The existing Pages source is the root of main. The checked-in HTML, assets,
+artwork, audit and design-system bundles remain in place. The old branch publisher
+can still run on a merge independently of this workflow. The new deployment gate
+protects the Actions publisher only. Do not copy dist to the root or run the
+legacy publish script for new releases.
+
+## What the workflow does
+
+[Gallery quality and Pages](../.github/workflows/quality.yml) runs for PRs targeting
+main, pushes to main and manual dispatches. A newer PR run cancels a stale run
+for that PR. Pushes to main are serialized. The Windows job has read-only contents
+access and uses the lockfile for the npm download cache and browser cache.
+It installs with npm ci, checks lint and formatting, runs node:test and vue-tsc,
+then calls Vite once. Browser, accessibility and screenshot checks exercise that
+exact dist under the project subpath. On failure it attempts to retain Playwright
+reports, screenshots and traces for seven days.
+
+Only a successful main run with the repository variable `NDV_PAGES_ENABLED`
+set to the string `true` can package `app/dist`. A separate job requires verify,
+the same variable and a non-PR main ref. Only this job receives Pages write and
+OIDC permissions. It deploys the workflow's Pages artifact without another checkout
+or rebuild. A PR cannot publish, even from a branch named main in a fork.
+No workflow writes generated files or commits back to the repository.
+
+## Cutover after owner approval
+
+1. Record the last working Pages run and commit. Preserve the current branch
+   publication and a known-good source revision. Verify that the production
+   root, a direct hash link, the UI kit and audit are reachable. Confirm the
+   repository variable is absent or false.
+2. Merge only the reviewed PR after checks pass. Confirm the workflow on main
+   also passes with the new release job skipped. Keep the existing root files.
+3. Under Settings → Environments restrict `github-pages` deployments to main.
+   Under Settings → Pages → Build and deployment change Source to GitHub Actions.
+   See [GitHub's source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+   and [custom workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+4. Set `NDV_PAGES_ENABLED=true` under Settings → Secrets and variables → Actions →
+   Variables. Dispatch Gallery quality and Pages on **main**. Check the verify
+   and deploy jobs, environment URL and commit SHA. Future passing pushes to main
+   now publish automatically.
+5. Check the [gallery](https://maksimorekhov.github.io/neuro-dreams-verse/),
+   [direct preview](https://maksimorekhov.github.io/neuro-dreams-verse/#/wallpapers?art=moonveil),
+   [collection](https://maksimorekhov.github.io/neuro-dreams-verse/#/collections/gothic),
+   [design system](https://maksimorekhov.github.io/neuro-dreams-verse/design-system/)
+   and [audit](https://maksimorekhov.github.io/neuro-dreams-verse/audit/) with a cold
+   cache and a previously open tab. Confirm scripts, CSS, fonts, WebP files and
+   lazy route chunks return successfully below the project path. Verify all audit
+   rows, original and cropped downloads. Record the run URL, SHA, deployment URL,
+   time and smoke results in the release log.
+6. Only after a successful cutover and a rollback drill, use a separate reviewed
+   cleanup PR to remove the obsolete generated root files and old copy script.
+   Keep the source, app/public, tests and intentional screenshot baselines.
+   Vite emits to ignored app/dist. Never add dist to Git.
+
+## Cache handling and rollback
+
+Each artifact replaces the site. Vite chunks are content-hashed. An old open tab
+can still request an expired chunk on its first lazy navigation. A hard refresh
+loads the current HTML. Check both cached and fresh sessions before diagnosing
+a missing asset as a build failure. Git history of old bundles does not keep them
+available to browsers under Actions hosting.
+
+- **Failed check before deployment.** Leave the previous site in place. Inspect
+  the first failing step and retained evidence. Fix the source and verify again.
+- **Failed migration.** Disable the variable and cancel any pending publication.
+  While the legacy root still exists, restore Deploy from a branch → main →
+  /(root) in Pages settings and verify the legacy build. Never point branch
+  publication at a source-only root after cleanup.
+- **Bad deployed release.** Disable the variable, stop pending deployments and
+  prepare a revert PR restoring the last known-good source and lockfile. Run
+  checks, merge after approval, enable the variable and dispatch the workflow on
+  main. Re-run the smoke checks and record both SHAs. This path remains available
+  after the seven-day artifact retention window. Do not force-push main.
+
+## Evidence
+
+[PR #25 run 51399245670](https://github.com/MaksimOrekhov/neuro-dreams-verse/actions/runs/51399245670)
+failed the formatting gate on a Windows checkout. Package and deploy did not run.
+The main deployment and live rollback drill are pending approval. A passing PR
+is not evidence of a successful production deployment.

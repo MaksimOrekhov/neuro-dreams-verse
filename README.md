@@ -1,3 +1,35 @@
 # NeuroDreamsVerse
 
-Mobile-first, English-only wallpaper gallery. Design preview on GitHub Pages.
+Mobile-first fantasy wallpaper gallery built with Vue 3, TypeScript, Pinia,
+Vue Router and the Moonlight design system.
+
+[Gallery](https://maksimorekhov.github.io/neuro-dreams-verse/) ·
+[Moonlight](https://maksimorekhov.github.io/neuro-dreams-verse/design-system/) ·
+[Export audit](https://maksimorekhov.github.io/neuro-dreams-verse/audit/)
+
+## Local development
+
+Use Node 22.22.0 and npm. The application lives in `app/`.
+
+```sh
+cd app
+npm ci
+npm run dev
+```
+
+For the full Windows verification suite, stop the dev server and run:
+
+```sh
+npx playwright install --only-shell chromium firefox webkit
+npm run check
+```
+
+See [testing](docs/testing.md) for individual commands, other operating systems
+and visual review. See [architecture](docs/architecture.md) and
+[Moonlight conventions](app/README.md) before changing screens or library data.
+
+## Publishing
+
+Read the [deployment and rollback runbook](docs/deployment.md). The existing
+Pages root is retained during migration. The Actions deployment requires an
+explicit opt-in and a verified main build. Do not commit generated bundles.

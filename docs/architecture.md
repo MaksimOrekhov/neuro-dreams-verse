@@ -65,7 +65,7 @@ the originating Pinia instance.
 3. A skips ID 0 because its original token no longer matches. Changes to other IDs
    leave their own independent Undo eligibility intact.
 4. A folder has a token for its lifecycle and contents. Each folder/work pair has
-   its own token for filing and unfiling. Undo of a batch reverses only eligible
+   its own token for filing and unfiling. Undo of unfiling and deletion also checks that the original save token still matches, including absent tokens for untouched legacy saves. Undo of a batch reverses only eligible
    members. Undo of creation leaves a subsequently edited folder in place.
 5. Clearing history has a separate inverse. Newer views and requests stay in
    front of the restored entries, subject to the existing limits.
@@ -82,5 +82,5 @@ still conflict. In memory mode edits and Undo remain local to the tab.
 - Add a page in `pages/` with a route record. Keep existing hash destinations and test deep links and reloads. Derive new filters through the query codecs.
 - Add persistent fields only through the storage validator, migration tests and store. Keep schema changes backward compatible or explicitly version them. Include the inverse and affected identities when adding an undoable operation.
 - Keep catalog changes behind data and selection helpers. Preserve stable work IDs and existing links when replacing demo data. Reuse Moonlight tokens and controls across pages.
-- Run `node --experimental-strip-types --test tests/*.test.mjs` and `npm run build` from `app`. The rendered Downloads test installs the production routes with memory history. Routing and Pinia tests exercise navigation and independent tabs without touching a user profile.
+- Run `npm test` and `npm run build` from `app`. The rendered Downloads test installs the production routes with memory history. Routing and Pinia tests exercise navigation and independent tabs without touching a user profile.
 - For browser checks use a fresh context. Check filters, scroll, direct preview, switching art, Back/Forward, rapid navigation, focus and a second tab. Run `npm run preview -- --base /neuro-dreams-verse/` to exercise the Pages subpath locally.

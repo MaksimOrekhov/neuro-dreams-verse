@@ -2,10 +2,9 @@
 
 See [application architecture](../docs/architecture.md) for routes, Pinia, storage and cross-tab Undo.
 
-The Vue source lives in app. Use Node 22.12 or newer and run npm ci, then npm run dev.
-Run npm run build to type-check and create app/dist. Run node publish.mjs from app
-to refresh the GitHub Pages root, then commit the source and build together.
-Keep the previous hashed CSS and JS until cached HTML expires.
+Use Node 22.22.0, run npm ci and npm run dev from app. Run npm run build to type-check
+all entries and create app/dist. See [testing](../docs/testing.md) and
+[deployment](../docs/deployment.md). Keep generated bundles out of source commits.
 
 ## Design rules
 
@@ -24,7 +23,7 @@ Check sidebar persistence at 960 px and above. Verify links under the GitHub Pag
 
 ## Library storage and recovery (NDV-014)
 
-Run `node --experimental-strip-types --test tests/*.test.mjs` from app on Node 22.17.
+Run `npm test` from app.
 The tests use synthetic records and in-memory storage. Use a fresh browser context for manual checks.
 
 - A missing `ndv.version` identifies the legacy layout. Version 1 keeps the original keys
