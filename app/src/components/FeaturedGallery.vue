@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useDocumentVisibility, useElementVisibility, usePreferredReducedMotion } from '@vueuse/core'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { useDocumentVisibility, useElementVisibility } from '@vueuse/core'
 import emblaCarouselVue from 'embla-carousel-vue'
-import Autoplay from 'embla-carousel-autoplay'
+import { slideClock } from '../clock'
+import { useReducedMotion } from '../motion'
 import Fade from 'embla-carousel-fade'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, Sparkles } from '@lucide/vue'
 import { artworks, type Wallpaper } from '../catalog'
@@ -12,37 +13,53 @@ const props = defineProps<{ saved: number[], previewing: boolean }>()
 defineEmits<{ preview: [item: Wallpaper], toggle: [id: number] }>()
 
 const delay = 7000
-const reduced = usePreferredReducedMotion()
+const reduced = useReducedMotion()
 const visibility = useDocumentVisibility()
-const paused = ref(reduced.value === 'reduce')
+const paused = ref(reduced.value)
 const index = ref(0)
 const current = computed(() => artworks[index.value])
 const hovering = ref(false)
 const keyboard = ref(false)
 const dragging = ref(false)
-const playing = ref(false)
-const autoplay = Autoplay({ delay, playOnInit: false, stopOnInteraction: true })
-const [viewport, api] = emblaCarouselVue({
-  loop: true, duration: 35, watchSlides: false, watchFocus: false,
-  breakpoints: { '(prefers-reduced-motion: reduce)': { duration: 0 } }
-}, [Fade(), autoplay])
+const clock = slideClock(delay)
+const meter = ref<HTMLElement>()
+let frame = 0
+const [viewport, api] = emblaCarouselVue(computed(()=>({
+  loop: true, duration: reduced.value ? 0 : 35, watchSlides: false, watchFocus: false
+})), [Fade()])
 const inView = useElementVisibility(viewport)
 const canPlay = computed(() => inView.value && !paused.value && !props.previewing
   && !hovering.value && !dragging.value && !keyboard.value && visibility.value === 'visible')
 
-function sync() {
-  if (!api.value) return
-  if (canPlay.value) autoplay.play(reduced.value === 'reduce')
-  else autoplay.stop()
-  playing.value = autoplay.isPlaying()
+function paint(progress: number) {
+  meter.value?.style.setProperty('--remaining',String(1-progress))
 }
+function tick(now: number) {
+  if (!canPlay.value) return
+  const progress = clock.progress(now)
+  if (progress >= 1) {
+    clock.reset(now)
+    api.value?.scrollNext(reduced.value)
+  } else paint(progress)
+  frame = requestAnimationFrame(tick)
+}
+function sync() {
+  cancelAnimationFrame(frame)
+  const now = performance.now()
+  if (api.value && canPlay.value) {
+    clock.resume(now)
+    frame = requestAnimationFrame(tick)
+  } else clock.pause(now)
+}
+onBeforeUnmount(()=>cancelAnimationFrame(frame))
 function select() {
   index.value = api.value?.selectedScrollSnap() ?? 0
+  clock.reset(performance.now())
+  paint(0)
 }
 function step(direction: number) {
-  if (direction > 0) api.value?.scrollNext()
-  else api.value?.scrollPrev()
-  autoplay.reset()
+  if (direction > 0) api.value?.scrollNext(reduced.value)
+  else api.value?.scrollPrev(reduced.value)
 }
 function togglePlay() {
   paused.value = !paused.value
@@ -57,7 +74,7 @@ function enter(event: PointerEvent) {
 function onFocus(event: FocusEvent) {
   keyboard.value = (event.target as HTMLElement).matches(':focus-visible')
 }
-watch(reduced, mode => { if (mode === 'reduce') paused.value = true })
+watch(reduced, mode => { if (mode) paused.value = true })
 watch(canPlay, sync)
 watch(api, instance => {
   if (!instance) return
@@ -82,7 +99,7 @@ watch(api, instance => {
     <div class="shade"></div>
     <div class="feature-title">
       <span class="eyebrow"><Sparkles /> Featured wallpaper</span>
-      <h1 :aria-live="playing?'off':'polite'">
+      <h1 :aria-live="canPlay?'off':'polite'">
         <Transition name="title">
           <span :key="current.id" :class="{long:current.name.length>9}">{{ current.name }}</span>
         </Transition>
@@ -92,13 +109,14 @@ watch(api, instance => {
       <button class="primary" @click="$emit('preview',current)">Preview <ArrowUpRight /></button>
       <FavoriteButton :name="'featured wallpaper'" :saved="saved.includes(current.id)" @toggle="$emit('toggle',current.id)" />
     </div>
-    <div class="controls">
+    <div ref="meter" class="controls">
       <button class="icon" :aria-label="paused?'Play slideshow':'Pause slideshow'" @click="togglePlay">
+        <svg class="ring" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="19" pathLength="1"/></svg>
         <Play v-if="paused" /><Pause v-else />
       </button>
       <div class="position" aria-hidden="true">
         <span>{{ String(index+1).padStart(2,'0') }}</span>
-        <div class="track"><div :style="{width:(index+1)/artworks.length*100+'%'}"></div></div>
+        <div class="track"><div></div></div>
         <span>{{ String(artworks.length).padStart(2,'0') }}</span>
       </div>
       <button class="icon glass" aria-label="Previous wallpaper" @click="step(-1)"><ChevronLeft /></button>
@@ -139,24 +157,27 @@ watch(api, instance => {
 h1 {position:relative;height:1.07em;width:100%;font:500 clamp(42px,15cqw,76px)/1.07 var(--serif);margin:7px 0 0;letter-spacing:-.045em;text-shadow:0 2px 20px #140b2e44}
 h1 span {position:absolute;inset:0 auto 0 0;display:flex;align-items:center;white-space:nowrap}
 h1 .long {font-size:min(12.4cqw,66px)}
-.title-enter-active,.title-leave-active {transition:opacity 380ms ease}
+.title-enter-active,.title-leave-active {transition:opacity var(--motion)}
 .title-enter-from,.title-leave-to {opacity:0}
 .actions,.controls,.position {display:flex;align-items:center}
 .actions,.controls {position:absolute;bottom:var(--bottom);height:46px}
 .actions {left:var(--inset);gap:10px}
 .controls {right:var(--inset);gap:6px}
-.controls .icon:first-child svg {width:16px;fill:currentColor}
+.controls button:first-child {position:relative}
+.controls .icon:first-child svg:not(.ring) {width:16px;fill:currentColor}
 .position {display:none;font-variant-numeric:tabular-nums;font-size:12px;gap:12px}
 .position span {display:block;width:2ch;min-width:19px;text-align:center}
 .position span:last-child {color:#d7cde2}
 .track {width:76px;height:2px;background:#fff3}
-.track div {height:100%;background:#fff;transition:width 550ms ease}
+.track div {height:100%;background:var(--accent);transform-origin:left;transform:scaleX(var(--remaining,1))}
+.controls .icon .ring {display:none;pointer-events:none;position:absolute;inset:0;width:42px;height:42px;transform:rotate(-90deg);fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--remaining,1))}
+@media(max-width:699px){.controls .icon .ring {display:block}}
 @media(max-width:699px){
   .feature {--inset:clamp(12px,4vw,22px)}
   .controls {display:contents}
   .controls .icon {position:absolute;right:var(--inset);bottom:calc(var(--bottom) + 2px)}
   .controls .icon:nth-last-child(2) {right:calc(var(--inset) + 48px)}
-  .controls .icon:first-child {top:var(--inset);bottom:auto;background:#10091d88;backdrop-filter:blur(10px)}
+  .controls .icon:first-child {position:absolute;top:var(--inset);bottom:auto;background:#10091d88;backdrop-filter:blur(10px)}
 }
 @container(max-width:355px){
   .actions {gap:6px}

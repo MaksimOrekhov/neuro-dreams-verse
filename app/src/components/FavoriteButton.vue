@@ -12,6 +12,8 @@ defineEmits<{ toggle: [] }>()
 
 <style scoped>
 .favorite[aria-pressed=true] { color:#ffabc8; background:#361932ba }
-.favorite[aria-pressed=true] svg { animation:pulse 360ms ease }
-@keyframes pulse { 50% { transform:scale(1.24) } }
+.favorite svg {transition:color var(--fast) ease,fill var(--fast) ease}
+.favorite:focus-visible svg,.favorite:hover svg {filter:drop-shadow(0 0 5px #ffabc84d)}
+.favorite:active svg {animation:pulse var(--motion)}
+@keyframes pulse { 50% { transform:scale(.84) } }
 </style>

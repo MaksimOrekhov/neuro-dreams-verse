@@ -88,9 +88,9 @@ main {min-width:0;width:100%;margin-inline:auto;max-width:1380px;padding:0 var(-
 .filters button[data-state=on] {box-shadow:inset 0 0 0 1px #cdb3ff35;background:#b58dff1a;color:#dfcfff}
 .grid,.sets {display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:var(--gap)}
 .grid.dense {--cols:3}
-article,.sets a {position:relative;overflow:hidden;border-radius:var(--radius);background:var(--surface);animation:reveal .35s ease-out}
+article,.sets a {position:relative;overflow:hidden;border-radius:var(--radius);background:var(--surface);animation:reveal var(--motion)}
 .tile {position:relative;width:100%;display:block;aspect-ratio:.63;text-align:left;overflow:hidden;border-radius:inherit}
-.tile img,.sets img {height:100%;width:100%;object-fit:cover;transition:transform .65s cubic-bezier(.2,.8,.25,1)}
+.tile img,.sets img {height:100%;width:100%;object-fit:cover;transition:transform var(--slow) var(--ease)}
 .tile img {position:absolute;inset:0}
 .tile span,.sets span {
   position:absolute;inset:auto 0 0;padding:72px 14px 14px;
@@ -135,6 +135,22 @@ article .favorite svg {width:18px;height:18px}
   .grid.dense {--cols:6}
 }
 @keyframes reveal {from {opacity:0}}
+.library {animation:reveal var(--motion)}
+.count {display:inline-block;font-variant-numeric:tabular-nums;animation:reveal var(--motion)}
+.icon,.primary,.filters button {transition:background-color var(--fast),box-shadow var(--motion),color var(--fast)}
+.icon svg,.primary svg,.sets svg {transition:transform var(--fast) var(--ease)}
+.icon:active svg,.primary:active svg {transform:scale(.86)}
+.filters button[data-state=on] {transition:box-shadow var(--motion),background-color var(--motion)}
+.tile:focus-visible img,.sets a:focus-visible img {transform:scale(1.035)}
+.tile:focus-visible::after,.sets a:focus-visible::after {content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px var(--accent)}
+.results-move {transition:transform var(--motion)}
+@media(hover:hover) {
+  .primary:hover svg,.sets a:hover svg {transform:translate(2px,-2px)}
+  .grid article:hover {box-shadow:0 0 0 1px #cfb8ff55,0 8px 26px #0004}
+  .grid article {transition:box-shadow var(--motion)}
+  .grid article.results-move {transition:box-shadow var(--motion),transform var(--motion)}
+}
+html[data-motion=reduce] *,html[data-motion=reduce] *::before,html[data-motion=reduce] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useLocalStorage, useMediaQuery } from '@vueuse/core'
 import { House, Images, Layers3, Heart, ChevronsLeft, ChevronsRight, Search, ArrowLeft } from '@lucide/vue'
-defineProps<{ page: string, searching: boolean, count: number }>()
+const props = defineProps<{ page: string, searching: boolean, count: number }>()
 defineEmits<{ navigate: [name: string], search: [] }>()
 const compact = useLocalStorage('ndv.compact', false)
 const tablet = useMediaQuery('(min-width:800px) and (max-width:1199px)')
@@ -23,12 +23,13 @@ const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favori
         <ChevronsRight v-if="compact"/><ChevronsLeft v-else/>
       </button>
     </header>
-    <nav id="sections" aria-label="Main navigation">
+    <nav id="sections" aria-label="Main navigation" :style="{'--slot':Object.keys(sections).indexOf(props.page)}">
+      <div class="marker" aria-hidden="true"></div>
       <div class="eyebrow">Library</div>
       <a v-for="(icon,name) in sections" :key="name" :href="'#/'+name.toLowerCase()" :aria-label="name"
          :title="name" :aria-current="page===name?'page':undefined" @click.exact.prevent="$emit('navigate',name)">
         <component :is="icon"/><span>{{name}}</span>
-        <small v-if="name==='Favorites' && count">{{count}}</small>
+        <small :key="count" v-if="name==='Favorites' && count">{{count}}</small>
       </a>
     </nav>
   </div>
@@ -76,7 +77,7 @@ nav a[aria-current] svg {filter:drop-shadow(0 0 8px #bd9eff80);fill:#ac8bff24}
   nav a {justify-content:flex-start;flex-direction:row;gap:14px;min-height:49px;flex:none;border-radius:14px;padding:0 15px;font-size:14px;white-space:nowrap}
   nav a:hover {color:white;background:#ffffff08}
   nav a[aria-current] {background:linear-gradient(100deg,#a47dea30,#9676cc0e);color:#e1ceff}
-  nav a[aria-current]::before {content:'';position:absolute;left:0;width:3px;height:21px;border-radius:5px;background:var(--accent);box-shadow:0 0 14px #b08bfa88}
+  .marker {position:absolute;top:62px;left:16px;transform:translateY(calc(var(--slot) * 55px));width:3px;height:21px;border-radius:5px;background:var(--accent);box-shadow:0 0 14px #b08bfa88}
   nav small {display:block;margin-left:auto;font-size:12px}
   nav .eyebrow {position:absolute;top:15px;left:31px;color:#958da8;display:block}
   .compact {width:82px}
@@ -91,6 +92,12 @@ nav a[aria-current] svg {filter:drop-shadow(0 0 8px #bd9eff80);fill:#ac8bff24}
   .searching .brand {visibility:hidden}
   .searching header {justify-content:flex-end}
   .searching .mobile {position:absolute;left:var(--gutter);top:14px}
-  nav a[aria-current]::before {content:'';position:absolute;top:0;width:32px;height:2px;background:var(--accent);border-radius:8px}
+  .marker {position:absolute;top:0;left:0;width:25%;transform:translateX(calc(var(--slot) * 100%));display:grid;justify-items:center}
+  .marker::before {content:'';width:32px;height:2px;background:var(--accent);border-radius:8px}
 }
+.marker {transition:transform var(--motion);pointer-events:none}
+nav a svg {transition:color var(--motion),filter var(--motion)}
+nav small {animation:reveal var(--motion)}
+nav a:active svg {scale:.92}
+nav a:focus-visible {outline-offset:-3px}
 </style>

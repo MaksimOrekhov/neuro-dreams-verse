@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { ToggleGroupRoot, ToggleGroupItem } from 'reka-ui'
 import { ArrowUpRight, Grid2X2, Grid3X3, Sparkle, Heart, SearchX } from '@lucide/vue'
+import FavoriteNotice from './components/FavoriteNotice.vue'
 import NavigationRail from './components/NavigationRail.vue'
 import SearchField from './components/SearchField.vue'
 import FeaturedGallery from './components/FeaturedGallery.vue'
@@ -24,7 +25,15 @@ const visible = computed(()=>artworks.filter(item=>
   (filter.value==='All'||filter.value===item.theme) &&
   (item.name+' '+item.theme).toLowerCase().includes(term.value)
 ))
+const notice = ref<InstanceType<typeof FavoriteNotice>>()
 function toggle(id:number) {
+  const prior = saved.value.indexOf(id)
+  const added = prior === -1
+  notice.value?.announce(artworks.find(w=>w.id===id)!.name, added, ()=>{
+    if(saved.value.includes(id)!==added)return
+    if(added) saved.value=saved.value.filter(n=>n!==id)
+    else saved.value.splice(prior,0,id)
+  })
   saved.value = saved.value.includes(id) ? saved.value.filter(n=>n!==id) : [...saved.value,id]
 }
 async function search(){
@@ -47,11 +56,11 @@ async function search(){
     </div>
     <FeaturedGallery v-if="page==='Home'&&!term" :saved="saved" :previewing="!!selected"
       @toggle="toggle" @preview="open"/>
-    <section class="library" aria-labelledby="heading">
+    <section :key="collection || page" class="library" aria-labelledby="heading">
       <a v-if="collection" class="crumb" href="#/collections" @click.prevent="navigate('Collections')">← All collections</a>
       <div class="heading">
         <h2 id="heading">{{heading}}</h2>
-        <span class="count">{{collections ? matching.length : visible.length}}</span>
+        <span class="count" :key="collections ? matching.length : visible.length">{{collections ? matching.length : visible.length}}</span>
         <div class="rule"></div>
         <button v-if="!collections" class="icon" aria-label="Compact grid" :aria-pressed="dense" @click="dense=!dense">
           <Grid2X2 v-if="dense"/><Grid3X3 v-else/>
@@ -69,9 +78,9 @@ async function search(){
           aria-label="Filter by theme" class="filters">
           <ToggleGroupItem v-for="tag in ['All',...themes]" :key="tag" :value="tag">{{tag}}</ToggleGroupItem>
         </ToggleGroupRoot>
-        <div class="grid" :class="{dense}">
+        <TransitionGroup tag="div" name="results" class="grid" :class="{dense}">
           <MoonCard v-for="item in visible" :key="item.id" :item="item" :saved="saved.includes(item.id)" @open="open(item)" @toggle="toggle(item.id)"/>
-        </div>
+        </TransitionGroup>
         <div v-if="!visible.length" class="empty" role="status">
           <template v-if="page==='Favorites'&&!saved.length"><Heart/> Tap the heart on a wallpaper to save it here.</template>
           <template v-else><SearchX/> No matching wallpapers. <button class="primary" @click="query='';if(!collection)filter='All'">Clear filters</button></template>
@@ -79,5 +88,6 @@ async function search(){
       </template>
     </section>
   </main>
+  <FavoriteNotice ref="notice"/>
   <WallpaperPreview v-if="selected" :item="selected" shareable @close="close"/>
 </template>

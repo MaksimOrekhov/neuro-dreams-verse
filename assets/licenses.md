@@ -381,8 +381,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## embla-carousel-autoplay - 8.6.0 (MIT)
-
 ## embla-carousel-fade - 8.6.0 (MIT)
 
 ## embla-carousel-reactive-utils - 8.6.0 (MIT)
