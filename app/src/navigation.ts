@@ -38,9 +38,31 @@ export function useNavigation(){
   const collection=computed(()=>route.value.collection?route.value.tag:'')
   const y=()=>history.state?.ndvY || 0
   const remember=()=>history.replaceState({...history.state,ndvY:window.scrollY},'')
+  // Persist while the entry is active. pagehide can be too late for a reload.
+  let restoring=true
+  let pending:number | undefined
+  function saveScroll(){
+    if(restoring || pending!==undefined || selected.value)return
+    pending=window.setTimeout(()=>{
+      pending=undefined
+      if(!restoring && !selected.value && y()!==window.scrollY)remember()
+    },100)
+  }
+  useEventListener(window,'scroll',saveScroll,{passive:true})
+  let generation=0
   const restore=async(top:number)=>{
+    const version=++generation
+    restoring=true
+    window.clearTimeout(pending)
+    pending=undefined
     await nextTick()
+    if(version!==generation)return
     window.scrollTo(0,top)
+    requestAnimationFrame(()=>{
+      if(version!==generation)return
+      window.scrollTo(0,top)
+      restoring=false
+    })
   }
   function commit(next:Route,replace=false,top=0){
     if(!replace)remember()
@@ -56,7 +78,7 @@ export function useNavigation(){
     history.pushState({ndvY:0,ndvModal:true},'',href(route.value))
   }
   onMounted(()=>restore(y()))
-  useEventListener(window,'pagehide',remember)
+  useEventListener(window,'beforeunload',remember)
   useEventListener(window,'popstate',()=>{
     route.value=parse()
     searching.value=!!route.value.query
