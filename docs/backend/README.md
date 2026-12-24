@@ -1,6 +1,6 @@
 # Local Docker development · NDV-025
 
-This is a development stack for Linux containers. It keeps GitHub Pages, Studio and the production catalog unchanged. The gallery still reads its bundled manifest. Only the health checks use NestJS until the catalog API work in #42 and #43.
+This is a development stack for Linux containers. It keeps GitHub Pages, Studio and the production catalog unchanged. The gallery still reads its bundled manifest. NestJS serves health checks and [API capabilities](http://127.0.0.1:5173/api/v1/capabilities). See [ADR 001](adr-001-api.md) for the public contract and backend testing. Catalog access follows in #42 and #43.
 
 ## Start
 
@@ -19,7 +19,7 @@ Open [the gallery](http://127.0.0.1:5173/) and [readiness](http://127.0.0.1:5173
 
 1. PostgreSQL 17 checks TCP availability with pg_isready. The development account initializes an isolated cluster. Domain migrations and separate role privileges follow in #39.
 2. The one-shot migrate service checks the local media directory and establishes an idempotent infrastructure version marker under a transaction lock. A successful exit is expected. This marker is separate from the future domain schema.
-3. NestJS waits for migration success. Its readiness probe checks the database marker and read/write access to the media directory. Detailed HTTP conventions follow in #38.
+3. NestJS waits for migration success. Its readiness probe checks the database marker and read/write access to the media directory. Liveness remains available when readiness fails.
 4. Vite waits for readiness. Compose waits for Vite and the proxied API. A running process alone does not satisfy startup.
 
 Named volumes pgdata and media retain state. The independent server_deps and web_deps volumes use Linux dependencies from npm ci, refreshed on lockfile, package or runtime changes. Source mounts are read-only to the containers. Edits under app/src use Vue HMR and server/src changes restart Nest via tsx watch. Polling supports Docker Desktop bind mounts. Re-run the startup command after changing dependencies, configuration or public assets. Never store private material under app/public.

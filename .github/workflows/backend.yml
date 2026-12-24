@@ -1,0 +1,63 @@
+name: Backend contract and PostgreSQL
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'app/src/generated/**'
+      - 'app/.prettierrc.json'
+      - '.github/workflows/backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: ndv_ci
+          POSTGRES_PASSWORD: disposable-ci
+          POSTGRES_DB: ndv_test
+        ports:
+          - '127.0.0.1:55432:5432'
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ndv_ci -d ndv_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --ignore-scripts --no-fund
+      - name: Static checks and unit tests
+        run: |
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm test
+      - name: Build and verify generated public contract without database credentials
+        run: npm run contract:check
+      - name: Bootstrap disposable storage and run HTTP integration tests
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '55432'
+          PGDATABASE: ndv_test
+          PGUSER: ndv_ci
+          PGPASSWORD: disposable-ci
+          NDV_MEDIA_ROOT: ${{ runner.temp }}/ndv-media
+        run: |
+          mkdir -p "$NDV_MEDIA_ROOT"
+          npm run migrate
+          npm run test:integration
