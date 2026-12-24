@@ -26,3 +26,16 @@ test('readiness requires compatible storage', async () => {
   await assert.rejects(assertReady(result([{ version: 2 }]), tmpdir()), /Incompatible/)
   await assert.rejects(assertReady(result([{ version: 1 }]), import.meta.filename), /directory/)
 })
+
+test('reject invalid binds and non-decimal ports before listening', () => {
+  assert.equal(settings(env).origin, 'http://127.0.0.1:5173')
+  assert.equal(settings({ ...env, NDV_WEB_PORT: '80' }).origin, 'http://127.0.0.1')
+  for (const [key, value] of [
+    ['NDV_BIND', 'external'],
+    ['PGPORT', '0x1538'],
+    ['NDV_WEB_PORT', '65536'],
+    ['NDV_WEB_PORT', '1e3'],
+  ]) {
+    assert.throws(() => settings({ ...env, [key]: value }), new RegExp(key))
+  }
+})

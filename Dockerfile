@@ -8,7 +8,7 @@ ENTRYPOINT ["node", "/dependencies.mjs"]
 FROM base AS server
 WORKDIR /install
 COPY --chown=node:node server/package*.json ./
-RUN npm ci --no-fund --no-audit
+RUN npm ci --ignore-scripts --no-fund --no-audit
 WORKDIR /workspace
 COPY --chown=node:node server/ ./
 CMD ["npm", "run", "dev"]

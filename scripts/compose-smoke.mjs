@@ -100,6 +100,10 @@ try {
   up()
   console.log('Stack healthy on an isolated project with spaces and Unicode in the path')
   await waitForStatus('/health/ready', 'ready')
+  const contract = await fetch(url + '/api/v1/capabilities')
+  assert.equal((await contract.json()).version, 'v1')
+  assert.ok(contract.headers.get('x-request-id'))
+  assert.equal((await fetch(url + '/api/v1/capabilities?unexpected=true')).status, 400)
   assert.equal(compose('port', 'web', '5173'), '127.0.0.1:' + port)
   assert.equal(sql('SELECT version FROM ndv_bootstrap'), '1')
   for (const service of ['api', 'web']) {
@@ -136,7 +140,7 @@ try {
   } finally {
     await browser.close()
   }
-  replace('server/src/main.ts', "'alive'", "'reloaded'")
+  replace('server/src/operations/operations.module.ts', "'alive'", "'reloaded'")
   await waitForStatus('/health/live', 'reloaded')
   console.log('Nest watcher passed')
   compose('down')

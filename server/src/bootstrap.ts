@@ -6,12 +6,16 @@ export function settings(env = process.env) {
   for (const name of ['PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'PGPASSWORD', 'NDV_MEDIA_ROOT']) {
     if (!env[name]?.trim()) throw Error('Missing local setting: ' + name)
   }
-  const port = Number(env.PGPORT)
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PGPORT')
+  const port = parsePort(env.PGPORT!, 'PGPORT')
+  const webPort = parsePort(env.NDV_WEB_PORT ?? '5173', 'NDV_WEB_PORT')
+  const bind = env.NDV_BIND ?? '127.0.0.1'
+  if (!['127.0.0.1', '0.0.0.0'].includes(bind)) throw Error('Invalid NDV_BIND')
   const media = env.NDV_MEDIA_ROOT!
   if (!isAbsolute(media)) throw Error('NDV_MEDIA_ROOT must be an absolute path')
   return {
     media,
+    bind,
+    origin: new URL('http://127.0.0.1:' + webPort).origin,
     database: {
       host: env.PGHOST,
       port,
@@ -25,8 +29,14 @@ export function settings(env = process.env) {
   }
 }
 
-export function database() {
-  const pool = new Pool(settings().database)
+function parsePort(value: string, key: string) {
+  if (!/^[1-9]\d{0,4}$/.test(value) || Number(value) > 65535) throw Error('Invalid ' + key)
+  return Number(value)
+}
+
+export type Config = ReturnType<typeof settings>
+export function database(config = settings()) {
+  const pool = new Pool(config.database)
   pool.on('error', () => console.error('Idle PostgreSQL connection lost'))
   return pool
 }
