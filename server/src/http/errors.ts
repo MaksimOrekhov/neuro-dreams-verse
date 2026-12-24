@@ -56,6 +56,7 @@ export class StrictInput<T> implements PipeTransform<unknown, T> {
 // Never serialize third-party exceptions, submitted values or raw parser messages.
 export function fail(response: Response, status: number, fields: Field[] = []) {
   if (response.headersSent) return response.end()
+  response.setHeader('Cache-Control', 'no-store')
   const known = Object.hasOwn(failures, status) ? (status as keyof typeof failures) : 500
   return response.status(known).json({
     code: failures[known],

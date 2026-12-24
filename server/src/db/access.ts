@@ -17,6 +17,7 @@ const readPolicy = {
     'asset_versions',
     'media_files',
     'catalog_revisions',
+    'catalog_publication',
   ],
 }
 

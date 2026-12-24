@@ -18,10 +18,14 @@ export function fixture(fn, data = live, root = publicRoot) {
     const client = await pool.connect()
     const query = client.query.bind(client)
     const sync = (opts = {}) => syncMedia(query, store, { root, ...opts })
-    async function start(path = media) {
+    async function stop() {
       await app?.close()
+      app = undefined
+    }
+    async function start(path = media, port = 0) {
+      await stop()
       app = await createApplication({ ...runtime, media: path }, () => {})
-      await app.listen(0, '127.0.0.1')
+      await app.listen(port, '127.0.0.1')
       return app.getUrl()
     }
     async function file(work, role) {
@@ -48,7 +52,20 @@ export function fixture(fn, data = live, root = publicRoot) {
       await upgrade(media)
       await load(data)
       await store.initialize()
-      return await fn({ pool, media, store, sync, query, file, start, load, client })
+      return await fn({
+        pool,
+        media,
+        store,
+        sync,
+        query,
+        file,
+        start,
+        stop,
+        get: (token) => app.get(token),
+        runtime,
+        load,
+        client,
+      })
     } finally {
       client.release()
       await app?.close()

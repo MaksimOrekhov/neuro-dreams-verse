@@ -1,5 +1,7 @@
 # NDV-028 · Local catalog import
 
+A changed import revokes the [public snapshot](catalog-api.md) until media:sync --apply succeeds. Unchanged imports preserve it.
+
 The only CLI input is the approved [live.ts](../../app/src/content/live.ts) public projection. It combines the demos with published editions, including Winter Watch. Neither draft folders nor Studio exports are CLI inputs. The command does not change application files, publish content or switch Vue to HTTP.
 
 ## Run locally

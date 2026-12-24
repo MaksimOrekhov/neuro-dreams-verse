@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import {
   pgTable,
+  jsonb,
   uuid,
   pgEnum,
   integer,
@@ -292,4 +293,19 @@ export const mediaBinding = pgTable(
       .references(() => imports.revisionId),
   },
   () => [check('media_singleton', sql`singleton`)],
+)
+
+// One read model for the current publication. No mutable history reconstruction.
+export const catalogPublication = pgTable(
+  'catalog_publication',
+  {
+    singleton: boolean().primaryKey().default(true),
+    generation: uuid().defaultRandom().notNull(),
+    revision: id('revision_id')
+      .notNull()
+      .references(() => imports.revisionId),
+    storageId: uuid('storage_id').notNull(),
+    manifest: jsonb().notNull(),
+  },
+  () => [check('catalog_publication_singleton', sql`singleton`)],
 )

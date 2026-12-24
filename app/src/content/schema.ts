@@ -79,7 +79,14 @@ function entries(items: (Entry & { id: string | number })[], kind: string) {
   }
 }
 
-export function validateManifest(data: Manifest) {
+function apiVariant(file: Variant, id: number, role: string) {
+  const match = /^\/media\/v1\/(\d+)-(thumb|preview|download)-(\d+)-[a-f0-9]{64}\.webp$/.exec(
+    file.url,
+  )
+  return match && match[1] === String(id) && match[2] === role && match[3] === String(file.version)
+}
+export type UrlMode = 'static' | 'api'
+export function validateManifest(data: Manifest, mode: UrlMode = 'static') {
   check(data?.version === 1, 'version')
   entries(data.works, 'work')
   entries(data.releases, 'release')
@@ -104,7 +111,9 @@ export function validateManifest(data: Manifest) {
         v &&
           v.format === 'webp' &&
           text(v.url) &&
-          /^\.\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.webp$/.test(v.url) &&
+          (mode === 'api'
+            ? apiVariant(v, w.id, role)
+            : /^\.\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.webp$/.test(v.url)) &&
           [v.version, v.width, v.height, v.bytes].every(positive),
         key + ' ' + role,
       )

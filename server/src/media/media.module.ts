@@ -5,10 +5,25 @@ import type { Config } from '../bootstrap'
 import { OperationsModule, Storage } from '../operations/operations.module'
 import { fail } from '../http/errors'
 import { LocalStorage } from './local'
-import { assertIdentity, Missing, IntegrityError, type Reader } from './storage'
+import { assertIdentity, Missing, IntegrityError, type ObjectInfo, type Reader } from './storage'
 import { mediaPath, parseName } from './url'
 
 const reader = Symbol('reader')
+export class MediaAvailability {
+  constructor(@Inject(reader) private readonly store: Reader) {}
+  async verify(storageId: string, files: readonly ObjectInfo[]) {
+    await assertIdentity(this.store, storageId)
+    // Bound open descriptors even for a large release.
+    for (let start = 0; start < files.length; start += 4) {
+      const results = await Promise.allSettled(
+        files.slice(start, start + 4).map((file) => this.store.verify(file)),
+      )
+      if (results.some((result) => result.status === 'rejected')) throw new IntegrityError()
+    }
+    await assertIdentity(this.store, storageId)
+  }
+}
+
 @Controller()
 class MediaController {
   constructor(
@@ -82,7 +97,8 @@ export class MediaModule {
       module: MediaModule,
       imports: [OperationsModule.register(config)],
       controllers: [MediaController],
-      providers: [{ provide: reader, useValue: new LocalStorage(config.media) }],
+      exports: [OperationsModule, MediaAvailability],
+      providers: [MediaAvailability, { provide: reader, useValue: new LocalStorage(config.media) }],
     }
   }
 }

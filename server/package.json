@@ -8,6 +8,7 @@
     "media:sync": "node --import tsx scripts/media.mjs sync",
     "media:verify": "node --import tsx scripts/media.mjs verify",
     "media:cleanup": "node --import tsx scripts/media.mjs cleanup",
+    "catalog:api:benchmark": "node --import tsx scripts/catalog-api-benchmark.mjs",
     "media:benchmark": "node --import tsx scripts/media-benchmark.mjs",
     "media:browser": "node --import tsx scripts/media-browser.mjs",
     "catalog:import": "node --import tsx scripts/import.mjs",

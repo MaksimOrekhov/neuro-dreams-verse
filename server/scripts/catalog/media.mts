@@ -1,4 +1,5 @@
-import { roles } from '../../../app/src/content/schema.ts'
+import { manifest } from '../../src/catalog/contract.ts'
+import { roles, validateManifest } from '../../../app/src/content/schema.ts'
 import { limits } from '../../../app/src/mediaLimits.ts'
 import { hashes } from '../../src/db/plan.ts'
 import { assertIdentity, maxBytes, type Candidate, type Storage } from '../../src/media/storage.ts'
@@ -70,6 +71,17 @@ async function snapshot(query: Query) {
   }
 }
 
+function publicSnapshot(plan: Awaited<ReturnType<typeof snapshot>>) {
+  const data = structuredClone(plan.data)
+  const byId = new Map(data.works.map((work) => [String(work.id), work]))
+  for (const { work_id, role, version, sha256 } of plan.rows) {
+    const work = byId.get(work_id)!
+    work.variants[role].url = mediaUrl(work.id, role, version, sha256)
+  }
+  validateManifest(data, 'api')
+  return JSON.stringify(manifest.parse(data))
+}
+
 async function binding(query: Query, id: string) {
   const row = (
     await query<{ storage_id: string; revision_id: string }>(
@@ -93,6 +105,7 @@ async function finish(
   apply: boolean,
   store: Storage,
   id: string,
+  projection: string,
 ) {
   const { active, rows } = plan
   await query('begin')
@@ -137,6 +150,14 @@ async function finish(
         [active.revision],
       )
     }
+    // Derive only from the verified DB plan. Rebuild the projection on upgrade
+    // even if the existing NDV-029 media set itself has not changed.
+    if (apply)
+      await query(
+        `insert into catalog_publication(storage_id,revision_id,manifest)
+    values($1,$2,$3::jsonb) on conflict(singleton) do nothing`,
+        [id, active.revision, projection],
+      )
     await assertIdentity(store, id)
     await query('commit')
     return published
@@ -152,6 +173,7 @@ export async function syncMedia(query: Query, store: Storage, options: Options =
   const id = await store.identity()
   await binding(query, id)
   const plan = await snapshot(query)
+  const projection = publicSnapshot(plan)
   const { active, objects, data, media, logicalBytes, rows } = plan
   if (!verify && (await inspectMedia(data, root)).digest !== active.digest) throw Error('source')
   const missing = []
@@ -192,7 +214,7 @@ export async function syncMedia(query: Query, store: Storage, options: Options =
   }
   if (!verify) recheckMedia(media, root)
   if (apply) for (const file of objects.values()) await store.verify(file)
-  const published = await finish(query, plan, apply, store, id)
+  const published = await finish(query, plan, apply, store, id, projection)
   const ready = apply || (published && !missing.length)
   return {
     mode: verify ? 'verify' : apply ? 'apply' : 'dry-run',
