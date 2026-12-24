@@ -25,14 +25,16 @@ The four source PNGs supplied for this task are 1440 × 2176. Holly Archer uses 
 
 Preparation accepts up to 48 MP, automatically reducing Download when needed. Production builds verify every standard ratio at 1×. The app declines JPEG source decodes above 16 MP and output canvases above 12 MP or 8192 pixels on either edge. A 12 MP RGBA surface alone uses about 46 MiB, plus decoded images, encoder and browser overhead. Devices may run out of memory earlier. Save the original when fitting is unavailable. Native sharing requires browser support, a secure context and user activation. After slow preparation or a first NotAllowedError, use Share now to share the same file with fresh activation. Unsupported files can still use Download JPG. Native dismissal is silent. Preview and Original errors are independent. Retry the failed action and check that failed requests never enter Downloads.
 
-## Physical phones — pending
+## Physical phones — partial verification
+
+On 2026-12-24 the author reported that the entire smartphone checklist passed without observed defects on the deployed c623893 build. This included saving and opening the original and cropped files, setting wallpapers, sharing and navigation. Model, OS and browser are unknown. Neither platform is individually signed off yet. See [NDV-018](https://github.com/MaksimOrekhov/neuro-dreams-verse/issues/18).
 
 Use the reviewed build over HTTPS on each device. Open /audit/?sample and tap Try Holly Archer. Record results independently. A simulator or automated browser is insufficient.
 
 | Device | Model | OS version | Browser/version | Date / build | Result |
 |---|---|---|---|---|---|
-| iPhone | pending | pending | Safari | pending | untested |
-| Android phone | pending | pending | Chrome | pending | untested |
+| iPhone | pending | pending | Safari | pending | unconfirmed |
+| Android phone | pending | pending | Chrome | pending | unconfirmed |
 
 Repeat this checklist for each row.
 
