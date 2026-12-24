@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
+const snapshots = 'http://127.0.0.1:4187/neuro-dreams-verse/'
 const baseURL = 'http://127.0.0.1:4186/neuro-dreams-verse/'
 export default defineConfig({
   testDir: './e2e',
@@ -28,16 +29,23 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  webServer: {
-    command:
-      'npm run preview -- --base /neuro-dreams-verse/ --host 127.0.0.1 --port 4186 --strictPort',
-    url: baseURL,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command:
+        'npm run preview -- --base /neuro-dreams-verse/ --host 127.0.0.1 --port 4186 --strictPort',
+      url: baseURL,
+      reuseExistingServer: false,
+    },
+    { command: 'node scripts/fixtures.mjs', url: snapshots, reuseExistingServer: false },
+  ],
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' }, testIgnore: /visual\.spec/ },
     { name: 'firefox', use: { browserName: 'firefox' }, grep: /@critical/ },
     { name: 'webkit', use: { browserName: 'webkit' }, grep: /@critical/ },
-    { name: 'visual', use: { browserName: 'chromium' }, testMatch: /visual\.spec/ },
+    {
+      name: 'visual',
+      use: { browserName: 'chromium', baseURL: snapshots },
+      testMatch: /visual\.spec/,
+    },
   ],
 })

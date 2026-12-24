@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
@@ -100,6 +101,7 @@ test('publication gate checks real bytes, dimensions and missing files', () => {
 
 test('two Gothic releases retain independent routes, search, filters and storage after renames', async (t) => {
   const server = await createServer({
+    resolve: { alias: { './published.json': resolve('tests/empty.json') } },
     server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true },
   })

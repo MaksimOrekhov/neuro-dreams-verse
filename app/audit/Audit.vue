@@ -30,6 +30,9 @@ const hd = relative({
   src: variants.preview.url,
   size: { width: variants.download.width, height: variants.download.height },
 })
+const checks = samples.some((w) => w.variants.download.url === hd.variants.download.url)
+  ? samples
+  : [...samples, hd]
 const sample = samples[0]
 const broken = {
   ...samples[1],
@@ -48,7 +51,7 @@ onMounted(async () => {
     if (location.hash === '#holly-archer') selected.value = hd
     return
   }
-  for (const item of [...samples, hd]) {
+  for (const item of checks) {
     try {
       rows.value.push({ name: item.name, status: await audit(item), ok: true })
     } catch (error) {
@@ -71,7 +74,7 @@ onMounted(async () => {
         better.
       </p>
       <h2 role="status">
-        {{ rows.filter((row) => row.ok).length }} of {{ samples.length + 1 }} originals passed
+        {{ rows.filter((row) => row.ok).length }} of {{ checks.length }} originals passed
       </h2>
       <div v-for="r in rows" :key="r.name" class="row">
         <Check v-if="r.ok" :size="16" /><TriangleAlert v-else :size="16" />{{ r.name

@@ -1,4 +1,4 @@
-import { manifest } from './content/manifest.ts'
+import { live as manifest } from './content/live.ts'
 import { validateManifest, type Manifest } from './content/schema.ts'
 export { themes, type Theme } from './content/schema.ts'
 export const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-')

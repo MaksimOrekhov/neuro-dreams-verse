@@ -21,3 +21,11 @@ export async function ready(page: Page) {
     )
   })
 }
+
+import { artworks } from '../src/catalog'
+import { results, defaults } from '../src/filters'
+
+export function afterMoonveil(steps = 1) {
+  const order = results(artworks, 'All', defaults())
+  return order[(order.findIndex((w) => w.id === 0) + steps) % order.length]
+}

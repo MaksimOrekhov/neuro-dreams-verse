@@ -1,0 +1,59 @@
+[
+  {
+    "release": {
+      "slug": "winter-watch",
+      "number": 5,
+      "title": "Winter Watch",
+      "description": "An elven archer keeps watch beneath a crown of holly.",
+      "theme": "Myth",
+      "publishedAt": "2026-12-24",
+      "swatches": ["#522432", "#26433b", "#d8af86"],
+      "cover": 10001,
+      "id": "winter-watch",
+      "members": [10001]
+    },
+    "works": [
+      {
+        "id": 10001,
+        "slug": "holly-archer",
+        "title": "Holly Archer",
+        "alt": "Auburn-haired elven archer wearing holly",
+        "theme": "Myth",
+        "publishedAt": "2026-12-24",
+        "portrait": "62% 30%",
+        "landscape": "62% 24%",
+        "tags": ["winter", "holly", "archer"],
+        "palette": ["Green", "Red", "Gold"],
+        "hair": "Auburn",
+        "light": "Soft",
+        "tint": "#522432",
+        "variants": {
+          "thumb": {
+            "url": "./media/holly-archer-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22624
+          },
+          "preview": {
+            "url": "./media/holly-archer-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 227994
+          },
+          "download": {
+            "url": "./media/holly-archer-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 558154
+          }
+        }
+      }
+    ]
+  }
+]

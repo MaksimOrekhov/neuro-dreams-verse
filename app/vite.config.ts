@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 import { validateAssets } from './scripts/validateAssets.ts'
-import { manifest } from './src/content/manifest.ts'
+import { live as manifest } from './src/content/live.ts'
 
 export default defineConfig({
   base: './',

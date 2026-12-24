@@ -8,6 +8,7 @@ import prettier from 'eslint-config-prettier'
 export default defineConfig(
   globalIgnores([
     'dist/**',
+    '.e2e-local/**',
     'node_modules/**',
     'public/**',
     'playwright-report/**',

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { roles, validateManifest, type Manifest } from '../src/content/schema.ts'
 
@@ -17,6 +17,8 @@ export function validateAssets(data: Manifest, root: string) {
         bytes.length < 30 ||
         bytes.toString('latin1', 0, 4) !== 'RIFF' ||
         bytes.readUInt32LE(4) + 8 !== file.bytes ||
+        (file.url.startsWith('./releases/') &&
+          bytes.readUInt32LE(16) + 20 + (bytes.readUInt32LE(16) % 2) !== file.bytes) ||
         bytes.toString('latin1', 8, 16) !== 'WEBPVP8 ' ||
         bytes.readUIntLE(23, 3) !== 0x2a019d ||
         (bytes.readUInt16LE(26) & 16383) !== file.width ||
@@ -37,4 +39,14 @@ export function validateAssets(data: Manifest, root: string) {
         )
     }
   }
+
+  // Vite copies the entire public tree. Never ship leftovers from an interrupted import.
+  const checkDirectory = (url: string) => {
+    const path = join(root, url)
+    const stat = lstatSync(path)
+    if (stat.isDirectory()) {
+      for (const name of readdirSync(path)) checkDirectory(url + '/' + name)
+    } else if (!stat.isFile() || !seen.has(url)) throw Error('Unlisted release file: ' + url)
+  }
+  if (existsSync(join(root, 'releases'))) checkDirectory('./releases')
 }

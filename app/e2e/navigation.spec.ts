@@ -1,3 +1,4 @@
+import { live } from '../src/content/live'
 import { test, expect } from '@playwright/test'
 import { button, ready } from './helpers'
 
@@ -8,6 +9,7 @@ test('all pages, bookmarks and rapid navigation under the Pages subpath @critica
   await ready(page)
   const nav = (name: string) => page.locator('#sections a[href="#/' + name + '"]')
   await nav('collections').click()
+  await expect(page.locator('h1')).toHaveText('Collections')
   await page.locator('a[href="#/collections/gothic"]').first().click()
   await expect(page.locator('h1')).toHaveText('Gothic')
   await button(page, 'Save collection').click()
@@ -18,7 +20,7 @@ test('all pages, bookmarks and rapid navigation under the Pages subpath @critica
   for (const name of ['home', 'wallpapers', 'collections', 'favorites', 'wallpapers'])
     await nav(name).click()
   await expect(page).toHaveURL(/\/neuro-dreams-verse\/#\/wallpapers$/)
-  await expect(page.locator('article.catalog')).toHaveCount(8)
+  await expect(page.locator('article.catalog')).toHaveCount(live.works.length)
 })
 
 test('direct preview, replace, reload and Back/Forward keep the parent filters @critical', async ({
@@ -53,7 +55,10 @@ test('keyboard, reduced motion, preview opener and scroll restoration', async ({
   await page.reload()
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(480, 0)
   const tile = button(page, 'Myth Foxfire')
+  await tile.scrollIntoViewIfNeeded()
+  await expect(tile).toBeEnabled()
   await tile.focus()
+  await expect(tile).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(button(page, 'Close preview')).toBeFocused()
   await page.keyboard.press('Escape')
@@ -104,8 +109,15 @@ test('design system preview uses demo state and audit decodes all artwork', asyn
   await expect(page.locator('dialog h2')).toHaveText('Foxfire')
   await button(page, 'Close preview').click()
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
+  const count = new Set([
+    ...live.works.map((w) => w.variants.download.url),
+    './media/holly-archer-v1-download.webp',
+  ]).size
   await page.goto('./audit/')
-  await expect(page.getByRole('status')).toContainText('9 of 9 originals passed', {
-    timeout: 20000,
-  })
+  await expect(page.getByRole('status')).toContainText(
+    count + ' of ' + count + ' originals passed',
+    {
+      timeout: 20000,
+    },
+  )
 })

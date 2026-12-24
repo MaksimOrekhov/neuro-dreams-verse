@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { button } from './helpers'
+import { button, afterMoonveil } from './helpers'
 import assets from '../src/content/holly-archer-v1.assets'
 import { initialFrame } from '../src/fit'
 
@@ -88,13 +88,13 @@ test('home and catalog avoid originals, cancellation and switching cannot log st
   await expect(action).toBeEnabled()
   await action.click()
   await button(page, 'Next wallpaper').click()
-  await expect(page.locator('dialog h2')).toHaveText('Astral Veil')
+  await expect(page.locator('dialog h2')).toHaveText(afterMoonveil().name)
   release()
   await page.unroute('**/art0.webp')
   await expect(action).toBeEnabled()
   await Promise.all([page.waitForEvent('download'), action.click()])
   const log = await page.evaluate(() => JSON.parse(localStorage.getItem('ndv.requests') ?? '[]'))
-  expect(log.map((entry: { id: number }) => entry.id)).toEqual([7])
+  expect(log.map((entry: { id: number }) => entry.id)).toEqual([afterMoonveil().id])
 })
 
 test('missing and corrupt originals fail without stale history and allow retry', async ({
@@ -246,7 +246,7 @@ test('old encoder completing after navigation cannot trigger a download', async 
   await expect(page.locator('body')).toHaveAttribute('data-encoded', 'yes')
   await button(page, 'Next wallpaper').click()
   await button(page, 'Next wallpaper').click()
-  await expect(page.locator('dialog h2')).toHaveText('Red Eclipse')
+  await expect(page.locator('dialog h2')).toHaveText(afterMoonveil(2).name)
   await page.evaluate(() => document.dispatchEvent(new Event('finish')))
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('ndv.requests') ?? '[]')),

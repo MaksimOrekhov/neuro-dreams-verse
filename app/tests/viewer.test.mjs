@@ -22,6 +22,14 @@ test('both size labels are visible before the image load event', async (t) => {
     assert.match(html, /Loading…/)
     assert.doesNotMatch(html, /class="[^"]*pending/)
     assert.ok(html.includes('· ' + width + ' × ' + height))
-    assert.ok(html.includes('>' + Math.round((height * 9) / 19.5) + ' × ' + height + '<'))
+    assert.ok(
+      html.includes(
+        '>' +
+          Math.round(Math.min(width, (height * 9) / 19.5)) +
+          ' × ' +
+          Math.round(Math.min(height, (width * 19.5) / 9)) +
+          '<',
+      ),
+    )
   }
 })
