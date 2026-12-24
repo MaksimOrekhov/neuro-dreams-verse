@@ -99,7 +99,7 @@ async function proof(entry, root) {
   return html.join('\n')
 }
 
-async function validateFiles(entry, root) {
+export async function validateFiles(entry, root) {
   const sums = []
   for (const file of filesOf(entry)) {
     const bytes = await readFile(join(root, file.url))
@@ -145,7 +145,7 @@ export async function review(folder, source, root = process.cwd()) {
         const variants = {}
         for (const role of roles) {
           const { bytes, variant } = generated[role]
-          const name = w.slug + '-' + role + '.webp'
+          const name = w.slug + '-v1-' + role + '.webp'
           await writeFile(join(dir, name), bytes, { flag: 'wx' })
           variants[role] = { ...variant, url: './releases/' + plan.slug + '/' + name }
         }

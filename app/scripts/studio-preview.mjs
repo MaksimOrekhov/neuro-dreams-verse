@@ -1,0 +1,118 @@
+import { createServer } from 'node:http'
+import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { extname, join } from 'node:path'
+import { build } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import { manifest } from '../src/content/manifest.ts'
+import { combine } from '../src/content/live.ts'
+
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+}
+const guard = `<script type="module" src="./review-guard.js"></script>`
+// Serve a finite in-memory allowlist. No Vite dev server or filesystem middleware.
+export async function previewFiles({ root, entries, result }) {
+  const next = [...entries.filter((e) => e.release.id !== result.entry.release.id), result.entry]
+  const catalog = combine(manifest, next)
+  const files = new Map()
+  const bundle = await build({
+    root,
+    configFile: false,
+    publicDir: 'public',
+    envFile: false,
+    logLevel: 'silent',
+    base: './',
+    plugins: [
+      vue(),
+      {
+        name: 'pending-edition',
+        enforce: 'pre',
+        load(id) {
+          if (id.endsWith('/src/content/published.json')) return JSON.stringify(next)
+        },
+      },
+    ],
+    build: { write: false, copyPublicDir: false, reportCompressedSize: false },
+  })
+  for (const item of bundle.output) {
+    const data = item.type === 'asset' ? item.source : item.code
+    files.set(
+      item.fileName,
+      item.fileName === 'index.html' ? String(data).replace('</head>', guard + '</head>') : data,
+    )
+  }
+  files.set(
+    'review-guard.js',
+    `
+ document.title='Private review · '+document.title
+ document.addEventListener('click',e=>{
+ if(e.target.closest('a[download],.viewer .actions button,[aria-label="Copy wallpaper link"]')){
+ e.preventDefault()
+ e.stopImmediatePropagation()
+ }
+ },true)
+ `,
+  )
+  for (const name of ['logo.svg', 'moonlit-valley.webp'])
+    files.set(name, await readFile(join(root, 'public', name)))
+  for (const work of catalog.works) {
+    const location = result.entry.works.includes(work) ? result.stage : join(root, 'public')
+    for (const v of Object.values(work.variants))
+      files.set(v.url.slice(2), await readFile(join(location, v.url)))
+  }
+  return files
+}
+export async function serve(files, slug, ttl = 600000) {
+  const prefix = '/' + randomBytes(24).toString('hex') + '/'
+  const server = createServer((req, res) => {
+    const url = req.url
+    const name = url.startsWith(prefix) ? url.slice(prefix.length) || 'index.html' : null
+    if (
+      req.headers.host !== '127.0.0.1:' + server.address().port ||
+      req.method !== 'GET' ||
+      !files.has(name)
+    ) {
+      res.writeHead(404).end()
+      return
+    }
+    res.writeHead(200, {
+      'Content-Type': types[extname(name)] || 'application/octet-stream',
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+      'Permissions-Policy': 'web-share=(), clipboard-write=()',
+      'Content-Security-Policy':
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+    })
+    res.end(files.get(name))
+  })
+  await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok))
+  const url = 'http://127.0.0.1:' + server.address().port + prefix
+  function close() {
+    clearTimeout(timer)
+    server.close()
+    server.closeAllConnections()
+    files.clear()
+  }
+  const timer = setTimeout(close, ttl)
+  return {
+    info: {
+      url,
+      release: url + '#/collections/' + slug,
+      expiresAt: new Date(Date.now() + ttl).toISOString(),
+    },
+    close,
+  }
+}
+export async function openPreview(args) {
+  const session = await serve(await previewFiles(args), args.result.entry.release.slug)
+  process.once('SIGTERM', session.close)
+  process.once('SIGINT', session.close)
+  return session.info
+}

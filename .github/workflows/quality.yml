@@ -25,12 +25,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: '22.22.0'
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci --no-fund
+      - name: Check release-only changes against the merge base
+        if: github.event_name == 'pull_request'
+        run: node --experimental-strip-types scripts/release-gate.mjs
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
@@ -44,6 +48,8 @@ jobs:
       - run: npm exec -- playwright install --only-shell chromium firefox webkit
       - name: Browser, accessibility and screenshot checks
         run: npm run test:e2e
+      - name: Compare private previews with the production gallery
+        run: node --experimental-strip-types scripts/check-preview.mjs
       - name: Keep failure evidence
         if: failure()
         uses: actions/upload-artifact@v7
@@ -63,6 +69,8 @@ jobs:
 
   deploy:
     needs: verify
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.NDV_PAGES_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -76,3 +84,28 @@ jobs:
       - name: Deploy verified artifact
         id: deployment
         uses: actions/deploy-pages@v5
+
+  readback:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - name: Install readback browser
+        working-directory: app
+        run: |
+          npm ci --no-fund --ignore-scripts
+          npm exec -- playwright install --only-shell chromium
+      - name: Verify the deployed revision, routes and download bytes
+        working-directory: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ needs.deploy.outputs.url }}
+        run: node --experimental-strip-types scripts/readback.mjs "$SITE"

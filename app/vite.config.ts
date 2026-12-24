@@ -1,3 +1,6 @@
+import { receipt } from './scripts/receipt.ts'
+import editions from './src/content/published.json' with { type: 'json' }
+import type { Edition } from './src/content/live.ts'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
@@ -11,6 +14,25 @@ export default defineConfig({
     {
       name: 'validate-catalog',
       apply: 'build',
+      transformIndexHtml() {
+        return [
+          {
+            tag: 'meta',
+            attrs: { name: 'ndv-revision', content: process.env.GITHUB_SHA || 'local' },
+            injectTo: 'head',
+          },
+        ]
+      },
+      buildStart() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'revision.json',
+          source: JSON.stringify({
+            revision: process.env.GITHUB_SHA || 'local',
+            releases: (editions as Edition[]).map((e) => receipt(e, 'public')),
+          }),
+        })
+      },
       configResolved(config) {
         validateAssets(manifest, config.publicDir)
       },
