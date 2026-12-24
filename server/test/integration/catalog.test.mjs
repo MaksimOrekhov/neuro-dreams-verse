@@ -1,3 +1,5 @@
+import { buildCatalog } from '../../../app/src/catalog.ts'
+import { latestQuery, themeQuery, editionOrder } from '../../scripts/catalog-reads.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -21,7 +23,7 @@ run(
     assert.equal(Math.floor(row.server_version_num / 10000), 17)
     await Promise.all([upgrade(), upgrade(), upgrade()])
     await upgrade()
-    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 2)
+    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 3)
     const api = database(runtime)
     try {
       await assertReady(api, runtime.media)
@@ -84,13 +86,13 @@ run(
       upgrade(),
       (error) => error.code === '57014' || error.cause?.code === '57014',
     )
-    await pool.query('drop event trigger interrupt_catalog')
+    await pool.query('drop event trigger interrupt_catalog;drop function interrupt_ddl()')
     const { rows } = await pool.query(
       "select to_regclass('works') as works,to_regclass('ndv_migrations') as journal",
     )
     assert.deepEqual(rows, [{ works: null, journal: null }])
     await upgrade()
-    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 2)
+    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 3)
   },
 )
 
@@ -251,6 +253,25 @@ run(
 'palette',array(select tone from work_palette where work_id=w.id order by position),
 'variants',(select jsonb_object_agg(role,jsonb_build_object('url','./'||object_key,'format','webp','width',width,'height',height,'bytes',bytes,'version',version)) from asset_versions join media_files using(object_key) where work_id=w.id))) as value from works w order by id`)
     assert.deepEqual(works, live.works)
+    const actual = buildCatalog(live)
+    assert.deepEqual(
+      (await pool.query(latestQuery, [live.home.latestCount])).rows.map((r) => Number(r.id)),
+      actual.latest.map((w) => w.id),
+    )
+    assert.deepEqual(
+      (await pool.query('select id from releases order by ' + editionOrder)).rows.map((r) => r.id),
+      actual.releases.map((r) => r.id),
+    )
+    for (const theme of new Set(works.map((w) => w.theme))) {
+      const expected = buildCatalog({
+        ...live,
+        home: { ...live.home, latestCount: works.length },
+      }).latest.filter((w) => w.theme === theme)
+      assert.deepEqual(
+        (await pool.query(themeQuery, [theme, 3])).rows.map((r) => Number(r.id)),
+        expected.slice(0, 3).map((w) => w.id),
+      )
+    }
     const releases =
       await list(`select jsonb_build_object('id',id,'slug',slug,'theme',theme,'title',title,'description',description,'publishedAt',published_at,'number',number,'cover',cover,
 'members',array(select work_id from release_members where release_id=r.id order by position),

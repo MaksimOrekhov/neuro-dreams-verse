@@ -1,6 +1,7 @@
+import { enforceAccess } from './access'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { sql } from 'drizzle-orm'
-import { escapeIdentifier, escapeLiteral, type PoolClient } from 'pg'
+import { escapeIdentifier, type PoolClient } from 'pg'
 import { assertReady } from '../bootstrap'
 import { migrations } from './plan'
 
@@ -17,15 +18,29 @@ async function privileges(client: PoolClient, password: string) {
   } = await client.query('select current_database() as name')
   const role = runtimeRole(name)
   const user = escapeIdentifier(role)
-  const db = escapeIdentifier(name)
   const { rows } = await client.query(
     `select rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolcanlogin,
+exists(select from pg_shdepend where refclassid='pg_authid'::regclass and refobjid=r.oid and deptype='o') as owns,
 exists(select from pg_auth_members where member=r.oid) as member,
 shobj_description(r.oid,'pg_authid') as marker from pg_roles r where rolname=$1`,
     [role],
   )
   if (!rows.length) {
-    await client.query('CREATE ROLE ' + user + ' LOGIN PASSWORD ' + escapeLiteral(password))
+    // Dedicated local cluster. Restrict PostgreSQL's default PUBLIC TEMP once.
+    await client.query('REVOKE TEMPORARY ON DATABASE ' + escapeIdentifier(name) + ' FROM PUBLIC')
+    // Bind the credential separately so it never appears in logged SQL text.
+    await client.query(
+      'SET LOCAL log_parameter_max_length=0; SET LOCAL log_parameter_max_length_on_error=0',
+    )
+    await client.query("SELECT set_config('ndv.initial_password',$1,true)", [password])
+    await client.query(`DO $role$
+      BEGIN
+        EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L',
+          current_database() || '_runtime',current_setting('ndv.initial_password'));
+      EXCEPTION WHEN OTHERS THEN
+        RAISE EXCEPTION 'Runtime provisioning failed';
+      END $role$`)
+    await client.query('RESET ndv.initial_password')
     await client.query('COMMENT ON ROLE ' + user + " IS 'NDV runtime'")
   } else {
     const r = rows[0]
@@ -37,22 +52,19 @@ shobj_description(r.oid,'pg_authid') as marker from pg_roles r where rolname=$1`
       r.rolbypassrls ||
       !r.rolcanlogin ||
       r.member ||
+      r.owns ||
       r.marker !== 'NDV runtime'
     )
-      throw Error('Unexpected runtime privileges')
+      throw Error('Unexpected runtime privileges: role attributes, membership or ownership')
   }
-  await client.query(`REVOKE CREATE,TEMPORARY ON DATABASE ${db} FROM PUBLIC, ${user};
-REVOKE CREATE ON SCHEMA public FROM PUBLIC, ${user};
-GRANT CONNECT ON DATABASE ${db} TO ${user};
-GRANT USAGE ON SCHEMA public TO ${user};
-GRANT SELECT ON ndv_bootstrap,ndv_migrations,works,themes,releases,release_members,work_tags,work_palette,release_swatches,home_collections,home_featured,asset_versions,media_files,catalog_revisions TO ${user}`)
+  await enforceAccess(client, role, name)
 }
 
 export async function migrate(client: PoolClient, media: string, password: string) {
   const db = drizzle(client)
   await client.query('BEGIN')
   try {
-    await client.query("SET LOCAL search_path=public; SET LOCAL lock_timeout='45s'")
+    await client.query("SET LOCAL search_path=public,pg_temp; SET LOCAL lock_timeout='45s'")
     await client.query('SELECT pg_advisory_xact_lock(25001)')
     await client.query(`CREATE TABLE IF NOT EXISTS ndv_bootstrap (
 singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),

@@ -61,8 +61,8 @@ export const works = pgTable(
       'focus_percent',
       sql`portrait_x between 0 and 100 and portrait_y between 0 and 100 and landscape_x between 0 and 100 and landscape_y between 0 and 100`,
     ),
-    index('works_latest').on(t.publishedAt.desc(), t.id.desc()),
-    index('works_theme_latest').on(t.theme, t.publishedAt.desc(), t.id.desc()),
+    index('works_latest').on(t.publishedAt.desc(), t.id.asc()),
+    index('works_theme_latest').on(t.theme, t.publishedAt.desc(), t.id.asc()),
     index('works_traits').on(t.hair, t.light),
   ],
 )
@@ -214,10 +214,19 @@ export const revisions = pgTable(
 )
 export const identities = pgTable(
   'catalog_identities',
-  { kind: text().notNull(), publicId: text('public_id').notNull(), slug: text().notNull() },
+  {
+    kind: text().notNull(),
+    publicId: text('public_id').notNull(),
+    slug: text().notNull(),
+    releaseNumber: integer('release_number').unique(),
+  },
   (t) => [
     primaryKey({ columns: [t.kind, t.publicId] }),
     unique('reserved_slug').on(t.kind, t.slug),
+    check(
+      'reserved_number',
+      sql`(kind='works' and release_number is null) or (kind='releases' and release_number is not null and release_number>0)`,
+    ),
     check('identity_kind', sql`kind in ('works','releases')`),
   ],
 )

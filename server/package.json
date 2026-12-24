@@ -20,6 +20,11 @@
     "contract:check": "npm run build && node scripts/contract.mjs --check",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run contract:check && npm run test:integration"
   },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
+  },
   "dependencies": {
     "@nestjs/common": "11.2.15",
     "@nestjs/core": "11.2.15",

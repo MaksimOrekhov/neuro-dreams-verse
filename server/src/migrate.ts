@@ -24,9 +24,14 @@ start().catch((error) => {
   const reason =
     error.code === '28P01'
       ? 'Check the password used to initialize this volume.'
-      : error.message?.startsWith('Incompatible')
-        ? error.message
-        : 'Check PostgreSQL, volume compatibility and media directory permissions.'
+      : error.code === '2BP01'
+        ? 'Cannot revoke dependent grants. Review runtime role grants before retrying.'
+        : error.cause?.message?.startsWith('Missing retired release numbers')
+          ? 'Missing retired release numbers. See docs/backend/database.md.'
+          : error.message?.startsWith('Incompatible') ||
+              error.message?.startsWith('Unexpected runtime privileges:')
+            ? error.message
+            : 'Check PostgreSQL, volume compatibility and media directory permissions.'
   console.error('Local migration failed.', reason)
   process.exitCode = 1
 })

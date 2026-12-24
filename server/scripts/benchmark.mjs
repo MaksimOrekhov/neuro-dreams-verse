@@ -1,3 +1,4 @@
+import { latestQuery, themeQuery } from './catalog-reads.mjs'
 import { disposable } from '../test/disposable.mjs'
 import { execFileSync } from 'node:child_process'
 
@@ -21,29 +22,44 @@ analyze works;analyze releases;analyze release_members;analyze catalog_revisions
         ordered:
           "select w.title from release_members m join works w on w.id=m.work_id where release_id='r30' order by position",
         reverse: 'select release_id from release_members where work_id=900',
-        latest:
-          'select id from works order by published_at desc nulls last,id desc nulls last limit 20',
-        theme:
-          "select id from works where theme='Myth' order by published_at desc nulls last,id desc nulls last limit 20",
+        latest: latestQuery,
+        theme: themeQuery,
         traits: "select id from works where hair='Auburn' and light='Soft'",
         revision: 'select * from catalog_revisions where active',
       }
-      for (const [name, query] of Object.entries(queries)) {
+      async function measure(name, query, phase) {
         const times = []
         let plan
         for (let i = 0; i < 6; i++) {
-          const result = await client.query('explain (analyze,buffers,format json) ' + query)
+          const result = await client.query(
+            'explain (analyze,buffers,format json) ' + query,
+            name === 'latest' ? [20] : name === 'theme' ? ['Myth', 20] : [],
+          )
           plan = result.rows[0]['QUERY PLAN'][0]
           if (i) times.push(plan['Execution Time'])
         }
         console.log(
           n,
+          phase,
           name,
           times.sort((a, b) => a - b)[2],
-          plan.Plan['Node Type'],
+          JSON.stringify(plan).includes('Incremental Sort')
+            ? 'Incremental Sort'
+            : plan.Plan['Node Type'],
           JSON.stringify(plan).match(/"Index Name":"[^"]+"/g),
         )
       }
+      // Same data, projections and ordering for both plans. Restore indexes before sizing.
+      await client.query('begin')
+      try {
+        await client.query(`drop index works_latest, works_theme_latest;
+          create index works_latest on works(published_at desc nulls last,id desc nulls last);
+          create index works_theme_latest on works(theme,published_at desc nulls last,id desc nulls last)`)
+        for (const name of ['latest', 'theme']) await measure(name, queries[name], 'old-index')
+      } finally {
+        await client.query('rollback')
+      }
+      for (const [name, query] of Object.entries(queries)) await measure(name, query, 'current')
       const {
         rows: [info],
       } = await client.query(
