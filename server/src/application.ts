@@ -4,11 +4,11 @@ import { NestFactory } from '@nestjs/core'
 import type { Config } from './bootstrap'
 import { HttpErrors } from './http/errors'
 import { transport, type AccessLog } from './http/transport'
-import { MediaModule } from './media/media.module'
+import { CatalogModule } from './catalog/catalog.module'
 import { PublicApiModule } from './public/public.module'
 
 export async function createApplication(config: Config, log: AccessLog, extraModules: Type[] = []) {
-  @Module({ imports: [PublicApiModule, MediaModule.register(config), ...extraModules] })
+  @Module({ imports: [PublicApiModule, CatalogModule.register(config), ...extraModules] })
   class AppModule {}
 
   const app = await NestFactory.create(AppModule, {

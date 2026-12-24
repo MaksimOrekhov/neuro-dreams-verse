@@ -11,7 +11,7 @@ One NestJS process composes modules in `server/src/application.ts`. Each module 
 | HTTP | Request IDs, transport limits, validation, public errors and access logs | Express, NestJS and Zod |
 | Operations | Liveness, storage probes and pool shutdown | Bootstrap configuration and storage adapter |
 | Public API | Versioned public controllers and allowlisted response schemas | HTTP conventions and public application interfaces |
-| Catalog, planned in #39–42 | Works, releases, membership, ordering and published revision | Storage ports and Media read interface |
+| [Catalog API](catalog-api.md), #42 | Works, releases, membership, ordering and published revision | Storage ports and Media read interface |
 | Media, planned in #41 | Immutable objects, hashes, versions and reference checks | Object storage and persistence adapters |
 | Identity and Library, planned in #44–46 | Sessions and account ownership, saved references and operation receipts | Library uses verified identity and catalog IDs |
 | Publishing, planned in #47 | Author commands and atomic visibility | Explicit Catalog, Media and Identity interfaces |

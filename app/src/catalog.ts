@@ -1,10 +1,10 @@
 import { live as manifest } from './content/live.ts'
-import { validateManifest, type Manifest } from './content/schema.ts'
+import { validateManifest, type Manifest, type UrlMode } from './content/schema.ts'
 export { themes, type Theme } from './content/schema.ts'
 export const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-')
 
-export function buildCatalog(data: Manifest) {
-  validateManifest(data)
+export function buildCatalog(data: Manifest, mode: UrlMode = 'static') {
+  validateManifest(data, mode)
   const artworks = data.works.map((work) => {
     const { width, height } = work.variants.download
     return { ...work, name: work.title, src: work.variants.preview.url, size: { width, height } }

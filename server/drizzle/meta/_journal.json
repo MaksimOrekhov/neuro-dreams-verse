@@ -43,6 +43,13 @@
       "when": 1798139741922,
       "tag": "0005_media_binding",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798141988490,
+      "tag": "0006_catalog_publication",
+      "breakpoints": true
     }
   ]
 }

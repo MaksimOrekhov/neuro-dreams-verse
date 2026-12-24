@@ -16,6 +16,57 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/catalog': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description One complete verified publication. Revision is a decimal string. Revalidate on every use. Unavailable publications return 503 before slug lookup. */
+    get: operations['getCatalog']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/works/{slug}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description One complete verified publication. Revision is a decimal string. Revalidate on every use. Unavailable publications return 503 before slug lookup. */
+    get: operations['getWork']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/releases/{slug}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description One complete verified publication. Revision is a decimal string. Revalidate on every use. Unavailable publications return 503 before slug lookup. */
+    get: operations['getRelease']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/media/v1/{name}': {
     parameters: {
       query?: never
@@ -88,6 +139,571 @@ export interface operations {
             maxJsonBytes: number
           }
         }
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+    }
+  }
+  getCatalog: {
+    parameters: {
+      query?: never
+      header?: {
+        'If-None-Match'?: string
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Verified catalog */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @enum {number} */
+            schemaVersion: 1
+            revision: string
+            catalog: {
+              /** @enum {number} */
+              version: 1
+              works: {
+                slug: string
+                title: string
+                /** @enum {string} */
+                theme: 'Celestial' | 'Gothic' | 'Nature' | 'Myth'
+                /** Format: date */
+                publishedAt: string
+                id: number
+                alt: string
+                tags: string[]
+                characterId?: string
+                tint: string
+                portrait: string
+                landscape: string
+                palette: ('Violet' | 'Blue' | 'Green' | 'Gold' | 'Rose' | 'Red' | 'Silver')[]
+                /** @enum {string} */
+                light: 'Bright' | 'Soft' | 'Dark'
+                /** @enum {string} */
+                hair: 'Silver' | 'Black' | 'Blonde' | 'Auburn' | 'Violet'
+                variants: {
+                  thumb: {
+                    url: string
+                    version: number
+                    /** @enum {string} */
+                    format: 'webp'
+                    width: number
+                    height: number
+                    bytes: number
+                  }
+                  preview: {
+                    url: string
+                    version: number
+                    /** @enum {string} */
+                    format: 'webp'
+                    width: number
+                    height: number
+                    bytes: number
+                  }
+                  download: {
+                    url: string
+                    version: number
+                    /** @enum {string} */
+                    format: 'webp'
+                    width: number
+                    height: number
+                    bytes: number
+                  }
+                }
+              }[]
+              releases: {
+                slug: string
+                title: string
+                /** @enum {string} */
+                theme: 'Celestial' | 'Gothic' | 'Nature' | 'Myth'
+                /** Format: date */
+                publishedAt: string
+                id: string
+                number: number
+                description: string
+                swatches: string[]
+                cover: number
+                members: number[]
+              }[]
+              home: {
+                latestCount: number
+                collections: string[]
+                featured: {
+                  work: number
+                  release: string
+                }[]
+              }
+            }
+          }
+        }
+      }
+      /** @description Ready and unchanged */
+      304: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+    }
+  }
+  getWork: {
+    parameters: {
+      query?: never
+      header?: {
+        'If-None-Match'?: string
+      }
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Verified work */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @enum {number} */
+            schemaVersion: 1
+            revision: string
+            work: {
+              slug: string
+              title: string
+              /** @enum {string} */
+              theme: 'Celestial' | 'Gothic' | 'Nature' | 'Myth'
+              /** Format: date */
+              publishedAt: string
+              id: number
+              alt: string
+              tags: string[]
+              characterId?: string
+              tint: string
+              portrait: string
+              landscape: string
+              palette: ('Violet' | 'Blue' | 'Green' | 'Gold' | 'Rose' | 'Red' | 'Silver')[]
+              /** @enum {string} */
+              light: 'Bright' | 'Soft' | 'Dark'
+              /** @enum {string} */
+              hair: 'Silver' | 'Black' | 'Blonde' | 'Auburn' | 'Violet'
+              variants: {
+                thumb: {
+                  url: string
+                  version: number
+                  /** @enum {string} */
+                  format: 'webp'
+                  width: number
+                  height: number
+                  bytes: number
+                }
+                preview: {
+                  url: string
+                  version: number
+                  /** @enum {string} */
+                  format: 'webp'
+                  width: number
+                  height: number
+                  bytes: number
+                }
+                download: {
+                  url: string
+                  version: number
+                  /** @enum {string} */
+                  format: 'webp'
+                  width: number
+                  height: number
+                  bytes: number
+                }
+              }
+            }
+          }
+        }
+      }
+      /** @description Ready and unchanged */
+      304: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+    }
+  }
+  getRelease: {
+    parameters: {
+      query?: never
+      header?: {
+        'If-None-Match'?: string
+      }
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Verified release */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @enum {number} */
+            schemaVersion: 1
+            revision: string
+            release: {
+              slug: string
+              title: string
+              /** @enum {string} */
+              theme: 'Celestial' | 'Gothic' | 'Nature' | 'Myth'
+              /** Format: date */
+              publishedAt: string
+              id: string
+              number: number
+              description: string
+              swatches: string[]
+              cover: number
+              members: number[]
+            }
+          }
+        }
+      }
+      /** @description Ready and unchanged */
+      304: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content?: never
       }
       /** @description INVALID_REQUEST */
       400: {

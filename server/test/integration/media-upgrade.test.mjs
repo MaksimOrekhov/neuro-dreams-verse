@@ -14,10 +14,10 @@ import { syncMedia, initialize } from '../../scripts/catalog/media.mts'
 import { LocalStorage } from '../../src/media/local.ts'
 import { mediaUrl } from '../../src/media/url.ts'
 
-for (const version of [4, 5])
+for (const version of [4, 5, 6])
   test(
     'upgrade from ' +
-      (version === 4 ? 'NDV-028' : 'unbound NDV-029') +
+      (version === 4 ? 'NDV-028' : version === 5 ? 'unbound NDV-029' : 'bound NDV-029') +
       ' preserves rows and requires verification',
     () =>
       disposable(async ({ pool, upgrade, runtime }) => {
@@ -49,26 +49,32 @@ for (const version of [4, 5])
  values(1,1,$1,$2,$3,$4,'applied',1,'source_verified')`,
             [digest, state, layout.work_order, layout.release_order],
           )
-          if (version === 5)
+          if (version >= 5)
             await query(
               'insert into published_media select work_id,role,version,1 from asset_versions',
             )
+          if (version === 6) {
+            await store.initialize()
+            await query('insert into media_binding(storage_id,revision_id) values($1,1)', [
+              await store.identity(),
+            ])
+          }
           await query('commit')
           const f = source.media.get(data.works[0].variants.thumb.url)
           const url = mediaUrl(0, 'thumb', f.version, f.sha256)
-          if (version === 5) await (await store.stage(f, streamSource(publicRoot, f))).commit()
+          if (version >= 5) await (await store.stage(f, streamSource(publicRoot, f))).commit()
           await assert.rejects(upgrade(media + '/missing'))
           assert.equal(
-            (await query("select to_regclass('media_binding') as name")).rows[0].name,
+            (await query("select to_regclass('catalog_publication') as name")).rows[0].name,
             null,
           )
           await Promise.all([upgrade(media), upgrade(media)])
           await upgrade(media)
           assert.equal(
             (await query('select * from published_media')).rowCount,
-            version === 5 ? 27 : 0,
+            version >= 5 ? 27 : 0,
           )
-          assert.equal((await query('select * from media_binding')).rowCount, 0)
+          assert.equal((await query('select * from media_binding')).rowCount, version === 6 ? 1 : 0)
           const grants = await query(
             "select has_table_privilege($1,'media_binding','INSERT,UPDATE,DELETE') as mutating",
             [runtime.database.user],
@@ -83,14 +89,17 @@ for (const version of [4, 5])
                 headers: { 'if-none-match': '*' },
               })
             ).status
-          assert.equal(await head(), version === 5 ? 503 : 404)
+          assert.equal(await head(), version === 6 ? 304 : version >= 5 ? 503 : 404)
+          if (version === 6)
+            assert.equal((await fetch((await app.getUrl()) + '/api/v1/catalog')).status, 503)
           if (version === 5) await assert.rejects(initialize(query, store), /adoption_required/)
           await initialize(query, store, true)
           assert.equal((await syncMedia(query, store, { verify: true })).ready, false)
-          assert.equal(await head(), version === 5 ? 503 : 404)
+          assert.equal(await head(), version === 6 ? 304 : version >= 5 ? 503 : 404)
           const result = await syncMedia(query, store, { apply: true })
-          assert.equal(result.created, version === 5 ? 26 : 27)
+          assert.equal(result.created, version >= 5 ? 26 : 27)
           assert.equal(await head(), 304)
+          assert.equal((await fetch((await app.getUrl()) + '/api/v1/catalog')).status, 200)
           assert.equal(
             (await query('select state_hash from catalog_imports')).rows[0].state_hash,
             state,

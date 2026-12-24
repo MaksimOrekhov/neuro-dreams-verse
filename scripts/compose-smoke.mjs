@@ -131,11 +131,17 @@ try {
   assert.equal(plan.ready, false)
   assert.ok(mediaCommand('media:sync', '--apply', '--expect=' + plan.token).ready)
   assert.ok(mediaCommand('media:verify').ready)
+  const catalog = await fetch(url + '/api/v1/catalog')
+  assert.equal(catalog.status, 200)
+  assert.ok((await catalog.json()).catalog.works.length)
+  const conditional = { headers: { 'If-None-Match': catalog.headers.get('etag') } }
+  assert.equal((await fetch(url + '/api/v1/catalog', conditional)).status, 304)
   assert.equal(mediaCommand('media:cleanup', '--dry-run').removed, 0)
   assert.throws(() => api('sh', '-c', 'echo invalid > /data/media/.ndv-media'))
   const thumb = '/media/v1/0-thumb-1-' + sql("select sha256 from published_media join asset_versions using(work_id,role,version) join media_files using(object_key) where work_id=0 and role='thumb'") + '.webp'
   assert.equal((await fetch(url+thumb)).status,200)
   sql("INSERT INTO themes(id) VALUES ('Smoke')")
+  assert.equal((await fetch(url + '/api/v1/catalog', conditional)).status, 503)
   sql(`INSERT INTO works(id,slug,title,theme,published_at,alt,tint,hair,light,portrait_x,portrait_y,landscape_x,landscape_y)
     VALUES (20000,'test','Test','Smoke',current_date,'Test','#123456','Black','Soft',0,100,33,66);
     INSERT INTO releases(id,slug,title,theme,published_at,number,description,cover)

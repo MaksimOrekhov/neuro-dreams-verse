@@ -1,3 +1,4 @@
+import { paths, responses, slug } from '../dist/catalog/contract.js'
 import { mediaPath, pattern } from '../dist/media/url.js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
@@ -52,6 +53,28 @@ const validators = {
   ETag: { schema: { type: 'string' } },
   'Cache-Control': { schema: { type: 'string' } },
   'X-Content-Type-Options': { schema: { type: 'string', enum: ['nosniff'] } },
+}
+for (const [resource, path] of Object.entries(paths)) {
+  const params = [{ name: 'If-None-Match', in: 'header', schema: { type: 'string' } }]
+  if (resource !== 'catalog')
+    params.unshift({ name: 'slug', in: 'path', required: true, schema: schema(slug) })
+  document.paths[path.replace(':slug', '{slug}')] = {
+    get: {
+      operationId: 'get' + resource[0].toUpperCase() + resource.slice(1),
+      description:
+        'One complete verified publication. Revision is a decimal string. Revalidate on every use. Unavailable publications return 503 before slug lookup.',
+      parameters: params,
+      responses: {
+        ...errors,
+        200: {
+          description: 'Verified ' + resource,
+          headers: validators,
+          content: { 'application/json': { schema: schema(responses[resource]) } },
+        },
+        304: { description: 'Ready and unchanged', headers: validators },
+      },
+    },
+  }
 }
 const media = {}
 document.paths[mediaPath + '{name}'] = media
