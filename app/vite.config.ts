@@ -12,7 +12,11 @@ export default defineConfig({
   server: process.env.NDV_DEV_API
     ? {
         watch: { usePolling: true, interval: 400 },
-        proxy: { '/health': process.env.NDV_DEV_API, '/api': process.env.NDV_DEV_API },
+        proxy: {
+          '^/media/v1/': process.env.NDV_DEV_API,
+          '/health': process.env.NDV_DEV_API,
+          '/api': process.env.NDV_DEV_API,
+        },
       }
     : undefined,
   plugins: [

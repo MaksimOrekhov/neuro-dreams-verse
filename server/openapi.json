@@ -123,6 +123,245 @@
           }
         }
       }
+    },
+    "/media/v1/{name}": {
+      "get": {
+        "operationId": "getMedia",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,15})-(thumb|preview|download)-([1-9][0-9]{0,9})-([a-f0-9]{64})[.]webp$"
+            }
+          },
+          { "name": "If-None-Match", "in": "header", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified immutable WebP",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } },
+              "Cache-Control": { "schema": { "type": "string" } },
+              "X-Content-Type-Options": { "schema": { "type": "string", "enum": ["nosniff"] } },
+              "Content-Length": { "schema": { "type": "integer" } },
+              "Content-Type": { "schema": { "type": "string", "enum": ["image/webp"] } }
+            },
+            "content": { "image/webp": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "304": {
+            "description": "Verified variant unchanged",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } },
+              "Cache-Control": { "schema": { "type": "string" } },
+              "X-Content-Type-Options": { "schema": { "type": "string", "enum": ["nosniff"] } }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "CONFLICT",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headMedia",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,15})-(thumb|preview|download)-([1-9][0-9]{0,9})-([a-f0-9]{64})[.]webp$"
+            }
+          },
+          { "name": "If-None-Match", "in": "header", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified immutable WebP",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } },
+              "Cache-Control": { "schema": { "type": "string" } },
+              "X-Content-Type-Options": { "schema": { "type": "string", "enum": ["nosniff"] } },
+              "Content-Length": { "schema": { "type": "integer" } },
+              "Content-Type": { "schema": { "type": "string", "enum": ["image/webp"] } }
+            }
+          },
+          "304": {
+            "description": "Verified variant unchanged",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } },
+              "Cache-Control": { "schema": { "type": "string" } },
+              "X-Content-Type-Options": { "schema": { "type": "string", "enum": ["nosniff"] } }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          },
+          "409": {
+            "description": "CONFLICT",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

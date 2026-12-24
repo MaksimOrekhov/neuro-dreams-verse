@@ -259,3 +259,23 @@ export const imports = pgTable(
     ),
   ],
 )
+
+// Replaced in one transaction. Importing the next catalog does not move this set.
+export const publishedMedia = pgTable(
+  'published_media',
+  {
+    workId: id('work_id').notNull(),
+    role: assetRole().notNull(),
+    version: integer().notNull(),
+    revision: id('revision_id')
+      .notNull()
+      .references(() => imports.revisionId),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workId, t.role] }),
+    foreignKey({
+      columns: [t.workId, t.role, t.version],
+      foreignColumns: [variants.workId, variants.role, variants.version],
+    }),
+  ],
+)

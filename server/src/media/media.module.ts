@@ -1,0 +1,79 @@
+import { Controller, Get, Head, Inject, Module, Req, Res, type DynamicModule } from '@nestjs/common'
+import type { Request, Response } from 'express'
+import { pipeline } from 'node:stream/promises'
+import type { Config } from '../bootstrap'
+import { OperationsModule, Storage } from '../operations/operations.module'
+import { fail } from '../http/errors'
+import { LocalStorage } from './local'
+import { Missing, IntegrityError, type Reader } from './storage'
+import { mediaPath, parseName } from './url'
+
+const reader = Symbol('reader')
+@Controller()
+class MediaController {
+  constructor(
+    @Inject(Storage) private readonly database: Storage,
+    @Inject(reader) private readonly store: Reader,
+  ) {}
+  @Head(mediaPath + ':name')
+  head(@Req() req: Request, @Res() res: Response) {
+    return this.get(req, res)
+  }
+
+  @Get(mediaPath + ':name')
+  async get(@Req() req: Request, @Res() res: Response) {
+    const controller = new AbortController()
+    const { signal } = controller
+    res.once('close', () => controller.abort())
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    try {
+      const ref = parseName(req.originalUrl.slice(mediaPath.length))
+      if (!ref || !req.originalUrl.startsWith(mediaPath)) return fail(res, 404)
+      const { work, role, version, sha256 } = ref
+      const result = await this.database.pool.query<{ bytes: string }>(
+        `select bytes from published_media join asset_versions using(work_id,role,version)
+ join media_files using(object_key)
+ where work_id=$1 and role=$2 and version=$3 and sha256=$4`,
+        [work, role, version, sha256],
+      )
+      if (!result.rows.length) return fail(res, 404)
+      const file = { sha256, bytes: Number(result.rows[0].bytes) }
+      const tag = '"' + sha256 + '"'
+      const cached = req.headers['if-none-match']
+        ?.split(',')
+        .some((t) => ['*', tag, 'W/' + tag].includes(t.trim()))
+      signal.throwIfAborted()
+      const stream =
+        cached || req.method === 'HEAD' ? undefined : await this.store.read(file, signal)
+      if (!stream) await this.store.verify(file, signal)
+      if (signal.aborted) {
+        stream?.destroy()
+        return
+      }
+      res.setHeader('ETag', tag)
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+      if (cached) return res.status(304).end()
+      res.setHeader('Content-Type', 'image/webp')
+      res.setHeader('Content-Length', file.bytes)
+      if (!stream) return res.end()
+      await pipeline(stream, res, { signal })
+    } catch (error) {
+      if (signal.aborted || res.destroyed) return
+      if (res.headersSent) return res.destroy()
+      return fail(res, error instanceof Missing || error instanceof IntegrityError ? 404 : 503)
+    }
+  }
+}
+
+@Module({})
+export class MediaModule {
+  static register(config: Config): DynamicModule {
+    return {
+      module: MediaModule,
+      imports: [OperationsModule.register(config)],
+      controllers: [MediaController],
+      providers: [{ provide: reader, useValue: new LocalStorage(config.media) }],
+    }
+  }
+}

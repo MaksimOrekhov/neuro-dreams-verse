@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { Client } from 'pg'
+import { owner } from './owner.mjs'
 
 const args = process.argv.slice(2)
 const json = args.includes('--json')
@@ -22,33 +21,7 @@ async function run() {
   const { live } = await import('../../app/src/content/live.ts')
   const { importCatalog } = await import('./catalog/import.mts')
   const { ImportError } = await import('./catalog/source.mts')
-  const env = process.env
-  const native = !['PGHOST', 'PGDATABASE', 'PGUSER', 'PGPORT', 'PGPASSWORD'].some((k) => k in env)
-  const config = native
-    ? {
-        host: '127.0.0.1',
-        port: 55479,
-        user: 'ndv_ci',
-        database: 'ndv',
-        password: readFileSync(new URL('../../.local/pg27/pwd', import.meta.url), 'utf8').trim(),
-      }
-    : {
-        host: env.PGHOST,
-        port: Number(env.PGPORT),
-        user: env.PGUSER,
-        database: env.PGDATABASE,
-        password: env.PGPASSWORD,
-      }
-  if (
-    config.host !== '127.0.0.1' ||
-    config.database !== 'ndv' ||
-    !config.port ||
-    !config.password ||
-    !config.user ||
-    config.user.endsWith('_runtime')
-  )
-    throw Error('target')
-  const client = new Client({ ...config, connectionTimeoutMillis: 3000 })
+  const { client } = owner()
   try {
     await client.connect()
     const report = await importCatalog(client, live, { apply: args.includes('--apply'), expect })

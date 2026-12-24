@@ -16,6 +16,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/media/v1/{name}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['getMedia']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head: operations['headMedia']
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -172,6 +188,266 @@ export interface operations {
         content: {
           'application/json': components['schemas']['ApiError']
         }
+      }
+    }
+  }
+  getMedia: {
+    parameters: {
+      query?: never
+      header?: {
+        'If-None-Match'?: string
+      }
+      path: {
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Verified immutable WebP */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          'Content-Length'?: number
+          'Content-Type'?: 'image/webp'
+          [name: string]: unknown
+        }
+        content: {
+          'image/webp': string
+        }
+      }
+      /** @description Verified variant unchanged */
+      304: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+    }
+  }
+  headMedia: {
+    parameters: {
+      query?: never
+      header?: {
+        'If-None-Match'?: string
+      }
+      path: {
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Verified immutable WebP */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          'Content-Length'?: number
+          'Content-Type'?: 'image/webp'
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Verified variant unchanged */
+      304: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
       }
     }
   }

@@ -1,3 +1,4 @@
+import { mediaPath, pattern } from '../dist/media/url.js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import openapiTS, { astToString } from 'openapi-typescript'
@@ -43,6 +44,44 @@ for (const { path, method, operationId, description, query, response } of public
     responses: {
       200: { description, headers, content: { 'application/json': { schema: schema(response) } } },
       ...errors,
+    },
+  }
+}
+const validators = {
+  ...headers,
+  ETag: { schema: { type: 'string' } },
+  'Cache-Control': { schema: { type: 'string' } },
+  'X-Content-Type-Options': { schema: { type: 'string', enum: ['nosniff'] } },
+}
+const media = {}
+document.paths[mediaPath + '{name}'] = media
+for (const method of ['get', 'head']) {
+  const head = method === 'head'
+  media[method] = {
+    operationId: method + 'Media',
+    parameters: [
+      { name: 'name', in: 'path', required: true, schema: { type: 'string', pattern } },
+      { name: 'If-None-Match', in: 'header', schema: { type: 'string' } },
+    ],
+    responses: {
+      ...Object.fromEntries(
+        Object.entries(errors).map(([status, value]) => [
+          status,
+          head ? { description: value.description, headers } : value,
+        ]),
+      ),
+      200: {
+        description: 'Verified immutable WebP',
+        headers: {
+          ...validators,
+          'Content-Length': { schema: { type: 'integer' } },
+          'Content-Type': { schema: { type: 'string', enum: ['image/webp'] } },
+        },
+        ...(!head && {
+          content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } },
+        }),
+      },
+      304: { description: 'Verified variant unchanged', headers: validators },
     },
   }
 }

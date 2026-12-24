@@ -83,7 +83,7 @@ Fractional numbers, nonfinite values, unsafe integers and negative zero are reje
 
 ## Recovery and media boundary
 
-The snapshot is active locally only after verification against app/public. **source_verified** does not certify a separate storage volume. No file is copied by the importer. NDV-029 must verify bytes in its own adapter before serving any media. For each URL the final pass repeats component-level symlink checks, checks file type and length, opens with O_NOFOLLOW where supported, compares the descriptor's device, inode and size, and reads actual bytes for SHA-256. A changed, missing or linked file fails the command with a sanitized error and no source_verified result. Restore trusted bytes before retrying.
+The snapshot is active locally only after verification against app/public. **source_verified** does not certify a separate storage volume. No file is copied by the importer. Run [media:sync](media-storage.md) separately. Its adapter verifies the final bytes before publication. For each URL the final pass repeats component-level symlink checks, checks file type and length, opens with O_NOFOLLOW where supported, compares the descriptor's device, inode and size, and reads actual bytes for SHA-256. A changed, missing or linked file fails the command with a sanitized error and no source_verified result. Restore trusted bytes before retrying.
 
 PostgreSQL locks cannot freeze the filesystem. An ancestor may change during traversal, and a checked file may change while later files are still being checked or before commit. Keep the public tree stable. NDV-029 must verify immutable storage independently. No claim of atomic filesystem verification is made.
 

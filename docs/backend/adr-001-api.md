@@ -23,7 +23,8 @@ The application service that owns a command opens one transaction and passes a s
 ## HTTP surface
 
 - GET /health/live returns 200 with status alive while the process can respond. No storage dependency.
-- GET /health/ready returns 200 with status ready after a PostgreSQL query confirms bootstrap version 1 and the media directory has read, write and traversal access. It returns 503 during an outage and recovers on the next successful probe. [NDV-027](database.md) also requires exact migration hashes and readable catalog relations. Only the migration service receives owner credentials.
+- GET /health/ready returns 200 with status ready after a PostgreSQL query confirms bootstrap version 1 and the media directory has read and traversal access (read-only API mount). It returns 503 during an outage and recovers on the next successful probe. [NDV-027](database.md) also requires exact migration hashes and readable catalog relations. Only the migration service receives owner credentials.
+- [GET and HEAD /media/v1/{name}](media-storage.md) are the binary operations in the same generated contract. Only published versions are accessible.
 - GET /api/v1/capabilities returns version v1 and maxJsonBytes. It accepts no query fields. This describes the local HTTP API, independently of the Studio CLI protocol.
 - Added optional fields may stay in v1. Breaking changes require a new version and an explicit client migration. Do not expose private operations in PublicApiModule.
 
