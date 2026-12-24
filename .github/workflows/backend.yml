@@ -56,6 +56,7 @@ jobs:
           PGDATABASE: ndv_test
           PGUSER: ndv_ci
           PGPASSWORD: disposable-ci
+          NDV_RUNTIME_PASSWORD: disposable-runtime-ci
           NDV_MEDIA_ROOT: ${{ runner.temp }}/ndv-media
         run: |
           mkdir -p "$NDV_MEDIA_ROOT"

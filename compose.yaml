@@ -5,12 +5,12 @@ x-server: &server
     context: .
     target: server
   init: true
-  environment:
+  environment: &connection
     PGHOST: db
     PGPORT: "5432"
     PGDATABASE: ndv
-    PGUSER: ndv
-    PGPASSWORD: ${NDV_DB_PASSWORD:?Run node scripts/init-local.mjs or set NDV_DB_PASSWORD}
+    PGUSER: ndv_runtime
+    PGPASSWORD: ${NDV_RUNTIME_PASSWORD:?Generate a separate NDV_RUNTIME_PASSWORD}
     NDV_MEDIA_ROOT: /data/media
     NDV_WEB_PORT: "${NDV_WEB_PORT:-5173}"
     NDV_BIND: 0.0.0.0
@@ -38,6 +38,11 @@ services:
 
   migrate:
     <<: *server
+    environment:
+      <<: *connection
+      PGUSER: ndv
+      PGPASSWORD: ${NDV_DB_PASSWORD:?Missing migration credential}
+      NDV_RUNTIME_PASSWORD: ${NDV_RUNTIME_PASSWORD:?Missing API credential}
     depends_on:
       db:
         condition: service_healthy

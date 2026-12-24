@@ -1,26 +1,17 @@
-import { assertReady, database, settings } from './bootstrap'
+import { database, settings } from './bootstrap'
+import { migrate } from './db/migrate'
 
-async function migrate() {
-  const pool = database()
+async function start() {
+  const config = settings()
+  const password = process.env.NDV_RUNTIME_PASSWORD
+  if (!password || password === config.database.password)
+    throw Error('Missing separate runtime password')
+  const pool = database({ ...config, database: { ...config.database, query_timeout: 60000 } })
   try {
     const client = await pool.connect()
     try {
-      await client.query('BEGIN')
-      await client.query('SELECT pg_advisory_xact_lock(25001)')
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS ndv_bootstrap (
-          singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
-          version integer NOT NULL,
-          initialized_at timestamptz NOT NULL DEFAULT now()
-        )
-      `)
-      await client.query('INSERT INTO ndv_bootstrap(version) VALUES (1) ON CONFLICT DO NOTHING')
-      await assertReady(client, settings().media)
-      await client.query('COMMIT')
-      console.log('Local storage ready at bootstrap version 1')
-    } catch (error) {
-      await client.query('ROLLBACK')
-      throw error
+      await migrate(client, config.media, password)
+      console.log('Catalog schema ready')
     } finally {
       client.release()
     }
@@ -29,11 +20,11 @@ async function migrate() {
   }
 }
 
-migrate().catch((error) => {
+start().catch((error) => {
   const reason =
     error.code === '28P01'
       ? 'Check the password used to initialize this volume.'
-      : error.message?.startsWith('Incompatible bootstrap')
+      : error.message?.startsWith('Incompatible')
         ? error.message
         : 'Check PostgreSQL, volume compatibility and media directory permissions.'
   console.error('Local migration failed.', reason)

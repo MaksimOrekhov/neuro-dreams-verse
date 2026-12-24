@@ -22,7 +22,7 @@ await new Promise((resolve) => probe.close(resolve))
 const url = 'http://127.0.0.1:' + port
 const env = { ...process.env, NDV_WEB_PORT: String(port) }
 for (const name of Object.keys(env)) {
-  if (name.startsWith('COMPOSE_') || name === 'NDV_DB_PASSWORD') delete env[name]
+  if (name.startsWith('COMPOSE_') || name === 'NDV_DB_PASSWORD' || name === 'NDV_RUNTIME_PASSWORD') delete env[name]
 }
 function compose(...args) {
   return execFileSync('docker', ['compose', '-p', project, '-f', 'compose.yaml', ...args], {
@@ -85,6 +85,8 @@ try {
   execFileSync(process.execPath, ['scripts/init-local.mjs'], { cwd: directory })
   compose('config', '--quiet')
   const config = JSON.parse(compose('config', '--format', 'json'))
+  assert.notEqual(config.services.api.environment.PGPASSWORD, config.services.db.environment.POSTGRES_PASSWORD)
+  assert.equal(config.services.api.environment.PGUSER, 'ndv_runtime')
   for (const service of ['db', 'api', 'migrate'])
     assert.equal(config.services[service].ports?.length ?? 0, 0)
   for (const name of Object.values(config.volumes)) assert.ok(name.name.startsWith(project + '_'))
@@ -119,6 +121,7 @@ try {
   console.log('Private files excluded and volume names isolated')
   console.log(api('npm', 'run', 'build'))
   console.log(api('npm', 'test'))
+  sql("INSERT INTO themes(id) VALUES ('Smoke')")
   sql('CREATE TABLE ndv_test (id integer PRIMARY KEY); INSERT INTO ndv_test VALUES (25)')
   api('sh', '-c', 'echo persisted > /data/media/smoke')
   const browser = await chromium.launch()
@@ -145,6 +148,7 @@ try {
   console.log('Nest watcher passed')
   compose('down')
   up()
+  assert.equal(sql("SELECT id FROM themes WHERE id='Smoke'"), 'Smoke')
   assert.equal(sql('SELECT id FROM ndv_test'), '25')
   assert.equal(api('cat', '/data/media/smoke'), 'persisted')
   sql('UPDATE ndv_bootstrap SET version = 999')
