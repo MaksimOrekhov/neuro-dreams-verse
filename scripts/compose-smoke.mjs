@@ -84,12 +84,35 @@ try {
   assert.throws(() => compose('config', '--quiet'), /Command failed/)
   execFileSync(process.execPath, ['scripts/init-local.mjs'], { cwd: directory })
   compose('config', '--quiet')
+  const config = JSON.parse(compose('config', '--format', 'json'))
+  for (const service of ['db', 'api', 'migrate'])
+    assert.equal(config.services[service].ports?.length ?? 0, 0)
+  for (const name of Object.values(config.volumes)) assert.ok(name.name.startsWith(project + '_'))
+  // These must not travel into either image, even under allowed parent directories.
+  for (const component of ['app', 'server']) {
+    for (const file of ['.env', 'example.dump', 'uploads/source.png', 'node_modules/host-only']) {
+      const path = join(directory, component, file)
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, 'test fixture')
+    }
+  }
   started = true
   up()
   console.log('Stack healthy on an isolated project with spaces and Unicode in the path')
   await waitForStatus('/health/ready', 'ready')
   assert.equal(compose('port', 'web', '5173'), '127.0.0.1:' + port)
   assert.equal(sql('SELECT version FROM ndv_bootstrap'), '1')
+  for (const service of ['api', 'web']) {
+    compose(
+      'exec',
+      '-T',
+      service,
+      'sh',
+      '-c',
+      'test ! -e .env && test ! -e example.dump && test ! -e uploads/source.png && test ! -e node_modules/host-only',
+    )
+  }
+  console.log('Private files excluded and volume names isolated')
   console.log(api('npm', 'run', 'build'))
   console.log(api('npm', 'test'))
   sql('CREATE TABLE ndv_test (id integer PRIMARY KEY); INSERT INTO ndv_test VALUES (25)')
@@ -124,6 +147,7 @@ try {
   assert.equal((await fetch(url + '/health/ready')).status, 503)
   compose('down')
   assert.throws(up, /Command failed/)
+  assert.match(compose('logs', 'migrate'), /Incompatible bootstrap version/)
   assert.equal(sql('SELECT version FROM ndv_bootstrap'), '999')
   console.log('Restart persistence and incompatible volume checks passed')
 } catch (error) {

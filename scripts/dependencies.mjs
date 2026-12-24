@@ -4,6 +4,10 @@ import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { spawn, execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 
+// Never clean a developer's host node_modules if this entrypoint is invoked by mistake.
+if (import.meta.filename !== '/dependencies.mjs' || process.cwd() !== '/workspace') {
+  throw Error('This entrypoint runs only inside the local development image.')
+}
 const stamp = 'node_modules/.ndv-install'
 const key = createHash('sha256')
   .update(process.version + process.arch)
