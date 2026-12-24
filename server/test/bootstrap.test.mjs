@@ -1,0 +1,28 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+import { assertReady, settings } from '../src/bootstrap.ts'
+
+const env = {
+  PGHOST: 'db',
+  PGDATABASE: 'ndv',
+  PGUSER: 'ndv',
+  PGPORT: '5432',
+  PGPASSWORD: 'fixture',
+  NDV_MEDIA_ROOT: tmpdir(),
+}
+test('settings require explicit PostgreSQL credentials and a media root', () => {
+  assert.equal(settings(env).database.port, 5432)
+  for (const key of Object.keys(env)) {
+    assert.throws(() => settings({ ...env, [key]: '' }), new RegExp(key))
+  }
+  assert.throws(() => settings({ ...env, PGPORT: '0' }), /PGPORT/)
+  assert.throws(() => settings({ ...env, NDV_MEDIA_ROOT: './media' }), /absolute/)
+})
+test('readiness requires compatible storage', async () => {
+  const result = (rows) => ({ query: async () => ({ rows }) })
+  await assertReady(result([{ version: 1 }]), tmpdir())
+  await assert.rejects(assertReady(result([]), tmpdir()), /Incompatible/)
+  await assert.rejects(assertReady(result([{ version: 2 }]), tmpdir()), /Incompatible/)
+  await assert.rejects(assertReady(result([{ version: 1 }]), import.meta.filename), /directory/)
+})

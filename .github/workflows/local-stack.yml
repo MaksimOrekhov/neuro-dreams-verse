@@ -1,0 +1,39 @@
+name: Local Docker stack
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'compose*.yaml'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.env.example'
+      - 'scripts/**'
+      - 'app/vite.config.ts'
+      - 'app/package*.json'
+      - '.github/workflows/local-stack.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - name: Install browser for the real Vite HMR check
+        working-directory: app
+        run: |
+          npm ci --no-fund
+          npm exec -- playwright install --only-shell chromium
+      - name: Exercise disposable Compose project
+        run: |
+          docker compose version
+          node scripts/compose-smoke.mjs

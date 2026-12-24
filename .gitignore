@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+/compose.override.y*ml
+/server/node_modules/
+/server/dist/
+/server/coverage/
+/server/*.tsbuildinfo
+/server/.local/
+/server/uploads/
+/.local/
+/backups/
+*.dump
