@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "draft": {
+    "key": "garden",
+    "title": "Garden Birds",
+    "theme": "Nature",
+    "description": "An afternoon in the garden.",
+    "swatches": ["#308744", "#ccddaa"],
+    "publishedAt": "2026-12-24",
+    "cover": "s1",
+    "works": [
+      {
+        "key": "s1",
+        "scene": 1,
+        "title": "Blue Finch",
+        "alt": "Blue bird in a tree",
+        "portrait": [0.5, 0.25],
+        "landscape": [0.5, 0.42],
+        "tags": ["bird"],
+        "hair": "Black",
+        "light": "Soft",
+        "palette": ["Blue"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "one",
+      "scenes": [1],
+      "expected": { "slug": "garden-birds", "members": [10002], "number": 6 }
+    },
+    {
+      "name": "four",
+      "scenes": [1, 2, 3, 4],
+      "expected": { "members": [10002, 10003, 10004, 10005] }
+    },
+    {
+      "name": "subset",
+      "scenes": [4, 1],
+      "reuse": "four",
+      "expected": { "members": [10005, 10002] }
+    },
+    {
+      "name": "ten",
+      "scenes": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "expected": {
+        "members": [10002, 10003, 10004, 10005, 10006, 10007, 10008, 10009, 10010, 10011]
+      }
+    },
+    { "name": "missing", "scenes": [1, 11], "error": "MISSING_FILE" },
+    { "name": "duplicate", "scenes": [1, 1], "error": "DUPLICATE_SCENE" },
+    { "name": "private", "scenes": [1], "draftPatch": { "seed": 123 }, "error": "UNSAFE_METADATA" },
+    { "name": "version", "scenes": [1], "version": 2, "error": "UNSUPPORTED_VERSION" },
+    { "name": "format", "scenes": [1], "file": "scene-01.jpg", "error": "UNSUPPORTED_SOURCE" }
+  ]
+}

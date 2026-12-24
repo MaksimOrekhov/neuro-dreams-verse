@@ -3,29 +3,9 @@ import { crc32 } from 'node:zlib'
 import { openPromise } from 'yauzl'
 import { prepare } from './prepare.mjs'
 
+import { fields, safeText } from '../src/content/editorial.ts'
 function check(ok, reason) {
   if (!ok) throw Error(reason)
-}
-function fields(item, names) {
-  const keys = names.split(' ')
-  check(
-    item &&
-      typeof item === 'object' &&
-      !Array.isArray(item) &&
-      Object.keys(item).length === keys.length &&
-      keys.every((k) => Object.hasOwn(item, k)),
-    'Use only the required fields: ' + names,
-  )
-}
-function safeText(value) {
-  check(
-    typeof value === 'string' &&
-      /^[A-Za-z0-9][A-Za-z0-9 .,!?'-]{0,299}$/.test(value) &&
-      !/prompt|seed|workflow|comfyui|private|reward|patreon|credential|secret|password|token|bearer|api[ -]?key|github[ -]?pat|https?|localhost|www\.|\.\.|\d+\.\d+\.\d+\.\d+|[a-z0-9]{28}/i.test(
-        value,
-      ),
-    'Unsafe public text. Use short English editorial text only.',
-  )
 }
 export function validateSelection(plan) {
   fields(plan, 'slug number title description theme publishedAt swatches cover works')

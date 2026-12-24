@@ -1,0 +1,150 @@
+import { execFileSync } from 'node:child_process'
+import { readFile, writeFile, rename } from 'node:fs/promises'
+import { join } from 'node:path'
+import { manifest } from '../src/content/manifest.ts'
+import { fields, safeText } from '../src/content/editorial.ts'
+import { validateSelection } from './selection.mjs'
+
+export function reject(
+  code,
+  field = 'request',
+  scene = null,
+  retryable = false,
+  remediation = 'Revise the indicated field and prepare again.',
+) {
+  throw Object.assign(Error(code), { detail: { code, field, scene, retryable, remediation } })
+}
+export function git(root, ...args) {
+  return execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
+}
+// Read removed editions from the checked-out history, including manual withdrawals.
+export function history(root, ref = 'HEAD') {
+  if (git(root, 'rev-parse', '--is-shallow-repository') !== 'false')
+    reject('FULL_HISTORY_REQUIRED', 'checkout', null, false, 'Use a full clone.')
+  const path = 'app/src/content/published.json'
+  const commits = git(root, 'log', '--format=%H', '--diff-filter=AM', ref, '--', ':/' + path)
+  return commits
+    ? commits.split(/\s+/).flatMap((sha) => JSON.parse(git(root, 'show', sha + ':' + path)))
+    : []
+}
+function slug(title) {
+  safeText(title)
+  const value = title
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .slice(0, 60)
+    .replace(/-$/, '')
+  if (!/^[a-z]/.test(value) || /^(con|prn|aux|nul|com\d|lpt\d)$/.test(value))
+    reject('INVALID_SLUG', 'title')
+  return value
+}
+function point(pair, key, scene) {
+  if (
+    !Array.isArray(pair) ||
+    pair.length !== 2 ||
+    !pair.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)
+  )
+    reject('INVALID_FOCUS', key, scene)
+  return pair.map((v) => Math.round(v * 100) + '%').join(' ')
+}
+export async function assign(folder, draft, entries, past) {
+  fields(draft, 'key title description theme publishedAt swatches cover works')
+  const keyOK = (k) => typeof k === 'string' && /^[a-zA-Z0-9_-]{1,96}$/.test(k)
+  if (!keyOK(draft.key) || !Array.isArray(draft.works) || !draft.works.length)
+    reject('INVALID_DRAFT', 'works')
+  const path = join(folder, 'assignment.json')
+  let state = await readFile(path, 'utf8')
+    .then(JSON.parse)
+    .catch((e) => {
+      if (e.code !== 'ENOENT') throw e
+    })
+  const all = [...past, ...entries]
+  const releases = [...manifest.releases, ...all.map((e) => e.release)]
+  const existing = [...manifest.works, ...all.flatMap((e) => e.works)]
+  const current = entries.find((e) => e.release.slug === state?.slug)
+  if (!state)
+    state = {
+      key: draft.key,
+      slug: slug(draft.title),
+      number: 1 + Math.max(...releases.map((r) => r.number)),
+      items: [],
+    }
+  if (state.key !== draft.key) reject('DRAFT_CONFLICT', 'key')
+  const collision = (field, scene) =>
+    reject(
+      'IDENTITY_CONFLICT',
+      field,
+      scene,
+      false,
+      'Skip an existing release or prepare a new draft in a fresh workspace.',
+    )
+  if (!current && releases.some((r) => r.slug === state.slug || r.number === state.number))
+    collision('release')
+  let id = Math.max(10000, ...existing.map((w) => w.id), ...state.items.map((w) => w.id))
+  const keys = new Set(),
+    scenes = new Set(),
+    slugs = new Set()
+  const works = draft.works.map((w) => {
+    fields(w, 'key scene title alt portrait landscape tags palette hair light')
+    const { key, scene, title, alt, tags, palette, hair, light } = w
+    if (!Number.isSafeInteger(scene) || scene < 1 || !keyOK(key)) reject('INVALID_SCENE', 'scene')
+    if (keys.has(key) || scenes.has(scene)) reject('DUPLICATE_SCENE', 'scene', scene)
+    keys.add(key)
+    scenes.add(scene)
+    let item = state.items.find((i) => i.key === key)
+    if (!item) {
+      item = { key, id: ++id, slug: slug(title) }
+      state.items.push(item)
+    }
+    if (
+      slugs.has(item.slug) ||
+      state.items.some((i) => i.key !== key && (i.slug === item.slug || i.id === item.id)) ||
+      existing.some(
+        (i) =>
+          (i.slug === item.slug || i.id === item.id) &&
+          !current?.works.some((c) => c.id === i.id && c.slug === i.slug),
+      )
+    )
+      collision('title', scene)
+    slugs.add(item.slug)
+    return {
+      scene,
+      id: item.id,
+      slug: item.slug,
+      title,
+      alt,
+      portrait: point(w.portrait, 'portrait', scene),
+      landscape: point(w.landscape, 'landscape', scene),
+      tags,
+      palette,
+      hair,
+      light,
+    }
+  })
+  const { title, description, theme, publishedAt, swatches } = draft
+  const cover = works[draft.works.findIndex((w) => w.key === draft.cover)]?.id
+  if (!cover) reject('INVALID_COVER', 'cover')
+  const plan = {
+    slug: state.slug,
+    number: state.number,
+    title,
+    description,
+    theme,
+    publishedAt,
+    swatches,
+    cover,
+    works,
+  }
+  validateSelection(plan)
+  return {
+    plan,
+    save: async () => {
+      await writeFile(path + '.tmp', JSON.stringify(state), { mode: 0o600 })
+      await rename(path + '.tmp', path)
+    },
+  }
+}

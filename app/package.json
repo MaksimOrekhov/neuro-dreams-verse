@@ -16,6 +16,7 @@
     "check": "npm run lint && npm run format:check && npm test && npm run build && npm run test:e2e",
     "dev": "vite",
     "preview": "vite preview",
+    "studio": "node --experimental-strip-types scripts/studio.mjs",
     "release": "node --experimental-strip-types scripts/release.mjs"
   },
   "dependencies": {
