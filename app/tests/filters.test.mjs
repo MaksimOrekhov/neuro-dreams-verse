@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { artworks } from '../src/catalog.ts'
+import { buildCatalog } from '../src/catalog.ts'
+import { manifest } from '../src/content/manifest.ts'
+const { artworks } = buildCatalog(manifest)
 import { results, defaults, encodeCriteria, readCriteria } from '../src/filters.ts'
 test('combine palette alternatives and intersect with other attributes', () => {
   const filters = { ...defaults(), palette: ['Violet', 'Red'], hair: 'Black' }

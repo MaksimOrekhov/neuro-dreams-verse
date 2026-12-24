@@ -1,3 +1,4 @@
+import { afterMoonveil } from './helpers'
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { button } from './helpers'
@@ -56,7 +57,8 @@ test('cropping, zoom, reset and decoded JPG and WebP downloads', async ({ page }
 test('an image failure clears stale pixels and retry restores export @critical', async ({
   page,
 }) => {
-  await page.route('**/art7-v1-preview.webp', (route) => route.abort())
+  for (const role of ['thumb', 'preview'] as const)
+    await page.route('**/' + afterMoonveil().variants[role].url.slice(2), (route) => route.abort())
   await page.goto('./#/wallpapers?art=moonveil')
   const canvas = page.locator('dialog canvas')
   await expect(canvas).toHaveAttribute('width', /^[1-9]\d*$/)
@@ -65,7 +67,12 @@ test('an image failure clears stale pixels and retry restores export @critical',
   await expect(canvas).toHaveAttribute('width', '0')
   await expect(page.locator('dialog .primary')).toBeDisabled()
   await button(page, 'Retry').click()
+  const size = afterMoonveil().size
   await expect(canvas).toHaveAttribute('width', /^[1-9]\d*$/)
-  await expect(page.locator('dialog .primary')).toContainText('285 × 617')
+  await expect(page.locator('dialog .primary')).toContainText(
+    Math.round(Math.min(size.width, (size.height * 9) / 19.5)) +
+      ' × ' +
+      Math.round(Math.min(size.height, (size.width * 19.5) / 9)),
+  )
   await expect(page.locator('dialog .primary')).toBeEnabled()
 })

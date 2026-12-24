@@ -9,10 +9,11 @@ test('collection covers, related work and scoped discovery', async (t) => {
   })
   t.after(() => server.close())
   const { volumes, searchVolumes } = await server.ssrLoadModule('/src/collections.ts')
-  assert.equal(volumes.length, 4)
+  const { live } = await server.ssrLoadModule('/src/content/live.ts')
+  assert.equal(volumes.length, live.releases.length)
   for (const v of volumes) {
     assert.ok(v.works.includes(v.cover))
-    assert.ok(v.related.length && v.related.every((w) => w.theme !== v.name))
+    assert.ok(v.related.length && v.related.every((w) => !v.works.includes(w)))
     assert.deepEqual(
       searchVolumes(v.cover.name).map((match) => match.name),
       [v.name],

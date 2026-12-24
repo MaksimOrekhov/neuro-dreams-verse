@@ -8,3 +8,5 @@ e2e/snapshots
 coverage
 *.local
 *.md
+
+.e2e-local
