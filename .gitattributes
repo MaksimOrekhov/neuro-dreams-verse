@@ -3,3 +3,4 @@ app/** text=auto eol=lf
 app/**/*.png binary
 app/**/*.webp binary
 .github/workflows/*.yml text eol=lf
+server/** text=auto eol=lf

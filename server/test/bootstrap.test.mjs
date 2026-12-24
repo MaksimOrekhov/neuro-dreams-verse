@@ -1,3 +1,4 @@
+import { hashes } from '../src/db/plan.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
@@ -20,7 +21,13 @@ test('settings require explicit PostgreSQL credentials and a media root', () => 
   assert.throws(() => settings({ ...env, NDV_MEDIA_ROOT: './media' }), /absolute/)
 })
 test('readiness requires compatible storage', async () => {
-  const result = (rows) => ({ query: async () => ({ rows }) })
+  const result = (rows) => ({
+    query: async (query) => ({
+      rows: query.includes('ndv_migrations')
+        ? hashes.map((hash, i) => ({ version: i + 1, hash }))
+        : rows,
+    }),
+  })
   await assertReady(result([{ version: 1 }]), tmpdir())
   await assert.rejects(assertReady(result([]), tmpdir()), /Incompatible/)
   await assert.rejects(assertReady(result([{ version: 2 }]), tmpdir()), /Incompatible/)

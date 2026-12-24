@@ -1,4 +1,6 @@
-# Local Docker development · NDV-025
+# Local development
+
+For Windows without Docker see [native PostgreSQL and catalog migrations](database.md). Docker is optional for development.
 
 This is a development stack for Linux containers. It keeps GitHub Pages, Studio and the production catalog unchanged. The gallery still reads its bundled manifest. NestJS serves health checks and [API capabilities](http://127.0.0.1:5173/api/v1/capabilities). See [ADR 001](adr-001-api.md) for the public contract and backend testing. Catalog access follows in #42 and #43.
 
@@ -11,15 +13,17 @@ node scripts/init-local.mjs
 docker compose up --build --wait --wait-timeout 180
 ```
 
-The first command copies .env.example to .env and fills a 32-byte random local password. It refuses to overwrite an existing file. If you already copied the template, fill NDV_DB_PASSWORD with a unique random password from a password manager. Keep .env private. Do not paste expanded Compose configuration or credentials into reports. No cloud account is required. The initial build downloads public images and npm dependencies.
+The first command copies .env.example to .env and generates two independent 32-byte random local passwords. It refuses to overwrite an existing file. If you already copied the template, fill NDV_DB_PASSWORD with a unique random password from a password manager. Keep .env private. Do not paste expanded Compose configuration or credentials into reports. No cloud account is required. The initial build downloads public images and npm dependencies.
 
 Open [the gallery](http://127.0.0.1:5173/) and [readiness](http://127.0.0.1:5173/health/ready). Expect a JSON status of ready. The [live probe](http://127.0.0.1:5173/health/live) reports alive independently of storage. The UI proxies /health and /api to the internal API. The only published port is the loopback web port.
 
+For an existing NDV-025/026 volume keep the original NDV_DB_PASSWORD. Add NDV_RUNTIME_PASSWORD to the private .env with a **different** random 64-character hex value before upgrading. Fresh setups generate both. Back up the database and media first.
+
 ## Runtime
 
-1. PostgreSQL 17 checks TCP availability with pg_isready. The development account initializes an isolated cluster. Domain migrations and separate role privileges follow in #39.
-2. The one-shot migrate service checks the local media directory and establishes an idempotent infrastructure version marker under a transaction lock. A successful exit is expected. This marker is separate from the future domain schema.
-3. NestJS waits for migration success. Its readiness probe checks the database marker and read/write access to the media directory. Liveness remains available when readiness fails.
+1. PostgreSQL 17 checks TCP availability with pg_isready. The development account initializes an isolated cluster.
+2. The one-shot migrate service as ndv applies reviewed catalog SQL under a transaction lock and provisions ndv_runtime. Rebuild after migration changes.
+3. NestJS as ndv_runtime waits for migration success. Readiness verifies bootstrap, migration history, catalog access and the media directory. Liveness remains independent.
 4. Vite waits for readiness. Compose waits for Vite and the proxied API. A running process alone does not satisfy startup.
 
 Named volumes pgdata and media retain state. The independent server_deps and web_deps volumes use Linux dependencies from npm ci, refreshed on lockfile, package or runtime changes. Source mounts are read-only to the containers. Edits under app/src use Vue HMR and server/src changes restart Nest via tsx watch. Polling supports Docker Desktop bind mounts. Re-run the startup command after changing dependencies, configuration or public assets. Never store private material under app/public.
@@ -70,11 +74,16 @@ $env:PGHOST = '127.0.0.1'
 $env:PGPORT = '55432'
 $env:PGUSER = 'ndv'
 $env:PGDATABASE = 'ndv'
+$env:NDV_RUNTIME_PASSWORD = (Get-Content .env | Where-Object { $_ -match '^NDV_RUNTIME_PASSWORD=' }) -replace '^NDV_RUNTIME_PASSWORD=', ''
 $env:PGPASSWORD = (Get-Content .env | Where-Object { $_ -match '^NDV_DB_PASSWORD=' }) -replace '^NDV_DB_PASSWORD=', ''
 $env:NDV_MEDIA_ROOT = (New-Item -ItemType Directory -Force .local/media).FullName
 Set-Location server
 npm ci
 npm run migrate
+if ($LASTEXITCODE) { throw 'Migration failed' }
+$env:PGUSER = 'ndv_runtime'
+$env:PGPASSWORD = $env:NDV_RUNTIME_PASSWORD
+Remove-Item Env:NDV_RUNTIME_PASSWORD
 npm run dev
 ```
 

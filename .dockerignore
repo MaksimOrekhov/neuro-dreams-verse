@@ -1,6 +1,8 @@
 **
 !Dockerfile
 !scripts/dependencies.mjs
+!server/drizzle/*.sql
+!server/drizzle/meta/_journal.json
 !server/package.json
 !server/package-lock.json
 !server/tsconfig.json

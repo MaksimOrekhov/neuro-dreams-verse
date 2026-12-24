@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 const template = readFileSync(new URL('../.env.example', import.meta.url), 'utf8')
 const env = template.replace(
-  /^NDV_DB_PASSWORD=(?=\r?$)/m,
-  'NDV_DB_PASSWORD=' + randomBytes(32).toString('hex'),
+  /^(NDV_DB_PASSWORD|NDV_RUNTIME_PASSWORD)=(?=\r?$)/gm,
+  (key) => key + randomBytes(32).toString('hex'),
 )
 if (env === template) throw Error('Missing NDV_DB_PASSWORD placeholder')
 try {

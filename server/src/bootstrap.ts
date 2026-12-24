@@ -1,3 +1,4 @@
+import { hashes } from './db/plan'
 import { Pool } from 'pg'
 import { access, constants, stat } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
@@ -41,12 +42,21 @@ export function database(config = settings()) {
   return pool
 }
 
-// The infrastructure marker is independent of future Drizzle domain migrations.
+// The infrastructure marker is independent of Drizzle domain migrations.
 export async function assertReady(pool: Pick<Pool, 'query'>, media: string) {
   const { rows } = await pool.query('SELECT version FROM ndv_bootstrap')
   if (rows.length !== 1 || rows[0].version !== 1) {
     throw Error('Incompatible bootstrap version. Check the PostgreSQL volume and migration logs.')
   }
+  const journal = await pool.query(
+    'SELECT version,hash FROM public.ndv_migrations ORDER BY version',
+  )
+  if (
+    journal.rows.length !== hashes.length ||
+    journal.rows.some((row, i) => row.version !== i + 1 || row.hash !== hashes[i])
+  )
+    throw Error('Incompatible catalog migration history')
+  await pool.query('SELECT w.id,r.id FROM public.works w, public.releases r LIMIT 0')
   if (!(await stat(media)).isDirectory()) throw Error('Invalid media directory')
   await access(media, constants.R_OK | constants.W_OK | constants.X_OK)
 }
