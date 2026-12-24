@@ -58,11 +58,16 @@ for (const n of process.argv.slice(2).length
           ['edit', 'applied'],
         ]) {
           if (phase === 'edit') data.works[0].title = 'Revised title'
+          let lockedAt,
+            lockMs = 0
           const timings = {}
           const measured = {
             query: async (sql, params) => {
               const t = performance.now()
               const r = await client.query(sql, params)
+              if (sql.includes('pg_advisory_xact_lock(25001)')) lockedAt = performance.now()
+              if (lockedAt && (sql === 'commit' || sql === 'rollback'))
+                lockMs = performance.now() - lockedAt
               const op = sql.trim().slice(0, 35)
               timings[op] = (timings[op] ?? 0) + performance.now() - t
               return r
@@ -80,6 +85,7 @@ for (const n of process.argv.slice(2).length
             JSON.stringify({
               n,
               phase,
+              lockMs,
               slowest: Object.entries(timings).sort((a, b) => b[1] - a[1])[0],
               ...metrics,
               rss: process.memoryUsage().rss,

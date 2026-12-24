@@ -1,10 +1,16 @@
-import type { PoolClient } from 'pg'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { createHash } from 'node:crypto'
 import type { Manifest } from '../../../app/src/content/schema.ts'
+import type { PoolClient } from 'pg'
+import { FieldError } from './storage.mts'
 import { hashes } from '../../src/db/plan.ts'
-import { inspect, hash, ImportError, verify, publicRoot } from './source.mts'
+import {
+  prepare,
+  inspectMedia,
+  recheckMedia,
+  hash,
+  ImportError,
+  verify,
+  publicRoot,
+} from './source.mts'
 import { plan } from './plan.mts'
 import { write } from './write.mts'
 import { fingerprint, order, readManifest, receipt, relations, type Query } from './snapshot.mts'
@@ -25,10 +31,19 @@ export async function importCatalog(client: PoolClient, input: Manifest, options
   }) as Query
   const mode = options.apply ? 'apply' : 'dry-run'
   const root = options.root ?? publicRoot
+  const validationStart = performance.now()
+  let prepared: Manifest
+  try {
+    prepared = prepare(input)
+  } catch (e) {
+    if (e instanceof FieldError) return e.report()
+    throw e
+  }
+  const validationMs = performance.now() - validationStart
   const initial = await receipt(query)
   const check = performance.now()
-  const source = await inspect(structuredClone(input), root)
-  let mediaMs = performance.now() - check
+  const source = await inspectMedia(prepared, root)
+  let mediaMs = validationMs + performance.now() - check
   const { data, digest } = source
   await query(options.apply ? 'begin' : 'begin isolation level repeatable read read only')
   try {
@@ -63,27 +78,25 @@ export async function importCatalog(client: PoolClient, input: Manifest, options
       conflicts.add('Unmanaged dataset or local edits. Use a separate import database')
     if (initial?.revision !== active?.revision && active?.digest !== digest)
       conflicts.add('Concurrent snapshot change. Review again')
-    if (options.expect && options.expect !== token) conflicts.add('Stale plan or source')
+    if (options.expect !== undefined && options.expect !== token)
+      conflicts.add('Stale plan or source')
     if (active && !summary.changes && digest !== active.digest)
       conflicts.add('Source bytes or receipt changed')
     let revision = active?.revision ?? null
     const canApply = !conflicts.size
     const changed = canApply && summary.changes > 0
     if (canApply && !changed && prior) verify(data, prior)
+    const layout = order(data)
     if (options.apply && changed) {
       await write(query, p, data)
-      const layout = order(data)
       verify(data, await readManifest(query, layout))
+    }
+    if (options.apply && canApply) {
       const recheck = performance.now()
-      for (const [url, file] of source.media) {
-        if (
-          createHash('sha256')
-            .update(await readFile(join(root, url)))
-            .digest('hex') !== file.sha256
-        )
-          throw new ImportError('Media changed during import')
-      }
+      recheckMedia(source.media, root)
       mediaMs += performance.now() - recheck
+    }
+    if (options.apply && changed) {
       await query('update catalog_revisions set active=false where active')
       revision = (
         await query<{ id: string }>(
@@ -114,7 +127,7 @@ export async function importCatalog(client: PoolClient, input: Manifest, options
       token,
       revision,
       validation: 'passed',
-      media: 'source_verified',
+      media: canApply ? 'source_verified' : 'unchecked',
       canApply,
       result: !canApply
         ? 'blocked'
