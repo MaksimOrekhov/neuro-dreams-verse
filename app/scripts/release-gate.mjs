@@ -49,11 +49,15 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     paths.some((p) => p === index || p.startsWith('app/public/releases/')) ||
     process.argv[3]
   ) {
+    if (git(root, 'status', '--porcelain', '--untracked-files=normal', '--', ':/'))
+      throw Error('Use an unmodified release checkout')
     const before = JSON.parse(git(root, 'show', base + ':' + index))
     const after = JSON.parse(await readFile('src/content/published.json', 'utf8'))
     const expected = process.argv[3]
       ? JSON.parse(await readFile(process.argv[3], 'utf8'))
       : undefined
+    if (expected && expected.base !== git(root, 'rev-parse', base))
+      throw Error('Stale approved base')
     const report = await gate(before, after, paths, 'public', history(root, base), expected)
     console.log(JSON.stringify({ revision: git(root, 'rev-parse', 'HEAD'), ...report }))
   }

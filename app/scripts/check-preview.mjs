@@ -1,3 +1,8 @@
+import { buildCatalog } from '../src/catalog.ts'
+import { buildVolumes } from '../src/collections.ts'
+import { manifest } from '../src/content/manifest.ts'
+import { combine } from '../src/content/live.ts'
+import { verifyRoutes } from './readback.mjs'
 import { chromium } from '@playwright/test'
 import { resolve, join } from 'node:path'
 import { mkdtemp, rm, writeFile, readFile, readdir } from 'node:fs/promises'
@@ -24,6 +29,37 @@ async function start(files, slug) {
   sessions.push(session)
   return session.info
 }
+async function checkPlacement(url, candidate) {
+  const catalog = buildCatalog(combine(manifest, [...entries, candidate]))
+  const volume = buildVolumes(catalog).find((v) => v.id === candidate.release.id)
+  const matches = async (selector, works) => {
+    const tiles = page.locator(selector + ' .tile')
+    await tiles.first().waitFor()
+    const actual = await tiles.evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute('aria-label')),
+    )
+    assert.deepEqual(
+      actual,
+      works.map((w) => w.theme + ' ' + w.title),
+    )
+  }
+  await page.goto(url + '#/home')
+  await matches('.home .releases', catalog.latest)
+  assert.deepEqual(
+    catalog.featured.map((w) => w.id),
+    manifest.home.featured.map((f) => f.work),
+  )
+  await page.goto(url + '#/collections')
+  const links = page.locator('.volumes a[href^="#/collections/"]')
+  await links.first().waitFor()
+  assert.deepEqual(
+    await links.evaluateAll((nodes) => nodes.map((a) => a.getAttribute('href'))),
+    catalog.releases.map((r) => '#/collections/' + r.slug),
+  )
+  await page.goto(url + '#/collections/' + volume.slug)
+  await matches('.related', volume.related)
+  await matches('article.catalog', volume.works)
+}
 async function shot(url) {
   await page.goto(url)
   await page.locator('article.catalog .tile').first().waitFor()
@@ -47,6 +83,7 @@ try {
   }
   const entry = entries.at(-1)
   const live = await start(dist, entry.release.slug)
+  await verifyRoutes(browser, live.url)
   const preview = await start(
     await previewFiles({ root, entries, result: { entry, stage: resolve('public') } }),
     entry.release.slug,
@@ -70,6 +107,8 @@ try {
     await writeFile(source, await zip(count, undefined, large))
     const result = await review(work, source)
     const info = await start(await previewFiles({ root, entries, result }), plan.slug)
+    await verifyRoutes(browser, info.url, [result.entry])
+    await checkPlacement(info.url, result.entry)
     const w = result.entry.works[0]
     if (large)
       assert.deepEqual([w.variants.download.width, w.variants.download.height], [1440, 2560])
@@ -83,20 +122,35 @@ try {
       const dimensions = await page.locator('dialog .primary small').innerText()
       const frame = initialFrame(w.variants.download, 9 / 19.5, w.portrait)
       assert.equal(dimensions, frame.width + ' × ' + frame.height)
+      for (const mode of ['Clean', 'Lock', 'Home']) {
+        const button = page
+          .getByRole('button', { name: mode, exact: true })
+          .and(page.locator('.choices button'))
+        await button.click()
+        assert.equal(await button.getAttribute('aria-pressed'), 'true')
+      }
       for (const tall of ratios) {
+        await page
+          .locator('.ratios')
+          .getByText('9:' + tall, { exact: true })
+          .click()
         const {
           x,
           y,
           width: cropWidth,
           height,
         } = initialFrame(w.variants.download, 9 / tall, w.portrait)
+        assert.equal(
+          await page.locator('dialog .primary small').innerText(),
+          cropWidth + ' × ' + height,
+        )
         const path = w.variants.download.url
         const crop = (input) =>
           sharp(input).extract({ left: x, top: y, width: cropWidth, height }).raw().toBuffer()
         const response = await fetch(new URL(path, info.url))
         assert.ok(
           (await crop(Buffer.from(await response.arrayBuffer()))).equals(
-            await crop(join(result.stage, path)),
+            await crop(await readFile(join(result.stage, path))),
           ),
         )
       }
@@ -106,5 +160,5 @@ try {
 } finally {
   for (const session of sessions) session.close()
   await browser.close()
-  await rm(folder, { recursive: true, force: true })
+  await rm(folder, { recursive: true, force: true, maxRetries: 4 })
 }

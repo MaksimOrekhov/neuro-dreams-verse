@@ -1,3 +1,4 @@
+import { chromium, expect } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual as same } from 'node:util'
 import { pathToFileURL } from 'node:url'
@@ -44,6 +45,49 @@ export async function verifyLive(expected, url, request = fetch, attempts = 6, p
   return 'timeout'
 }
 
+// HTTP requests do not transmit the hash. Exercise Vue Router in a real browser too.
+export async function verifyRoutes(browser, url, records = entries) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  })
+  try {
+    for (const { release, works } of records) {
+      await page.goto(new URL('#/collections/' + release.slug, url).href)
+      await expect(page.locator('h1')).toHaveText(release.title)
+      await expect(page.locator('article.catalog .tile')).toHaveCount(release.members.length)
+      for (const work of works) {
+        await page.goto(new URL('#/wallpapers?art=' + work.slug, url).href)
+        await expect(page.locator('dialog h2')).toHaveText(work.title)
+        await expect(page.locator('dialog a[download]')).toHaveAttribute(
+          'href',
+          work.variants.download.url,
+        )
+        await expect(page.locator('dialog .primary')).toBeEnabled()
+      }
+    }
+  } finally {
+    await page.close()
+  }
+}
+async function checkPages(expected, url) {
+  const status = await verifyLive(expected, url)
+  if (status !== 'verified') return status
+  const browser = await chromium.launch()
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await verifyRoutes(browser, url)
+        return 'verified'
+      } catch (error) {
+        if (attempt === 2) return error.name === 'TimeoutError' ? 'timeout' : 'route-failure'
+        await new Promise((resolve) => setTimeout(resolve, 3000))
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+}
 export async function deployment(expected, url, current, verify = verifyLive) {
   if ((await current()) !== expected.revision) return 'superseded'
   const status = await verify(expected, url)
@@ -59,7 +103,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       { encoding: 'utf8' },
     ).trim()
   const expected = { revision, releases: entries.map((e) => receipt(e, 'public')) }
-  const state = await deployment(expected, process.argv[2], current)
+  const state = await deployment(expected, process.argv[2], current, checkPages)
   console.log(JSON.stringify({ state, ...expected }))
   if (state !== 'verified' && state !== 'superseded') process.exitCode = 1
 }

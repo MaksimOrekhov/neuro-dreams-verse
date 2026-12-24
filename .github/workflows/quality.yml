@@ -98,6 +98,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22.22.0'
+      - name: Install readback browser
+        working-directory: app
+        run: |
+          npm ci --no-fund --ignore-scripts
+          npm exec -- playwright install --only-shell chromium
       - name: Verify the deployed revision, routes and download bytes
         working-directory: app
         env:
