@@ -11,7 +11,9 @@ export async function disposable(run) {
     throw Error('Use a disposable local ndv_test cluster')
   const name = 'fixture_' + randomBytes(10).toString('hex')
   const password = randomBytes(24).toString('hex')
-  const admin = database(config)
+  // Database creation and teardown can checkpoint on busy Windows disks.
+  // Keep the API timeout independent of fixture administration.
+  const admin = database({ ...config, database: { ...config.database, query_timeout: 60000 } })
   const connection = { ...config.database, database: name, query_timeout: 60000 }
   const pool = database({ ...config, database: connection })
   const runtime = { ...config, database: { ...connection, user: runtimeRole(name), password } }
