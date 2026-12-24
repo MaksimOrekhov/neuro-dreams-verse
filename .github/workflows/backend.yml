@@ -4,7 +4,10 @@ on:
     branches: [main]
     paths:
       - 'server/**'
-      - 'app/src/generated/**'
+      - 'app/src/**'
+      - 'app/public/**'
+      - 'app/scripts/**'
+      - 'app/package*.json'
       - 'app/.prettierrc.json'
       - '.github/workflows/backend.yml'
   workflow_dispatch:
@@ -41,6 +44,8 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci --ignore-scripts --no-fund
+      - name: Install existing public asset validators without install scripts
+        run: npm ci --prefix ../app --ignore-scripts --no-fund
       - name: Static checks and unit tests
         run: |
           npm run lint

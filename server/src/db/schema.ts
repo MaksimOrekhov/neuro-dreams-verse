@@ -170,9 +170,11 @@ export const variants = pgTable(
     key: text('object_key')
       .notNull()
       .references(() => files.key),
+    publicKey: text('public_key'),
   },
   (t) => [
     primaryKey({ columns: [t.workId, t.role, t.version] }),
+    check('public_webp', sql`public_key ~ '^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*[.]webp$'`),
     check('variant_version', sql`version>0`),
     index('file_usage').on(t.key),
   ],
@@ -234,4 +236,26 @@ export const allocator = pgTable(
   'work_allocator',
   { singleton: boolean().primaryKey().default(true), nextId: id('next_id').notNull() },
   () => [check('allocator_singleton', sql`singleton and next_id>=0`)],
+)
+export const imports = pgTable(
+  'catalog_imports',
+  {
+    revisionId: id('revision_id')
+      .primaryKey()
+      .references(() => revisions.id),
+    sourceVersion: integer('source_version').notNull(),
+    digest: text().notNull(),
+    stateHash: text('state_hash').notNull(),
+    workOrder: id('work_order').array().notNull(),
+    releaseOrder: text('release_order').array().notNull(),
+    result: text().notNull(),
+    changes: integer().notNull(),
+    mediaStatus: text('media_status').notNull(),
+  },
+  () => [
+    check(
+      'import_receipt',
+      sql`source_version>0 and digest ~ '^[0-9a-f]{64}$' and state_hash ~ '^[0-9a-f]{64}$' and result='applied' and changes>0 and media_status='source_verified'`,
+    ),
+  ],
 )

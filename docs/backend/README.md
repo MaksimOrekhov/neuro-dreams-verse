@@ -2,7 +2,7 @@
 
 For Windows without Docker see [native PostgreSQL and catalog migrations](database.md). Docker is optional for development.
 
-This is a development stack for Linux containers. It keeps GitHub Pages, Studio and the production catalog unchanged. The gallery still reads its bundled manifest. NestJS serves health checks and [API capabilities](http://127.0.0.1:5173/api/v1/capabilities). See [ADR 001](adr-001-api.md) for the public contract and backend testing. Catalog access follows in #42 and #43.
+This is a development stack for Linux containers. It keeps GitHub Pages, Studio and the production catalog unchanged. The gallery still reads its bundled manifest. NestJS serves health checks and [API capabilities](http://127.0.0.1:5173/api/v1/capabilities). See [ADR 001](adr-001-api.md) for the public contract and backend testing. Use the [local catalog import CLI](catalog-import.md) for a verified database snapshot. Public catalog access follows in #42 and #43.
 
 ## Start
 

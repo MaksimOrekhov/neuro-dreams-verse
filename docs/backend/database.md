@@ -4,6 +4,7 @@ The browser still reads the static manifest. Migrations create infrastructure an
 
 ```mermaid
 erDiagram
+  catalog_revisions ||--o| catalog_imports : records
   themes ||--o{ works : classifies
   themes ||--o{ releases : groups
   releases ||--|{ release_members : orders
@@ -27,7 +28,7 @@ erDiagram
   work_allocator ||..o{ works : allocates
 ```
 
-Dotted relations describe trigger logic. Revision and infrastructure markers are independent.
+Dotted relations describe trigger logic. Infrastructure markers remain independent.
 
 | Table | Contract |
 |---|---|
@@ -41,6 +42,7 @@ Dotted relations describe trigger logic. Revision and infrastructure markers are
 | asset_versions | Immutable work, role (thumb, preview, download), positive version and reference to a file. Several aliases or works can reference identical bytes |
 | home_featured, home_collections | Ordered membership pins and release placements |
 | catalog_revisions | Publication counter with timestamp, latestCount and at most one active row. A cache marker, not a historical snapshot |
+| catalog_imports | Immutable import receipt, source order, digest, database fingerprint and verification status. See [the CLI guide](catalog-import.md) |
 | catalog_identities | Permanent ID and slug reservations per kind, plus a unique release number for every edition, including after retirement |
 | work_allocator | Singleton transactional high-water counter |
 | ndv_bootstrap, ndv_migrations | Original infrastructure version 1 and ordered SHA-256 history of the SQL files |
@@ -75,7 +77,7 @@ Load only reviewed missing tuples via bound parameters. Never guess, renumber or
 
 From server/ with Node 22.22+ run npm ci --ignore-scripts. Edit src/db/schema.ts and run npm run db:generate -- --name=change. For manual SQL such as triggers or deferred constraints use npm run db:generate -- --custom --name=change. Review SQL, snapshots and journal together. Preserve manual invariants when regenerating. Commit all three, keep SQL LF and never edit applied migrations. No schema push.
 
-npm run migrate uses the Drizzle journal and executes pending SQL through Drizzle on one PostgreSQL connection. 0000_catalog creates relations and indexes. 0001_invariants establishes deferred cover validation, allocation and immutability. 0002_identity_order preserves the first two hashes, backfills edition numbers, replaces the insert guard, restricts routine access and rebuilds the two work date indexes. Run during a quiet period because transactional DDL holds locks through commit. A transaction-scoped advisory lock (25001) serializes startup, including bootstrap and grants. History must match an exact prefix before upgrade. Readiness requires the complete history, bootstrap 1, readable works/releases and accessible media. This detects version mismatch, not arbitrary manual DDL drift.
+npm run migrate uses the Drizzle journal and executes pending SQL through Drizzle on one PostgreSQL connection. 0000_catalog creates relations and indexes. 0001_invariants establishes deferred cover validation, allocation and immutability. 0002_identity_order preserves the first two hashes, backfills edition numbers, replaces the insert guard, restricts routine access and rebuilds the two work date indexes. 0003_catalog_import adds receipts and an optional public URL key for shared asset bytes. Run during a quiet period because transactional DDL holds locks through commit. A transaction-scoped advisory lock (25001) serializes startup, including bootstrap and grants. History must match an exact prefix before upgrade. Readiness requires the complete history, bootstrap 1, readable works/releases and accessible media. This detects version mismatch, not arbitrary manual DDL drift.
 
 Use a dedicated local cluster. Only the migration process uses the cluster administrator to provision the database-specific runtime login. The API gets SELECT on public catalog and readiness tables, with no DDL, TEMP or catalog writes. The migrator rejects foreign or privileged role collisions, memberships and ownership. [Access policy](../../server/src/db/access.ts) groups readable tables by module. Add future Identity and Library permissions explicitly with independent denial tests. Each start resets direct grants on managed relations, schema and database without CASCADE, then checks effective rights including column grants, grant options, sequences and routines. Only initial provisioning revokes default PUBLIC TEMP on this dedicated database. Migration 0002 revokes PUBLIC execution of the three internal trigger functions. Other unexpected PUBLIC or custom schema grants abort startup. An owner must inspect and resolve the source before retrying. Built-in PostgreSQL relations and routines are outside the application policy. The check runs at migration time, so restrict ongoing ACL administration. Changing an environment variable does not rotate existing credentials. Rotate the login separately with psql's password prompt and update the private environment together. Keep statement logging off for credential provisioning.
 
@@ -106,7 +108,7 @@ npm run dev
 
 Check http://127.0.0.1:3000/health/ready. Close the terminal after stopping. See [Compose and frontend instructions](README.md) for the UI proxy and existing volume upgrade. Docker Desktop is only required for the Windows Compose rehearsal.
 
-For tests use a separate disposable loopback cluster and database ndv_test. Repeat the setup with PGDATABASE=ndv_test through npm run migrate, retain administrator variables and run npm run check then npm run db:benchmark. Fixture tests create and drop random databases and runtime roles. The DDL cancellation fixture uses a PostgreSQL event trigger requiring a local superuser. Never run this suite with production credentials.
+Install the app lockfile with npm ci --prefix app --ignore-scripts from the repository root for the public asset checks. For tests use a separate disposable loopback cluster and database ndv_test. Repeat the setup with PGDATABASE=ndv_test through npm run migrate, retain administrator variables and run npm run check then npm run db:benchmark. Fixture tests create and drop random databases and runtime roles. The DDL cancellation fixture uses a PostgreSQL event trigger requiring a local superuser. Never run this suite with production credentials.
 
 ## Reads and measurements
 
