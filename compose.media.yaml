@@ -1,0 +1,12 @@
+# Use only for one-off CLI commands after the development stack is healthy.
+services:
+  migrate:
+    environment:
+      NDV_COMPOSE_CLI: "1"
+    volumes:
+      - ./server/scripts:/workspace/scripts:ro
+      - ./app/src:/app/src:ro
+      - ./app/scripts:/app/scripts:ro
+      - ./app/public:/app/public:ro
+      - ./app/package.json:/app/package.json:ro
+      - web_deps:/app/node_modules:ro

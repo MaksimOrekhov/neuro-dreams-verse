@@ -19,7 +19,7 @@ x-server: &server
   volumes:
     - ./server/src:/workspace/src:ro
     - server_deps:/workspace/node_modules
-    - media:/data/media
+    - media:/data/media:ro
 
 services:
   db:
@@ -38,6 +38,10 @@ services:
 
   migrate:
     <<: *server
+    volumes:
+      - ./server/src:/workspace/src:ro
+      - server_deps:/workspace/node_modules
+      - media:/data/media
     environment:
       <<: *connection
       PGUSER: ndv

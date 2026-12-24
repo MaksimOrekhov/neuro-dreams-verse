@@ -2,7 +2,7 @@
 
 For Windows without Docker see [native PostgreSQL and catalog migrations](database.md). Docker is optional for development.
 
-This is a development stack for Linux containers. It keeps GitHub Pages, Studio and the production catalog unchanged. The gallery still reads its bundled manifest. NestJS serves health checks and [API capabilities](http://127.0.0.1:5173/api/v1/capabilities). See [ADR 001](adr-001-api.md) for the public contract and backend testing. Use the [local catalog import CLI](catalog-import.md) for a verified database snapshot. Public catalog access follows in #42 and #43.
+This is a development stack for Linux containers. It keeps GitHub Pages, Studio and the production catalog unchanged. The gallery still reads its bundled manifest. NestJS serves health checks and [API capabilities](http://127.0.0.1:5173/api/v1/capabilities). See [ADR 001](adr-001-api.md) for the public contract and backend testing. Use the [local catalog import CLI](catalog-import.md) for a verified database snapshot. Use [verified media](media-storage.md) to populate the named volume and test GET/HEAD through Vite. Public catalog access follows in #42 and #43.
 
 ## Start
 
@@ -15,7 +15,7 @@ docker compose up --build --wait --wait-timeout 180
 
 The first command copies .env.example to .env and generates two independent 32-byte random local passwords. It refuses to overwrite an existing file. If you already copied the template, fill NDV_DB_PASSWORD with a unique random password from a password manager. Keep .env private. Do not paste expanded Compose configuration or credentials into reports. No cloud account is required. The initial build downloads public images and npm dependencies.
 
-Open [the gallery](http://127.0.0.1:5173/) and [readiness](http://127.0.0.1:5173/health/ready). Expect a JSON status of ready. The [live probe](http://127.0.0.1:5173/health/live) reports alive independently of storage. The UI proxies /health and /api to the internal API. The only published port is the loopback web port.
+Open [the gallery](http://127.0.0.1:5173/) and [readiness](http://127.0.0.1:5173/health/ready). Expect a JSON status of ready. The [live probe](http://127.0.0.1:5173/health/live) reports alive independently of storage. The UI proxies /health, /media/v1/ and /api to the internal API. The only published port is the loopback web port.
 
 For an existing NDV-025/026 volume keep the original NDV_DB_PASSWORD. Add NDV_RUNTIME_PASSWORD to the private .env with a **different** random 64-character hex value before upgrading. Fresh setups generate both. Back up the database and media first.
 

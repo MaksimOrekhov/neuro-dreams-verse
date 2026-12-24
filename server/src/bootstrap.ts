@@ -58,5 +58,5 @@ export async function assertReady(pool: Pick<Pool, 'query'>, media: string) {
     throw Error('Incompatible catalog migration history')
   await pool.query('SELECT w.id,r.id FROM public.works w, public.releases r LIMIT 0')
   if (!(await stat(media)).isDirectory()) throw Error('Invalid media directory')
-  await access(media, constants.R_OK | constants.W_OK | constants.X_OK)
+  await access(media, constants.R_OK | constants.X_OK)
 }

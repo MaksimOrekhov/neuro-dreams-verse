@@ -23,7 +23,7 @@ run(
     assert.equal(Math.floor(row.server_version_num / 10000), 17)
     await Promise.all([upgrade(), upgrade(), upgrade()])
     await upgrade()
-    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 4)
+    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 6)
     const api = database(runtime)
     try {
       await assertReady(api, runtime.media)
@@ -92,7 +92,7 @@ run(
     )
     assert.deepEqual(rows, [{ works: null, journal: null }])
     await upgrade()
-    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 4)
+    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 6)
   },
 )
 

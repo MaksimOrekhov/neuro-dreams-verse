@@ -49,7 +49,8 @@ test('public v1 contract, server request IDs, private routes excluded', async (t
   }
   const doc = JSON.parse(await readFile(new URL('../../openapi.json', import.meta.url)))
   assert.ok(doc.paths[path].get)
-  assert.ok(Object.keys(doc.paths).every((name) => name.startsWith('/api/v1/')))
+  assert.deepEqual(Object.keys(doc.paths).sort(), [path, '/media/v1/{name}'])
+  assert.deepEqual(Object.keys(doc.paths['/media/v1/{name}']).sort(), ['get', 'head'])
   assert.doesNotMatch(JSON.stringify(doc), /PGPASSWORD|ndv_bootstrap|\/health|\/test/)
 })
 

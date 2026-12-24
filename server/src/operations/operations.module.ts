@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common'
 import { assertReady, database, type Config } from '../bootstrap'
 
-class Storage {
+export class Storage {
   readonly pool
   constructor(readonly config: Config) {
     this.pool = database(config)
@@ -45,6 +45,7 @@ export class OperationsModule {
   static register(config: Config): DynamicModule {
     return {
       module: OperationsModule,
+      exports: [Storage],
       controllers: [HealthController],
       providers: [{ provide: Storage, useFactory: () => new Storage(config) }],
     }

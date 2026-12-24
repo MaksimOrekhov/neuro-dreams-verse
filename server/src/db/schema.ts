@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import {
   pgTable,
+  uuid,
   pgEnum,
   integer,
   bigint,
@@ -258,4 +259,37 @@ export const imports = pgTable(
       sql`source_version>0 and digest ~ '^[0-9a-f]{64}$' and state_hash ~ '^[0-9a-f]{64}$' and result='applied' and changes>0 and media_status='source_verified'`,
     ),
   ],
+)
+
+// Replaced in one transaction. Importing the next catalog does not move this set.
+export const publishedMedia = pgTable(
+  'published_media',
+  {
+    workId: id('work_id').notNull(),
+    role: assetRole().notNull(),
+    version: integer().notNull(),
+    revision: id('revision_id')
+      .notNull()
+      .references(() => imports.revisionId),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workId, t.role] }),
+    foreignKey({
+      columns: [t.workId, t.role, t.version],
+      foreignColumns: [variants.workId, variants.role, variants.version],
+    }),
+  ],
+)
+
+// Empty after upgrade. Only a successful verification can claim this publication.
+export const mediaBinding = pgTable(
+  'media_binding',
+  {
+    singleton: boolean().primaryKey().default(true),
+    storageId: uuid('storage_id').notNull(),
+    revision: id('revision_id')
+      .notNull()
+      .references(() => imports.revisionId),
+  },
+  () => [check('media_singleton', sql`singleton`)],
 )

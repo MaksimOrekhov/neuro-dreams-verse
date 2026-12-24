@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto'
 import { checkStorage, FieldError } from './storage.mts'
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from 'node:fs'
+import {
+  createReadStream,
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validateAssets } from '../../../app/scripts/validateAssets.ts'
@@ -116,18 +124,33 @@ function checkedPath(root: string, file: Variant) {
   return { path, stat }
 }
 
-function checksum(root: string, file: Variant) {
+function openSource(root: string, file: Variant) {
   const { path, stat } = checkedPath(root, file)
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   try {
     const actual = fstatSync(fd)
     if (
-      !actual.isFile() ||
       actual.dev !== stat.dev ||
       actual.ino !== stat.ino ||
+      !actual.isFile() ||
       actual.size !== file.bytes
     )
       throw Error()
+    return { path, fd }
+  } catch (error) {
+    closeSync(fd)
+    throw error
+  }
+}
+
+export function streamSource(root: string, file: Variant) {
+  const { path, fd } = openSource(root, file)
+  return createReadStream(path, { fd })
+}
+
+function checksum(root: string, file: Variant) {
+  const { fd } = openSource(root, file)
+  try {
     return createHash('sha256').update(readFileSync(fd)).digest('hex')
   } finally {
     closeSync(fd)

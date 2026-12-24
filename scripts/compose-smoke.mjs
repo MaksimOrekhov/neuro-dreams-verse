@@ -72,7 +72,7 @@ let started = false
 try {
   for (const name of files) {
     if (
-      !/^(app\/|server\/|scripts\/|Dockerfile$|\.dockerignore$|compose.yaml$|\.env\.example$)/.test(
+      !/^(app\/|server\/|scripts\/|Dockerfile$|\.dockerignore$|compose(.media)?.yaml$|\.env\.example$)/.test(
         name,
       )
     )
@@ -121,16 +121,32 @@ try {
   console.log('Private files excluded and volume names isolated')
   console.log(api('npm', 'run', 'build'))
   console.log(api('npm', 'test'))
+  const mediaCommand = (script, ...flags) => JSON.parse(
+    compose('-f', 'compose.media.yaml', 'run', '--rm', '--no-deps', 'migrate',
+      'npm', 'run', '--silent', script, '--', '--json', ...flags)
+  )
+  assert.ok(mediaCommand('catalog:import', '--apply').canApply)
+  assert.equal(mediaCommand('media:init').result, 'initialized')
+  const plan = mediaCommand('media:sync', '--dry-run')
+  assert.equal(plan.ready, false)
+  assert.ok(mediaCommand('media:sync', '--apply', '--expect=' + plan.token).ready)
+  assert.ok(mediaCommand('media:verify').ready)
+  assert.equal(mediaCommand('media:cleanup', '--dry-run').removed, 0)
+  assert.throws(() => api('sh', '-c', 'echo invalid > /data/media/.ndv-media'))
+  const thumb = '/media/v1/0-thumb-1-' + sql("select sha256 from published_media join asset_versions using(work_id,role,version) join media_files using(object_key) where work_id=0 and role='thumb'") + '.webp'
+  assert.equal((await fetch(url+thumb)).status,200)
   sql("INSERT INTO themes(id) VALUES ('Smoke')")
   sql(`INSERT INTO works(id,slug,title,theme,published_at,alt,tint,hair,light,portrait_x,portrait_y,landscape_x,landscape_y)
-    VALUES (0,'test','Test','Smoke',current_date,'Test','#123456','Black','Soft',0,100,33,66);
+    VALUES (20000,'test','Test','Smoke',current_date,'Test','#123456','Black','Soft',0,100,33,66);
     INSERT INTO releases(id,slug,title,theme,published_at,number,description,cover)
-    VALUES ('Smoke','smoke','Smoke','Smoke',current_date,5,'Fixture',0);
-    INSERT INTO release_members VALUES ('Smoke',0,'Smoke',0)`)
+    VALUES ('Smoke','smoke','Smoke','Smoke',current_date,999,'Fixture',20000);
+    INSERT INTO release_members VALUES ('Smoke',20000,'Smoke',0)`)
   sql("DELETE FROM releases WHERE id='Smoke'")
   sql('GRANT UPDATE ON works TO ndv_runtime')
   sql('CREATE TABLE ndv_test (id integer PRIMARY KEY); INSERT INTO ndv_test VALUES (25)')
-  api('sh', '-c', 'echo persisted > /data/media/smoke')
+  assert.throws(()=>api('sh','-c','echo forbidden > /data/media/smoke'))
+  compose('run','--rm','--no-deps','migrate','sh','-c','echo persisted > /data/media/smoke')
+  assert.equal((await fetch(url+'/media/v1/unknown')).status,404)
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage()
@@ -156,7 +172,8 @@ try {
   compose('down')
   up()
   assert.equal(sql("SELECT id FROM themes WHERE id='Smoke'"), 'Smoke')
-  assert.equal(sql("SELECT release_number FROM catalog_identities WHERE kind='releases' AND public_id='Smoke'"), '5')
+  assert.equal(sql("SELECT release_number FROM catalog_identities WHERE kind='releases' AND public_id='Smoke'"), '999')
+  assert.equal((await fetch(url+thumb)).status,200)
   assert.equal(sql("SELECT has_table_privilege('ndv_runtime','works','UPDATE')"), 'f')
   assert.equal(sql('SELECT id FROM ndv_test'), '25')
   assert.equal(api('cat', '/data/media/smoke'), 'persisted')
