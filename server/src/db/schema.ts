@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import {
   pgTable,
+  uuid,
   pgEnum,
   integer,
   bigint,
@@ -278,4 +279,17 @@ export const publishedMedia = pgTable(
       foreignColumns: [variants.workId, variants.role, variants.version],
     }),
   ],
+)
+
+// Empty after upgrade. Only a successful verification can claim this publication.
+export const mediaBinding = pgTable(
+  'media_binding',
+  {
+    singleton: boolean().primaryKey().default(true),
+    storageId: uuid('storage_id').notNull(),
+    revision: id('revision_id')
+      .notNull()
+      .references(() => imports.revisionId),
+  },
+  () => [check('media_singleton', sql`singleton`)],
 )

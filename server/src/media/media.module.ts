@@ -5,7 +5,7 @@ import type { Config } from '../bootstrap'
 import { OperationsModule, Storage } from '../operations/operations.module'
 import { fail } from '../http/errors'
 import { LocalStorage } from './local'
-import { Missing, IntegrityError, type Reader } from './storage'
+import { assertIdentity, Missing, IntegrityError, type Reader } from './storage'
 import { mediaPath, parseName } from './url'
 
 const reader = Symbol('reader')
@@ -31,13 +31,16 @@ class MediaController {
       const ref = parseName(req.originalUrl.slice(mediaPath.length))
       if (!ref || !req.originalUrl.startsWith(mediaPath)) return fail(res, 404)
       const { work, role, version, sha256 } = ref
-      const result = await this.database.pool.query<{ bytes: string }>(
-        `select bytes from published_media join asset_versions using(work_id,role,version)
+      const result = await this.database.pool.query<{ bytes: string; storage_id: string | null }>(
+        `select bytes,storage_id from published_media left join media_binding using(revision_id) join asset_versions using(work_id,role,version)
  join media_files using(object_key)
  where work_id=$1 and role=$2 and version=$3 and sha256=$4`,
         [work, role, version, sha256],
       )
       if (!result.rows.length) return fail(res, 404)
+      const id = result.rows[0].storage_id
+      if (!id) return fail(res, 503)
+      await assertIdentity(this.store, id)
       const file = { sha256, bytes: Number(result.rows[0].bytes) }
       const tag = '"' + sha256 + '"'
       const cached = req.headers['if-none-match']
@@ -47,6 +50,12 @@ class MediaController {
       const stream =
         cached || req.method === 'HEAD' ? undefined : await this.store.read(file, signal)
       if (!stream) await this.store.verify(file, signal)
+      try {
+        await assertIdentity(this.store, id)
+      } catch (error) {
+        stream?.destroy()
+        throw error
+      }
       if (signal.aborted) {
         stream?.destroy()
         return

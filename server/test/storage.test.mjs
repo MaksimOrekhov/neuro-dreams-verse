@@ -68,3 +68,61 @@ for (const code of ['ENOSPC', 'EACCES'])
       await store.verify(file)
     }),
   )
+test('invalid, unsupported and linked storage markers are never replaced', () =>
+  local(async (store, path) => {
+    const marker = join(path, '.ndv-media')
+    const id = await store.initialize()
+    await writeFile(marker, 'ndv:2:' + id + '\n')
+    await assert.rejects(store.initialize(), /unsupported_storage/)
+    await writeFile(marker, 'corrupt')
+    await assert.rejects(store.initialize(), /invalid_marker/)
+    const { unlink } = await import('node:fs/promises')
+    await unlink(marker)
+    await symlink(join(path, 'staging'), marker, process.platform === 'win32' ? 'junction' : 'dir')
+    await assert.rejects(store.initialize(), /invalid_marker/)
+  }))
+test('legacy adoption validates existing objects before initialization', () =>
+  local(async (store, path) => {
+    await (await store.stage(file, stream())).commit()
+    await assert.rejects(store.initialize(), /adoption_required/)
+    const key = file.sha256
+    const target = join(path, 'objects', key.slice(0, 2), key.slice(2, 4), key + '.webp')
+    await writeFile(target, Buffer.alloc(bytes.length))
+    await assert.rejects(store.initialize({ adopt: true }))
+    await assert.rejects(store.identity(), /initialization_required/)
+    await writeFile(target, bytes)
+    assert.equal(await store.initialize({ adopt: true }), await new LocalStorage(path).identity())
+  }))
+test('read-only marker is readable without a write, failed creation is retryable', (t) =>
+  local(async (store, path) => {
+    const probe = await open(join(path, 'test'), 'wx')
+    const proto = Object.getPrototypeOf(probe)
+    await probe.close()
+    const mock = t.mock.method(proto, 'writeFile', async () => {
+      throw Object.assign(Error(), { code: 'EACCES' })
+    })
+    await assert.rejects(store.initialize(), { code: 'EACCES' })
+    await assert.rejects(store.identity(), /initialization_required/)
+    mock.mock.restore()
+    const id = await store.initialize()
+    t.mock.method(proto, 'writeFile', () => {
+      throw Error('read only')
+    })
+    assert.equal(await store.initialize(), id)
+    assert.equal(await store.identity(), id)
+  }))
+test('cleanup tolerates a stage finalized between listing and stat', () =>
+  local(async (store) => {
+    const writer = await store.stage(file, stream())
+    const names = store.names.bind(store)
+    store.names = async (parts) => {
+      const list = await names(parts)
+      if (parts[0] === 'staging') await writer.commit()
+      return list
+    }
+    const inventory = await Array.fromAsync(store.inventory())
+    assert.deepEqual(
+      inventory.map((item) => item.key),
+      [file.sha256],
+    )
+  }))

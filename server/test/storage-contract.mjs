@@ -11,6 +11,13 @@ export function contract(name, setup) {
   const run = (label, fn) => test(name + ' ' + label, () => setup(fn))
   const bytes = Buffer.alloc(500000, 17)
   const file = info(bytes)
+  run('persistent identity and concurrent initialization', async (store) => {
+    await assert.rejects(store.identity(), /initialization_required/)
+    const ids = await Promise.all(Array.from({ length: 6 }, () => store.initialize()))
+    assert.equal(new Set(ids).size, 1)
+    assert.equal(await store.identity(), ids[0])
+    assert.equal(await store.initialize(), ids[0])
+  })
   run('staging, cancellation, publication and duplicate writes', async (store) => {
     const stage = () => store.stage(file, Readable.from([bytes]))
     const cancelled = await stage()

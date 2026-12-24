@@ -24,13 +24,14 @@ async function copySource(media) {
 run(
   'source receipt alone is insufficient, read-only plans and restart',
   async ({ media, sync, file, start, query }) => {
+    const initial = await readdir(media)
     const plan = await sync()
     assert.equal(plan.ready, false)
     assert.equal(plan.missing, 27)
     assert.equal((await sync({ verify: true })).ready, false)
-    assert.deepEqual(await readdir(media), [])
+    assert.deepEqual(await readdir(media), initial)
     await assert.rejects(sync({ ...apply, expect: '0'.repeat(64) }))
-    assert.deepEqual(await readdir(media), [])
+    assert.deepEqual(await readdir(media), initial)
     const first = await sync({ ...apply, expect: plan.token })
     assert.deepEqual([first.works, first.releases, first.unique, first.created], [9, 5, 27, 27])
     assert.ok((await sync({ verify: true })).ready)

@@ -3,7 +3,7 @@ import { escapeIdentifier, type PoolClient } from 'pg'
 // Each future module must opt in its runtime relations explicitly.
 const readPolicy = {
   infrastructure: ['ndv_bootstrap', 'ndv_migrations'],
-  media: ['published_media'],
+  media: ['published_media', 'media_binding'],
   catalog: [
     'works',
     'themes',

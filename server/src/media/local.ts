@@ -5,6 +5,7 @@ import { join, resolve, parse, isAbsolute } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import {
+  assertIdentity,
   Missing,
   IntegrityError,
   maxBytes,
@@ -14,6 +15,7 @@ import {
   type Storage,
 } from './storage'
 
+const marker = '.ndv-media'
 const shard = /^[a-f0-9]{2}$/
 const temporary = /^[a-f0-9]{32}\.part$/
 const blockSize = 128 * 1024
@@ -38,7 +40,7 @@ async function block(fd: FileHandle, offset: number, bytes: number) {
 }
 
 // Bind each block of the second pass to the verified first pass, even on in-place edits.
-async function inspect(path: string, file: ObjectInfo, signal?: AbortSignal) {
+async function inspect(path: string, file: ObjectInfo, signal?: AbortSignal, stream = false) {
   const before = await regular(path)
   if (before.size !== file.bytes) throw new IntegrityError()
   const fd = await open(
@@ -53,7 +55,7 @@ async function inspect(path: string, file: ObjectInfo, signal?: AbortSignal) {
       signal?.throwIfAborted()
       const data = await block(fd, pos, file.bytes)
       hash.update(data)
-      parts.push(createHash('sha256').update(data).digest('hex'))
+      if (stream) parts.push(createHash('sha256').update(data).digest('hex'))
     }
     if (hash.digest('hex') !== file.sha256 || stamp(before) !== stamp(await regular(path)))
       throw new IntegrityError()
@@ -95,6 +97,73 @@ export class LocalStorage implements Storage {
     }
     return current
   }
+  async identity() {
+    const root = await this.directory([]).catch(() => {
+      throw Error('storage_unavailable')
+    })
+    const path = join(root, marker)
+    try {
+      const before = await regular(path)
+      if (before.size > 128) throw Error()
+      const fd = await open(
+        path,
+        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+      )
+      try {
+        if (stamp(before) !== stamp(await fd.stat())) throw Error()
+        const text = (await fd.readFile()).toString('utf8')
+        if (stamp(before) !== stamp(await regular(path))) throw Error()
+        const match =
+          /^ndv:(\d+):([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})\n$/.exec(
+            text,
+          )
+        if (!match) throw Error()
+        if (match[1] !== '1') throw Error('unsupported_storage')
+        return match[2]
+      } finally {
+        await fd.close()
+      }
+    } catch (error) {
+      if (code(error) === 'ENOENT') throw Error('initialization_required', { cause: error })
+      if (error instanceof Error && error.message === 'unsupported_storage') throw error
+      throw Error('invalid_marker', { cause: error })
+    }
+  }
+  async initialize({ adopt = false } = {}) {
+    try {
+      return await this.identity()
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'initialization_required') throw error
+    }
+    for await (const item of this.objects()) {
+      if (!adopt) throw Error('adoption_required')
+      const meta = await this.stat(item.key)
+      if (!meta) throw new IntegrityError()
+      await this.verify({ sha256: item.key, bytes: meta.bytes })
+    }
+    const temp = join(
+      await this.directory(['staging'], true),
+      randomUUID().replaceAll('-', '') + '.part',
+    )
+    const fd = await open(temp, 'wx', 0o600)
+    try {
+      try {
+        await fd.writeFile('ndv:1:' + randomUUID() + '\n')
+        await fd.sync()
+      } finally {
+        await fd.close()
+      }
+      try {
+        await link(temp, join(await this.directory([]), marker))
+      } catch (e) {
+        if (code(e) !== 'EEXIST') throw e
+      }
+    } finally {
+      await unlink(temp)
+    }
+    return this.identity()
+  }
+
   private async object(key: string, create = false) {
     validateKey(key)
     return join(
@@ -111,10 +180,10 @@ export class LocalStorage implements Storage {
       throw e
     }
   }
-  private async checked(file: ObjectInfo, signal?: AbortSignal) {
+  private async checked(file: ObjectInfo, signal?: AbortSignal, stream = false) {
     check(file)
     try {
-      return await inspect(await this.object(file.sha256), file, signal)
+      return await inspect(await this.object(file.sha256), file, signal, stream)
     } catch (e) {
       if (code(e) === 'ENOENT') throw new Missing()
       throw e
@@ -126,7 +195,7 @@ export class LocalStorage implements Storage {
   }
   async read(file: ObjectInfo, signal?: AbortSignal) {
     const { bytes } = file
-    const { fd, parts } = await this.checked(file, signal)
+    const { fd, parts } = await this.checked(file, signal, true)
     async function* chunks() {
       for (const [i, digest] of parts.entries()) {
         signal?.throwIfAborted()
@@ -216,8 +285,17 @@ export class LocalStorage implements Storage {
   }
   async *inventory() {
     for (const key of await this.names(['staging'])) {
-      if (temporary.test(key)) yield (await this.candidate('stage', key)).item
+      if (!temporary.test(key)) continue
+      try {
+        yield (await this.candidate('stage', key)).item
+      } catch (error) {
+        // An active writer may finalize or abort after readdir.
+        if (code(error) !== 'ENOENT') throw error
+      }
     }
+    yield* this.objects()
+  }
+  private async *objects() {
     for (const a of await this.names(['objects'])) {
       if (!shard.test(a)) continue
       for (const b of await this.names(['objects', a])) {
@@ -229,10 +307,11 @@ export class LocalStorage implements Storage {
       }
     }
   }
-  async remove(candidate: Candidate) {
+  async remove(candidate: Candidate, expectedIdentity: string) {
     const { path, item } = await this.candidate(candidate.kind, candidate.key)
     if (item.stamp !== candidate.stamp || item.modified !== candidate.modified)
       throw new IntegrityError()
+    await assertIdentity(this, expectedIdentity)
     await unlink(path)
   }
 }

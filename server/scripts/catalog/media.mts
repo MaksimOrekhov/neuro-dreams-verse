@@ -1,9 +1,9 @@
 import { roles } from '../../../app/src/content/schema.ts'
 import { limits } from '../../../app/src/mediaLimits.ts'
 import { hashes } from '../../src/db/plan.ts'
-import { maxBytes, type Candidate, type Storage } from '../../src/media/storage.ts'
+import { assertIdentity, maxBytes, type Candidate, type Storage } from '../../src/media/storage.ts'
 import { mediaUrl } from '../../src/media/url.ts'
-import { receipt, fingerprint, readManifest, type Query } from './snapshot.mts'
+import { relations, receipt, fingerprint, readManifest, type Query } from './snapshot.mts'
 import {
   prepare,
   inspectMedia,
@@ -70,35 +70,66 @@ async function snapshot(query: Query) {
   }
 }
 
-async function finish(query: Query, plan: Awaited<ReturnType<typeof snapshot>>, apply: boolean) {
+async function binding(query: Query, id: string) {
+  const row = (
+    await query<{ storage_id: string; revision_id: string }>(
+      'select storage_id,revision_id from media_binding',
+    )
+  ).rows[0]
+  if (row && row.storage_id !== id) throw Error('storage_mismatch')
+  return row
+}
+
+export async function initialize(query: Query, store: Storage, adopt = false) {
+  const bound = (await query('select storage_id from media_binding')).rows[0]
+  if (bound) await assertIdentity(store, bound.storage_id)
+  else await store.initialize({ adopt })
+  return { mode: 'init', result: 'initialized', canApply: true }
+}
+
+async function finish(
+  query: Query,
+  plan: Awaited<ReturnType<typeof snapshot>>,
+  apply: boolean,
+  store: Storage,
+  id: string,
+) {
   const { active, rows } = plan
-  await query(apply ? 'begin' : 'begin isolation level repeatable read read only')
+  await query('begin')
   try {
-    if (apply) {
-      await query("set local lock_timeout='5s'")
-      await query('select pg_advisory_xact_lock(25002)')
-      await query('lock table asset_versions,media_files,catalog_revisions in share mode')
-    }
+    await query(
+      "set local search_path=public,pg_temp;set local timezone='UTC';set local lock_timeout='5s'",
+    )
+    // Same order as migration/import. SHARE also fences direct SQL writers through commit.
+    await query('select pg_advisory_xact_lock_shared(25001)')
+    await query('select pg_advisory_xact_lock(25002)')
+    await query('lock table ' + Object.keys(relations).join(',') + ',catalog_imports in share mode')
+    await query('lock table published_media,media_binding in share row exclusive mode')
+    const bound = await binding(query, id)
     const current = await receipt(query)
     if (current?.revision !== active.revision || current.digest !== active.digest)
       throw Error('revision')
-    const status = await query(
-      `select a.*,coalesce(p.revision_id=$1 and p.version=a.version,false) as published
- from (${latest}) a full join published_media p using(work_id,role) order by a.work_id,a.role`,
-      [active.revision],
-    )
     if (
-      status.rows.length !== rows.length ||
-      rows.some(({ work_id, role, version, sha256 }, i) => {
-        const r = status.rows[i]
-        return (
-          r.work_id !== work_id || r.role !== role || r.version !== version || r.sha256 !== sha256
-        )
-      })
+      current.state_hash !== active.state_hash ||
+      (await fingerprint(query)).state !== current.state_hash
     )
-      throw Error('membership')
-    const published = status.rows.every((r) => r.published)
+      throw Error('catalog')
+    // Exact equality of all catalog rows covers latest versions and their digests.
+    const published =
+      bound?.revision_id === active.revision &&
+      (
+        await query(
+          `select count(*)=$2 and bool_and(coalesce(p.revision_id=$1 and p.version=a.version,false)) as ok
+ from (${latest}) a full join published_media p using(work_id,role)`,
+          [active.revision, rows.length],
+        )
+      ).rows[0].ok === true
     if (apply && !published) {
+      await query(
+        `insert into media_binding(storage_id,revision_id) values($1,$2)
+ on conflict(singleton) do update set revision_id=excluded.revision_id`,
+        [id, active.revision],
+      )
       await query('delete from published_media')
       await query(
         `insert into published_media(work_id,role,version,revision_id)
@@ -106,6 +137,7 @@ async function finish(query: Query, plan: Awaited<ReturnType<typeof snapshot>>, 
         [active.revision],
       )
     }
+    await assertIdentity(store, id)
     await query('commit')
     return published
   } catch (error) {
@@ -117,6 +149,8 @@ async function finish(query: Query, plan: Awaited<ReturnType<typeof snapshot>>, 
 export async function syncMedia(query: Query, store: Storage, options: Options = {}) {
   const { apply = false, verify = false, root = publicRoot, expect } = options
   if (verify && apply) throw Error('options')
+  const id = await store.identity()
+  await binding(query, id)
   const plan = await snapshot(query)
   const { active, objects, data, media, logicalBytes, rows } = plan
   if (!verify && (await inspectMedia(data, root)).digest !== active.digest) throw Error('source')
@@ -127,7 +161,13 @@ export async function syncMedia(query: Query, store: Storage, options: Options =
     if (!(await store.stat(file.sha256))) missing.push(file)
     else await store.verify(file)
   }
-  const token = hash([active.revision, active.digest, missing.map((f) => f.sha256).sort()])
+  const token = hash([
+    'sync',
+    id,
+    active.revision,
+    active.digest,
+    missing.map((f) => f.sha256).sort(),
+  ])
   if (expect !== undefined && expect !== token) throw Error('stale')
   let created = 0
   if (apply && missing.length) {
@@ -136,9 +176,11 @@ export async function syncMedia(query: Query, store: Storage, options: Options =
     await query('select pg_advisory_lock_shared(25003)')
     try {
       for (const file of missing) {
+        await assertIdentity(store, id)
         const input = streamSource(root, file)
         try {
           const pending = await store.stage(file, input)
+          await assertIdentity(store, id)
           if (await pending.commit()) created++
         } finally {
           input.destroy()
@@ -150,7 +192,7 @@ export async function syncMedia(query: Query, store: Storage, options: Options =
   }
   if (!verify) recheckMedia(media, root)
   if (apply) for (const file of objects.values()) await store.verify(file)
-  const published = await finish(query, plan, apply)
+  const published = await finish(query, plan, apply, store, id)
   const ready = apply || (published && !missing.length)
   return {
     mode: verify ? 'verify' : apply ? 'apply' : 'dry-run',
@@ -166,12 +208,15 @@ export async function syncMedia(query: Query, store: Storage, options: Options =
     missing: missing.length,
     created,
     ready,
+    status: ready ? 'ready' : missing.length ? 'missing_objects' : 'unpublished',
     canApply: !verify || ready,
   }
 }
 
 const grace = 24 * 60 * 60 * 1000
 async function candidates(query: Query, store: Storage) {
+  const id = await store.identity()
+  if (!(await binding(query, id))) throw Error('unpublished')
   const catalog = await receipt(query)
   if (!catalog) throw Error('catalog')
   const retained = new Set(
@@ -184,7 +229,13 @@ async function candidates(query: Query, store: Storage) {
     items.push(item)
   }
   items.sort((a, b) => a.key.localeCompare(b.key))
-  return { items, token: hash([catalog.revision, catalog.digest, items]), catalog }
+  await assertIdentity(store, id)
+  return {
+    items,
+    token: hash(['cleanup', id, catalog.revision, catalog.digest, items]),
+    catalog,
+    id,
+  }
 }
 
 export async function cleanup(
@@ -192,14 +243,14 @@ export async function cleanup(
   store: Storage,
   { apply = false, expect }: Options = {},
 ) {
-  const { items, token, catalog } = await candidates(query, store)
+  const { items, token, catalog, id } = await candidates(query, store)
   if ((apply || expect !== undefined) && expect !== token) throw Error('stale')
   if (apply) {
     await query('begin')
     try {
       await query("set local lock_timeout='3s'")
       await query('select pg_advisory_xact_lock(25003)')
-      await query('lock table media_files,catalog_revisions in share mode')
+      await query('lock table media_files,catalog_revisions,media_binding in share mode')
       const current = await receipt(query)
       const referenced = await query(
         'select 1 from media_files where sha256=any($1::text[]) limit 1',
@@ -211,7 +262,9 @@ export async function cleanup(
         referenced.rowCount
       )
         throw Error('stale')
-      for (const item of items) await store.remove(item)
+      if (!(await binding(query, id))) throw Error('unpublished')
+      await assertIdentity(store, id)
+      for (const item of items) await store.remove(item, id)
       await query('commit')
     } catch (error) {
       await query('rollback')

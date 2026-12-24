@@ -1,6 +1,6 @@
 import { request, Agent } from 'node:http'
 import { execFileSync } from 'node:child_process'
-import { copyFile, mkdtemp, rm, unlink, readdir } from 'node:fs/promises'
+import { open, copyFile, mkdtemp, rm, unlink, readdir } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { live } from '../../app/src/content/live.ts'
 import { publicRoot } from './catalog/source.mts'
@@ -21,6 +21,28 @@ const handles = async () =>
       )
     : (await readdir('/proc/self/fd')).length
 const rss = () => process.memoryUsage().rss
+// Instrument positional WebP reads only in this isolated benchmark process.
+const probe = await open(import.meta.filename)
+const prototype = Object.getPrototypeOf(probe)
+await probe.close()
+const read = prototype.read
+const active = new Set()
+let io
+prototype.read = async function (...args) {
+  if (!active.has(this)) {
+    active.add(this)
+    this.once('close', () => active.delete(this))
+  }
+  io.peak = Math.max(io.peak, active.size)
+  const result = await read.apply(this, args)
+  io.calls++
+  io.bytes += result.bytesRead
+  return result
+}
+function reset() {
+  io = { calls: 0, bytes: 0, peak: 0 }
+}
+reset()
 async function http(start, file) {
   let url = (await start()) + file.url
   const agent = new Agent({ keepAlive: true, maxSockets: 25 })
@@ -52,12 +74,15 @@ async function http(start, file) {
           })
         const batch = () => Promise.all(Array.from({ length: parallel }, send))
         if (warm) await batch()
+        reset()
+        const cpu = process.cpuUsage()
         const results = []
         while (results.length < 100) {
           // Cold application and pool per batch. Leave the workstation's OS cache alone.
           if (!warm) url = (await start()) + file.url
           results.push(...(await batch()))
         }
+        const used = process.cpuUsage(cpu)
         for (const r of results) {
           assert.equal(r.status, method === '304' ? 304 : 200)
           assert.equal(r.bytes, method === 'GET' ? file.bytes : 0)
@@ -71,6 +96,8 @@ async function http(start, file) {
             method,
             parallel,
             warm,
+            ...io,
+            cpuMs: (used.user + used.system) / 100000,
             first: stats('first'),
             total: stats('total'),
             rss: rss(),
@@ -82,7 +109,9 @@ async function http(start, file) {
   }
   agent.destroy()
   await new Promise((resolve) => setTimeout(resolve, 300))
-  console.log(JSON.stringify({ settled: true, handles: await handles(), rss: rss() }))
+  console.log(
+    JSON.stringify({ settled: true, active: active.size, handles: await handles(), rss: rss() }),
+  )
 }
 for (const n of [live.works.length, 1000, 10000]) {
   const root = n === live.works.length ? publicRoot : await mkdtemp(resolve('node_modules/synth-'))
@@ -90,7 +119,16 @@ for (const n of [live.works.length, 1000, 10000]) {
     const data = root === publicRoot ? structuredClone(live) : await synthetic(n, root)
     await fixture(
       async ({ query, store, file, start, load }) => {
-        for (const phase of ['first', 'repeat', 'verify', 'one']) {
+        for (const phase of [
+          'first',
+          'repeat',
+          'repeat',
+          'repeat',
+          'verify',
+          'verify',
+          'verify',
+          'one',
+        ]) {
           if (phase === 'one') {
             if (root === publicRoot) await unlink((await file(10001, 'thumb')).path)
             else {
@@ -100,6 +138,9 @@ for (const n of [live.works.length, 1000, 10000]) {
               await load(data)
             }
           }
+          reset()
+          let initialFingerprintMs = 0,
+            fingerprintMs = 0
           let count = 0,
             lock = 0,
             locked = 0,
@@ -107,7 +148,12 @@ for (const n of [live.works.length, 1000, 10000]) {
             writing = 0
           const measured = async (sql, params) => {
             count++
+            const before = now()
             const r = await query(sql, params)
+            if (sql.includes('string_agg') && sql.includes('work_allocator')) {
+              if (locked) fingerprintMs = now() - before
+              else initialFingerprintMs = now() - before
+            }
             if (sql.includes('pg_advisory_xact_lock')) locked = now()
             if (sql.includes('pg_advisory_lock_shared')) writing = now()
             if (sql.includes('pg_advisory_unlock_shared')) lease = now() - writing
@@ -131,6 +177,10 @@ for (const n of [live.works.length, 1000, 10000]) {
             JSON.stringify({
               n,
               phase,
+              initialFingerprintMs,
+              fingerprintMs,
+              objectReads: io.calls,
+              objectBytes: io.bytes,
               ms: now() - t,
               lock,
               lease,
@@ -154,3 +204,5 @@ for (const n of [live.works.length, 1000, 10000]) {
     if (root !== publicRoot) await rm(root, { recursive: true, force: true, maxRetries: 4 })
   }
 }
+prototype.read = read
+assert.equal(active.size, 0)

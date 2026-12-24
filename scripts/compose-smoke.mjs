@@ -121,9 +121,18 @@ try {
   console.log('Private files excluded and volume names isolated')
   console.log(api('npm', 'run', 'build'))
   console.log(api('npm', 'test'))
-  const cli = (script) => JSON.parse(compose('-f','compose.media.yaml','run','--rm','--no-deps','migrate','npm','run','--silent',script,'--','--apply','--json'))
-  assert.ok(cli('catalog:import').canApply)
-  assert.ok(cli('media:sync').ready)
+  const mediaCommand = (script, ...flags) => JSON.parse(
+    compose('-f', 'compose.media.yaml', 'run', '--rm', '--no-deps', 'migrate',
+      'npm', 'run', '--silent', script, '--', '--json', ...flags)
+  )
+  assert.ok(mediaCommand('catalog:import', '--apply').canApply)
+  assert.equal(mediaCommand('media:init').result, 'initialized')
+  const plan = mediaCommand('media:sync', '--dry-run')
+  assert.equal(plan.ready, false)
+  assert.ok(mediaCommand('media:sync', '--apply', '--expect=' + plan.token).ready)
+  assert.ok(mediaCommand('media:verify').ready)
+  assert.equal(mediaCommand('media:cleanup', '--dry-run').removed, 0)
+  assert.throws(() => api('sh', '-c', 'echo invalid > /data/media/.ndv-media'))
   const thumb = '/media/v1/0-thumb-1-' + sql("select sha256 from published_media join asset_versions using(work_id,role,version) join media_files using(object_key) where work_id=0 and role='thumb'") + '.webp'
   assert.equal((await fetch(url+thumb)).status,200)
   sql("INSERT INTO themes(id) VALUES ('Smoke')")
