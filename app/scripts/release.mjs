@@ -66,7 +66,7 @@ async function proof(entry, root) {
   const width = Math.min(size.width, Math.round(size.height * 2)),
     height = Math.min(size.height, Math.max(1, Math.round(width / 2)))
   await figure(
-    sharp(file(cover)).extract({
+    sharp(await readFile(file(cover))).extract({
       width,
       height,
       left: Math.round((size.width - width) * x),
@@ -77,7 +77,8 @@ async function proof(entry, root) {
   )
   for (const w of entry.works) {
     html.push('<h2>' + w.title + '</h2><p>' + w.alt + '</p>')
-    await figure(sharp(file(w)), 'Full image', 170)
+    const pixels = await readFile(file(w))
+    await figure(sharp(pixels), 'Full image', 170)
     for (const tall of ratios) {
       const {
         x: left,
@@ -86,7 +87,7 @@ async function proof(entry, root) {
         height,
       } = initialFrame(w.variants.download, 9 / tall, w.portrait)
       await figure(
-        sharp(file(w)).extract({ left, top, width, height }),
+        sharp(pixels).extract({ left, top, width, height }),
         '9:' + tall + ' · ' + width + ' × ' + height,
         162,
       )
