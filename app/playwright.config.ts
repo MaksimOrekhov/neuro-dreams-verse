@@ -31,6 +31,12 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: 'npm run dev -- --host 127.0.0.1 --port 4188 --strictPort',
+      env: { VITE_CATALOG_MODE: 'api' },
+      url: 'http://127.0.0.1:4188/',
+      reuseExistingServer: false,
+    },
+    {
       command:
         'npm run preview -- --base /neuro-dreams-verse/ --host 127.0.0.1 --port 4186 --strictPort',
       url: baseURL,

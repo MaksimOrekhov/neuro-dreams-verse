@@ -49,7 +49,7 @@ import MoonField from '../src/ui/MoonField.vue'
 import MoonCard from '../src/ui/MoonCard.vue'
 import WallpaperPreview from '../src/components/WallpaperPreview.vue'
 import SearchField from '../src/components/SearchField.vue'
-import { artworks, themes, type Wallpaper } from '../src/catalog'
+import { artworks, themes, type Wallpaper } from '../src/staticCatalog'
 
 const sections = ['Foundations', 'Controls', 'Gallery', 'Overlays', 'Feedback', 'Motion']
 const active = ref(sections[0])

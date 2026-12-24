@@ -46,7 +46,10 @@ function retry() {
       @click="$emit('open')"
     >
       <img
-        :src="item.variants.thumb.url + (attempt ? '?retry=' + attempt : '')"
+        :src="
+          item.variants.thumb.url +
+          (attempt && !item.variants.thumb.url.startsWith('/media/v1/') ? '?retry=' + attempt : '')
+        "
         :alt="item.alt"
         loading="lazy"
         @load="loaded"

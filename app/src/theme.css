@@ -585,3 +585,65 @@ html[data-motion='reduce'] *::after {
     font-size: 14px;
   }
 }
+.catalog-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  font: 500 26px var(--serif);
+  color: var(--accent);
+}
+.catalog-note {
+  position: fixed;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100vw - 40px), 440px);
+  z-index: 9;
+  box-shadow: 0 6px 24px #0006;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px 6px 16px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 14px;
+  pointer-events: none;
+}
+.catalog-note button {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.catalog-announcement {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+}
+@media (min-width: 800px) {
+  .catalog-note {
+    bottom: 24px;
+  }
+}
+main:focus:not(:focus-visible) {
+  outline: none;
+}
+main:has(.catalog-note) {
+  padding-bottom: calc(180px + env(safe-area-inset-bottom));
+}
+html:has(.catalog-note) {
+  scroll-padding-bottom: calc(180px + env(safe-area-inset-bottom));
+}
+body:has(.ndv-notice) .catalog-note {
+  bottom: calc(150px + env(safe-area-inset-bottom));
+}
+@media (min-width: 800px) {
+  body:has(.ndv-notice) .catalog-note {
+    bottom: 96px;
+  }
+}

@@ -13,7 +13,7 @@ test('gallery routing with the production records and memory history', async (t)
   globalThis.location = { search: '' }
   const { createGalleryRouter } = await server.ssrLoadModule('/src/router.ts')
   const { useNavigation } = await server.ssrLoadModule('/src/navigation.ts')
-  const { artworks } = await server.ssrLoadModule('/src/catalog.ts')
+  const { artworks } = await server.ssrLoadModule('/src/staticCatalog.ts')
   globalThis.window = { scrollY: 200, history: { replaceState() {} } }
   globalThis.document = { activeElement: null }
   t.after(() => {

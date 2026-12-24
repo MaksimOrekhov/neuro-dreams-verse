@@ -6,7 +6,9 @@ import { slideClock } from '../clock'
 import { useReducedMotion } from '../motion'
 import Fade from 'embla-carousel-fade'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, Sparkles } from '@lucide/vue'
-import { featured, type Wallpaper } from '../catalog'
+import { type Wallpaper } from '../catalog'
+import { snapshot } from '../snapshot'
+const featured = computed(() => snapshot.value.featured)
 import FavoriteButton from './FavoriteButton.vue'
 
 const props = defineProps<{ saved: number[]; previewing: boolean }>()
@@ -17,7 +19,7 @@ const reduced = useReducedMotion()
 const visibility = useDocumentVisibility()
 const paused = ref(reduced.value)
 const index = ref(0)
-const current = computed(() => featured[index.value])
+const current = computed(() => featured.value[index.value])
 const hovering = ref(false)
 const keyboard = ref(false)
 const dragging = ref(false)

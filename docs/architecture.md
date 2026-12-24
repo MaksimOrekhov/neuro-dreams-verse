@@ -4,11 +4,13 @@ The gallery is a Vue 3 client application. Source paths below are relative to `a
 The Vite entries for the gallery, Moonlight review and export audit remain separate.
 Only the gallery installs Vue Router and Pinia. The review and audit use isolated demo state.
 
+The [local API provider](backend/frontend-integration.md) resolves a complete snapshot before initializing the guest library and hash router. Unavailable references stay in storage. Unknown collection slugs remain in the URL while degraded.
+
 ## Where a change belongs
 
 | Module | Responsibility |
 | --- | --- |
-| `main.ts`, `App.vue` | Install plugins and wait for the initial route. Keep navigation, search focus, notification and preview hosts mounted across page transitions. |
+| `main.ts`, `App.vue` | Resolve the catalog, initialize Pinia and wait for the initial route. Keep navigation, search focus, notification and preview hosts mounted across page transitions. |
 | `router.ts`, `navigation.ts` | Route records, hash history, query decoding and navigation commands. |
 | `pages/Home.vue` | Featured and editorial galleries. Search results reuse Wallpapers. |
 | `pages/Wallpapers.vue` | Catalog heading, filters and results. |
@@ -19,6 +21,7 @@ Only the gallery installs Vue Router and Pinia. The review and audit use isolate
 | `components/`, `ui/`, `theme.css` | Feature components, shared gallery heading and grid, Moonlight controls and tokens. Canvas, pointer state, zoom and screen overlays stay in the viewer. |
 | `stores/library.ts` | One Pinia setup store for the local library, preferences, notification payload and the current Undo action. |
 | `storage.ts`, `libraryActions.ts`, `library.ts` | Validated persistence, operation-specific inverses and pure helpers for memberships, selection and history. |
+| `snapshot.ts`, `apiCatalog.ts`, `catalogCache.ts` | Prepare, validate and atomically publish a complete gallery. Persist only public API data in IndexedDB. |
 | `catalog.ts`, `collections.ts`, `filters.ts` | Read the [versioned manifest](catalog.md), resolve release membership, sort and filter works and encode query parameters. |
 
 ## Routes and browser history

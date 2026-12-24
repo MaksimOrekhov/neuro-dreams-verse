@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowRight, ArrowUpRight, History } from '@lucide/vue'
-import { byId, latest, type Wallpaper } from '../catalog'
-import { featuredVolumes } from '../collections'
+import { type Wallpaper } from '../catalog'
+import { snapshot } from '../snapshot'
+const latest = computed(() => snapshot.value.latest)
+const featuredVolumes = computed(() => snapshot.value.featuredVolumes)
 import MoonCard from '../ui/MoonCard.vue'
 
 const props = defineProps<{ saved: number[]; recent: number[] }>()
@@ -12,7 +14,7 @@ defineEmits<{
   navigate: [name: string, tag?: string]
   clear: []
 }>()
-const history = computed(() => props.recent.flatMap((id) => byId.get(id) ?? []))
+const history = computed(() => props.recent.flatMap((id) => snapshot.value.byId.get(id) ?? []))
 </script>
 
 <template>

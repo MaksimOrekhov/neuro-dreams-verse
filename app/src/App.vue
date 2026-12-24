@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
-import { RouterView } from 'vue-router'
+import { snapshot, retry, refreshing, degraded, epoch } from './snapshot'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import { Sparkle } from '@lucide/vue'
 import { provideGallery } from './composables/gallery'
@@ -11,7 +12,24 @@ import NavigationRail from './components/NavigationRail.vue'
 import SearchField from './components/SearchField.vue'
 import WallpaperPreview from './components/WallpaperPreview.vue'
 
+const route = useRoute()
+const router = useRouter()
 const gallery = provideGallery()
+const restored = ref(false)
+const retryButton = ref<HTMLButtonElement>()
+watch(epoch, () => {
+  if (!degraded.value && route.name === 'CollectionDetails' && !gallery.volume.value)
+    void router.replace('/collections')
+})
+watch(degraded, async (offline) => {
+  restored.value = !offline
+  if (!offline) {
+    const focus = retryButton.value === document.activeElement
+    await nextTick()
+    if (focus && !gallery.selected.value)
+      document.querySelector('main')?.focus({ preventScroll: true })
+  }
+})
 const { library, page, collection, scope, query, placeholder, selected, open, close, navigate } =
   gallery
 const viewerItems = useViewer(gallery)
@@ -63,7 +81,7 @@ async function search() {
     @search="search"
     @navigate="navigate"
   />
-  <main>
+  <main tabindex="-1">
     <div class="top" :class="{ searching }">
       <span class="eyebrow"><Sparkle /> {{ page === 'Home' ? 'The gallery' : page }}</span>
       <SearchField
@@ -80,11 +98,31 @@ async function search() {
           : 'Library repaired. Original data is backed up in this browser.'
       }}
     </p>
-    <RouterView />
+    <div v-if="degraded" class="catalog-note" role="status">
+      <span v-if="refreshing">Checking the gallery…</span>
+      <span
+        v-else-if="
+          (route.query.art && !selected) || (route.name === 'CollectionDetails' && !collection)
+        "
+        >This link is temporarily unavailable.</span
+      >
+      <span v-else-if="snapshot.mode === 'api'"
+        >You're browsing a saved version of the gallery.</span
+      >
+      <span v-else>Some wallpapers are temporarily unavailable.</span>
+      <button ref="retryButton" :aria-disabled="refreshing" @click="!refreshing && retry?.()">
+        Retry
+      </button>
+    </div>
+    <span role="status" class="catalog-announcement">{{
+      restored ? 'Gallery restored.' : ''
+    }}</span>
+    <RouterView :key="epoch" />
   </main>
   <FavoriteNotice ref="notice" />
   <WallpaperPreview
     v-if="selected"
+    :key="epoch"
     :item="selected"
     :items="viewerItems"
     :saved="library.saved.includes(selected.id)"

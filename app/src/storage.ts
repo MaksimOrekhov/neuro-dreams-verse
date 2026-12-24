@@ -1,21 +1,20 @@
 import { reactive, ref, toRefs, watch } from 'vue'
-import { artworks, releases } from './catalog.ts'
 import type { Folder, RequestEntry } from './library'
 
 const versionKey = 'ndv.version'
 const version = '1'
-const knownIds = new Set(artworks.map((item) => item.id))
-const validId = (id: unknown): id is number => typeof id === 'number' && knownIds.has(id)
+const validId = (id: unknown): id is number =>
+  typeof id === 'number' && Number.isSafeInteger(id) && id >= 0
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const ids = (value: unknown) => [...new Set(list(value).filter(validId))]
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function readFolders(value: unknown, saved: number[]) {
+function readFolders(value: unknown, saved?: number[]) {
   const folders: Folder[] = []
   const names = new Set<string>()
   const keys = new Set(['recent', 'downloads'])
-  const members = new Set(saved)
+  const members = saved && new Set(saved)
   for (const entry of list(value)) {
     if (!object(entry)) continue
     const { id, name } = entry
@@ -25,7 +24,7 @@ function readFolders(value: unknown, saved: number[]) {
     if (names.has(normalized)) continue
     names.add(normalized)
     keys.add(id)
-    folders.push({ id, name, ids: ids(entry.ids).filter((item) => members.has(item)) })
+    folders.push({ id, name, ids: ids(entry.ids).filter((item) => !members || members.has(item)) })
   }
   return folders
 }
@@ -50,7 +49,7 @@ function validate(data: Record<string, unknown>) {
   // Folder membership can recover favorites if the saved list itself is unreadable.
   const saved = ids(data.saved)
   if (!Array.isArray(data.saved)) {
-    const candidates = readFolders(data.folders, [...knownIds])
+    const candidates = readFolders(data.folders)
     saved.push(...ids(candidates.flatMap((folder) => folder.ids)))
   }
   return {
@@ -58,8 +57,9 @@ function validate(data: Record<string, unknown>) {
     folders: readFolders(data.folders, saved),
     collections: [
       ...new Set(
-        list(data.collections).filter((name): name is string =>
-          releases.some((release) => release.id === name),
+        list(data.collections).filter(
+          (name): name is string =>
+            typeof name === 'string' && name !== 'All' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name),
         ),
       ),
     ],

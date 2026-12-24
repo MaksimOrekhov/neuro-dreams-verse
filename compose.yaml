@@ -73,6 +73,7 @@ services:
     init: true
     environment:
       NDV_DEV_API: http://api:3000
+      VITE_CATALOG_MODE: "${VITE_CATALOG_MODE:-static}"
     volumes:
       - ./app/src:/workspace/src:ro
       - web_deps:/workspace/node_modules

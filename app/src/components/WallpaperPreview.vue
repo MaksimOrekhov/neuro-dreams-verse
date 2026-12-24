@@ -363,10 +363,13 @@ onBeforeUnmount(() => {
         <div class="device" :style="{ aspectRatio: String(ratio), '--clock': 9.5 / ratio + 'cqw' }">
           <img
             v-if="display.width"
-            :key="item.id"
+            :key="item.id + '-' + attempt"
             ref="image"
             hidden
-            :src="previewUrl + (attempt ? '?retry=' + attempt : '')"
+            :src="
+              previewUrl +
+              (attempt && !previewUrl.startsWith('/media/v1/') ? '?retry=' + attempt : '')
+            "
             :alt="item.alt"
             @load="loaded"
             @error="unavailable"

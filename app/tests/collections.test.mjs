@@ -8,7 +8,10 @@ test('collection covers, related work and scoped discovery', async (t) => {
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => server.close())
-  const { volumes, searchVolumes } = await server.ssrLoadModule('/src/collections.ts')
+  const { snapshot } = await server.ssrLoadModule('/src/snapshot.ts')
+  const { volumes } = snapshot.value
+  const { searchVolumes: search } = await server.ssrLoadModule('/src/collections.ts')
+  const searchVolumes = (term) => search(term, volumes)
   const { live } = await server.ssrLoadModule('/src/content/live.ts')
   assert.equal(volumes.length, live.releases.length)
   for (const v of volumes) {

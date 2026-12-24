@@ -140,7 +140,7 @@ test('two Gothic releases retain independent routes, search, filters and storage
   })
   const { createGalleryRouter } = await server.ssrLoadModule('/src/router.ts')
   const { provideGallery } = await server.ssrLoadModule('/src/composables/gallery.ts')
-  const { featuredVolumes } = await server.ssrLoadModule('/src/collections.ts')
+  const { featuredVolumes } = await server.ssrLoadModule('/src/staticCatalog.ts')
   assert.deepEqual(ids(featuredVolumes), ['night-2', 'Gothic'])
   const values = new Map([
     ['ndv.saved', '[0,1,6]'],

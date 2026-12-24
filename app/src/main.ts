@@ -4,6 +4,57 @@ import { createGalleryRouter } from './router'
 import App from './App.vue'
 import './theme.css'
 
-const router = createGalleryRouter()
-const app = createApp(App).use(createPinia()).use(router)
-void router.isReady().then(() => app.mount('#app'))
+import { useLibraryStore } from './stores/library'
+import { snapshot, retry, refreshing, degraded } from './snapshot'
+const app = createApp(App)
+async function boot() {
+  if (import.meta.env.DEV && import.meta.env.VITE_CATALOG_MODE === 'api') {
+    const host = document.getElementById('app')!
+    const loading = document.createElement('main')
+    loading.className = 'catalog-loading'
+    loading.setAttribute('role', 'status')
+    loading.textContent = 'Loading the gallery…'
+    host.append(loading)
+    const { apiProvider } = await import('./apiCatalog')
+    const provider = apiProvider(
+      location.origin + '/api/v1/catalog/' + import.meta.env.VITE_CATALOG_SOURCE,
+    )
+    retry.value = provider.refresh
+    await provider.refresh()
+    function refresh() {
+      if (!refreshing.value) void provider.refresh()
+    }
+    function failed(event: Event) {
+      const image = event.target
+      if (
+        image instanceof HTMLImageElement &&
+        image.getAttribute('src')?.startsWith('/media/v1/')
+      ) {
+        image.style.visibility = 'hidden'
+        provider.unavailable()
+      }
+    }
+    window.addEventListener('error', failed, true)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    app.onUnmount(() => {
+      provider.dispose()
+      window.removeEventListener('error', failed, true)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('online', refresh)
+    })
+  }
+  const timing = snapshot.value.timing
+  const pinia = createPinia()
+  app.use(pinia)
+  useLibraryStore(pinia)
+  const start = performance.now()
+  const router = createGalleryRouter()
+  app.use(router)
+  await router.isReady()
+  const routes = performance.now() - start
+  app.mount('#app')
+  if (import.meta.env.DEV)
+    performance.mark('gallery-mounted', { detail: { ...timing, routes, degraded: degraded.value } })
+}
+void boot()

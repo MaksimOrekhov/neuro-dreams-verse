@@ -1,4 +1,3 @@
-import { live as manifest } from './content/live.ts'
 import { validateManifest, type Manifest, type UrlMode } from './content/schema.ts'
 export { themes, type Theme } from './content/schema.ts'
 export const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-')
@@ -34,6 +33,5 @@ export function buildCatalog(data: Manifest, mode: UrlMode = 'static') {
     featuredIds: data.home.collections,
   }
 }
-export const catalog = buildCatalog(manifest)
-export const { artworks, releases, featured, latest, byId } = catalog
-export type Wallpaper = (typeof artworks)[number]
+export type Catalog = ReturnType<typeof buildCatalog>
+export type Wallpaper = Catalog['artworks'][number]

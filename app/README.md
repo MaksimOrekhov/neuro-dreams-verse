@@ -6,6 +6,8 @@ Use Node 22.22.0, run npm ci and npm run dev from app. Run npm run build to type
 all entries and create app/dist. See [testing](../docs/testing.md) and
 [deployment](../docs/deployment.md). Keep generated bundles out of source commits.
 
+The gallery uses bundled content by default. See [local API mode](../docs/backend/frontend-integration.md) for the development-only switch and Retry behavior.
+
 ## Design rules
 
 - theme.css defines canvas, surface, text, muted, accent, divider, radius, gutter and motion tokens.
