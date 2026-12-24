@@ -1,0 +1,5 @@
+# Optional loopback access for host-native development and database tools.
+services:
+  db:
+    ports:
+      - "127.0.0.1:${NDV_DB_PORT:-55432}:5432"

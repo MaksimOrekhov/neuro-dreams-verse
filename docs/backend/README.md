@@ -1,0 +1,90 @@
+# Local Docker development · NDV-025
+
+This is a development stack for Linux containers. It keeps GitHub Pages, Studio and the production catalog unchanged. The gallery still reads its bundled manifest. Only the health checks use NestJS until the catalog API work in #42 and #43.
+
+## Start
+
+Install Docker Desktop with Linux containers (or Docker Engine with a current Compose v2 plugin), Git and Node 22.22+. From the repository root, including a Windows path with spaces, run the following in PowerShell or a POSIX shell.
+
+```sh
+node scripts/init-local.mjs
+docker compose up --build --wait --wait-timeout 180
+```
+
+The first command copies .env.example to .env and fills a 32-byte random local password. It refuses to overwrite an existing file. If you already copied the template, fill NDV_DB_PASSWORD with a unique random password from a password manager. Keep .env private. Do not paste expanded Compose configuration or credentials into reports. No cloud account is required. The initial build downloads public images and npm dependencies.
+
+Open [the gallery](http://127.0.0.1:5173/) and [readiness](http://127.0.0.1:5173/health/ready). Expect a JSON status of ready. The [live probe](http://127.0.0.1:5173/health/live) reports alive independently of storage. The UI proxies /health and /api to the internal API. The only published port is the loopback web port.
+
+## Runtime
+
+1. PostgreSQL 17 checks TCP availability with pg_isready. The development account initializes an isolated cluster. Domain migrations and separate role privileges follow in #39.
+2. The one-shot migrate service checks the local media directory and establishes an idempotent infrastructure version marker under a transaction lock. A successful exit is expected. This marker is separate from the future domain schema.
+3. NestJS waits for migration success. Its readiness probe checks the database marker and read/write access to the media directory. Detailed HTTP conventions follow in #38.
+4. Vite waits for readiness. Compose waits for Vite and the proxied API. A running process alone does not satisfy startup.
+
+Named volumes pgdata and media retain state. The independent server_deps and web_deps volumes use Linux dependencies from npm ci, refreshed on lockfile, package or runtime changes. Source mounts are read-only to the containers. Edits under app/src use Vue HMR and server/src changes restart Nest via tsx watch. Polling supports Docker Desktop bind mounts. Re-run the startup command after changing dependencies, configuration or public assets. Never store private material under app/public.
+
+## Operate
+
+```sh
+docker compose ps -a
+docker compose logs --tail 60 db migrate api web
+docker compose exec api npm test
+docker compose exec api npm run build
+docker compose exec db psql -U ndv -d ndv -c "SELECT * FROM ndv_bootstrap"
+docker compose down
+docker compose up --build --wait --wait-timeout 180
+```
+
+Normal down preserves all named volumes. For a second checkout use a unique project name with -p and a different NDV_WEB_PORT on **every** command, for example docker compose -p ndv-secondary up --build --wait. Default project name is ndv-local. Never share a project between checkouts.
+
+- Missing password or an empty template stops Compose before startup. Restore the original .env if a reused database rejects the credentials. Changing the password in .env alone cannot change an initialized cluster.
+- If port 5173 is occupied, set NDV_WEB_PORT in .env to an unused port, run up again and adjust the URL. No automatic port switching.
+- If PostgreSQL reports an incompatible data directory or the migration rejects a version, stop the project, preserve the volume and recover with the matching version and a logical backup. Do not downgrade an existing data directory. For a fresh sandbox select a new project name.
+- On Docker Desktop check Linux container mode, drive sharing and the Compose version. Use docker compose logs migrate if dependencies never become ready.
+- To return to the standalone UI run docker compose down, then the existing app commands in the [root guide](../../README.md). No change to deployment settings is needed.
+
+**Destructive reset for a disposable project only.** Check the project name and back up any data first. The following deletes the database, media and dependency volumes belonging to ndv-scratch only.
+
+```sh
+docker compose -p ndv-scratch down --volumes
+```
+
+## Acceptance rehearsal
+
+After npm ci and npm exec -- playwright install --only-shell chromium in app, run the following from the repository root on Windows Docker Desktop or Linux.
+
+```sh
+node scripts/compose-smoke.mjs
+```
+
+The test copies tracked sources into a temporary Unicode path with spaces and uses an isolated random project, fresh credentials and loopback port. It deliberately tests missing configuration and incompatible storage, so expect diagnostics for those cases. It checks Vue HMR in Chromium without a page reload, Nest restart, API readiness, persisted SQL and media values after down/up and failure without modifying an incompatible marker. Cleanup removes only the generated project volumes and temporary copy. CI runs this on Linux. Record Docker Desktop version and command output separately for a Windows run.
+
+## Optional native loop
+
+For frontend-only work the existing app npm run dev remains sufficient. For a host-native server, stop the full stack first and expose PostgreSQL only on loopback. From the root in PowerShell run
+
+```powershell
+docker compose -f compose.yaml -f compose.db.yaml up -d --wait db
+$env:PGHOST = '127.0.0.1'
+$env:PGPORT = '55432'
+$env:PGUSER = 'ndv'
+$env:PGDATABASE = 'ndv'
+$env:PGPASSWORD = (Get-Content .env | Where-Object { $_ -match '^NDV_DB_PASSWORD=' }) -replace '^NDV_DB_PASSWORD=', ''
+$env:NDV_MEDIA_ROOT = (New-Item -ItemType Directory -Force .local/media).FullName
+Set-Location server
+npm ci
+npm run migrate
+npm run dev
+```
+
+This uses a separate host media directory and the same project database. In a separate PowerShell terminal from the root run
+
+```powershell
+$env:NDV_DEV_API = 'http://127.0.0.1:3000'
+Set-Location app
+npm ci
+npm run dev
+```
+
+Stop the native processes, close the terminals to clear session variables and run docker compose -f compose.yaml -f compose.db.yaml down from the root. No host database port remains open.

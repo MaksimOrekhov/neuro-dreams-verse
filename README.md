@@ -28,6 +28,10 @@ See [testing](docs/testing.md) for individual commands, other operating systems
 and visual review. See [architecture](docs/architecture.md) and
 [Moonlight conventions](app/README.md) before changing screens or library data.
 
+## Local backend
+
+See [Docker development](docs/backend/README.md) for a local Vue + NestJS + PostgreSQL stack. The current public gallery remains static.
+
 ## Publishing
 
 Read the [deployment and rollback runbook](docs/deployment.md). The existing

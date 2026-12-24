@@ -1,0 +1,138 @@
+// Run from the repository root. Only a disposable tracked-file copy is edited.
+import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { createRequire } from 'node:module'
+import { setTimeout as delay } from 'node:timers/promises'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:net'
+
+const { chromium } = createRequire(new URL('../app/package.json', import.meta.url))(
+  '@playwright/test',
+)
+const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0')
+const project = 'ndvtest' + randomBytes(6).toString('hex')
+const directory = mkdtempSync(join(tmpdir(), 'NDV Галерея '))
+const probe = createServer()
+await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve))
+const port = probe.address().port
+await new Promise((resolve) => probe.close(resolve))
+const url = 'http://127.0.0.1:' + port
+const env = { ...process.env, NDV_WEB_PORT: String(port) }
+for (const name of Object.keys(env)) {
+  if (name.startsWith('COMPOSE_') || name === 'NDV_DB_PASSWORD') delete env[name]
+}
+function compose(...args) {
+  return execFileSync('docker', ['compose', '-p', project, '-f', 'compose.yaml', ...args], {
+    cwd: directory,
+    env,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  }).trim()
+}
+const up = () => compose('up', '--build', '--wait', '--wait-timeout', '180')
+const sql = (query) =>
+  compose(
+    'exec',
+    '-T',
+    'db',
+    'psql',
+    '-U',
+    'ndv',
+    '-d',
+    'ndv',
+    '-At',
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-c',
+    query,
+  )
+const api = (...args) => compose('exec', '-T', 'api', ...args)
+function replace(path, before, after) {
+  const file = join(directory, path)
+  const original = readFileSync(file, 'utf8')
+  assert.ok(original.includes(before))
+  writeFileSync(file, original.replace(before, after))
+}
+async function waitForStatus(path, expected) {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(url + path, { signal: AbortSignal.timeout(1500) })
+      if (response.ok && (await response.json()).status === expected) return
+    } catch {
+      /* The watcher may be restarting Nest. */
+    }
+    await delay(500)
+  }
+  throw Error('Timed out waiting for ' + path + ' ' + expected)
+}
+let started = false
+try {
+  for (const name of files) {
+    if (
+      !/^(app\/|server\/|scripts\/|Dockerfile$|\.dockerignore$|compose.yaml$|\.env\.example$)/.test(
+        name,
+      )
+    )
+      continue
+    if (name.startsWith('app/e2e/')) continue
+    mkdirSync(dirname(join(directory, name)), { recursive: true })
+    copyFileSync(name, join(directory, name))
+  }
+  assert.throws(() => compose('config', '--quiet'), /Command failed/)
+  execFileSync(process.execPath, ['scripts/init-local.mjs'], { cwd: directory })
+  compose('config', '--quiet')
+  started = true
+  up()
+  console.log('Stack healthy on an isolated project with spaces and Unicode in the path')
+  await waitForStatus('/health/ready', 'ready')
+  assert.equal(compose('port', 'web', '5173'), '127.0.0.1:' + port)
+  assert.equal(sql('SELECT version FROM ndv_bootstrap'), '1')
+  console.log(api('npm', 'run', 'build'))
+  console.log(api('npm', 'test'))
+  sql('CREATE TABLE ndv_test (id integer PRIMARY KEY); INSERT INTO ndv_test VALUES (25)')
+  api('sh', '-c', 'echo persisted > /data/media/smoke')
+  const browser = await chromium.launch()
+  try {
+    const page = await browser.newPage()
+    await page.goto(url)
+    await page.locator('h1').first().waitFor()
+    await page.evaluate(() => {
+      window.ndvProbe = true
+    })
+    replace('app/src/App.vue', '<template>', '<template>\n  <div id="ndv-probe">Vue reload</div>')
+    await page.locator('#ndv-probe').waitFor()
+    assert.equal(
+      await page.evaluate(() => window.ndvProbe),
+      true,
+      'Expected Vue HMR without page reload',
+    )
+    console.log('Vue HMR passed')
+  } finally {
+    await browser.close()
+  }
+  replace('server/src/main.ts', "'alive'", "'reloaded'")
+  await waitForStatus('/health/live', 'reloaded')
+  console.log('Nest watcher passed')
+  compose('down')
+  up()
+  assert.equal(sql('SELECT id FROM ndv_test'), '25')
+  assert.equal(api('cat', '/data/media/smoke'), 'persisted')
+  sql('UPDATE ndv_bootstrap SET version = 999')
+  assert.equal((await fetch(url + '/health/ready')).status, 503)
+  compose('down')
+  assert.throws(up, /Command failed/)
+  assert.equal(sql('SELECT version FROM ndv_bootstrap'), '999')
+  console.log('Restart persistence and incompatible volume checks passed')
+} catch (error) {
+  if (started) {
+    console.error(compose('ps', '-a'))
+    console.error(compose('logs', '--tail', '50', 'api', 'web', 'migrate', 'db'))
+  }
+  throw error
+} finally {
+  if (started) compose('down', '--volumes', '--remove-orphans')
+  rmSync(directory, { recursive: true, force: true, maxRetries: 4 })
+}
