@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { publicCatalog } from '../src/content/publicCatalog'
 import type { Edition } from '../src/content/live'
-import editions from '../src/content/published.json'
+import editions from '../src/content/published.json' with { type: 'json' }
 
 test.use({ baseURL: 'http://127.0.0.1:4189/neuro-dreams-verse/' })
 const live = publicCatalog(editions as Edition[])

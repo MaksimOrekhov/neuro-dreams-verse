@@ -3,7 +3,7 @@ import { createPinia } from 'pinia'
 import { createGalleryRouter } from './router'
 import App from './App.vue'
 import './theme.css'
-import editions from './content/published.json'
+import editions from './content/published.json' with { type: 'json' }
 import type { Edition } from './content/live'
 import { publicCatalog } from './content/publicCatalog'
 
