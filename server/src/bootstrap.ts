@@ -47,6 +47,11 @@ function parsePort(value: string, key: string) {
 export type Config = ReturnType<typeof settings>
 export function database(config = settings()) {
   const pool = new Pool(config.database)
+  // A checked-out pg client emits a socket error as well as rejecting the
+  // active query. The pool's idle listener alone cannot handle that event.
+  pool.on('connect', (client) =>
+    client.on('error', () => console.error('PostgreSQL connection interrupted')),
+  )
   pool.on('error', () => console.error('Idle PostgreSQL connection lost'))
   return pool
 }

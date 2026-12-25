@@ -28,7 +28,7 @@ erDiagram
   }
 ```
 
-A user UUID survives future provider linking. Only local credentials are currently legal. Adding another provider requires a reviewed constraint migration, verified linking to the existing UUID and provider-specific credential rules. One subject per user per provider, one owner per provider/subject. Deleting a user cascades to both child tables. User and expiry indexes support revocation and cleanup. Viewer sessions grant no author, Studio, publishing or database authority. There is no server-side library.
+A user UUID survives future provider linking. Only local credentials are currently legal. Adding another provider requires a reviewed constraint migration, verified linking to the existing UUID and provider-specific credential rules. One subject per user per provider, one owner per provider/subject. Deleting a user cascades to both child tables. User and expiry indexes support revocation and cleanup. Viewer sessions grant no author, Studio, publishing or database authority. [LibraryModule](library.md) consumes the same verified sessions. The guest store stays separate.
 
 The [runtime ACL](../../server/src/db/access.ts) preserves read-only catalog access. The shared runtime role can read and insert only required identity columns, increment the generation (column UPDATE) and delete sessions. No credential updates, user deletes or DDL. Disabling the module removes routes but leaves database grants in place. Treat this process and its database credential as trusted. Identity uses a separate pool of two connections.
 
@@ -69,7 +69,7 @@ Web Locks serialize mutations across the local browser origin. A revocation requ
 
 Retry, focus, online and pageshow each request a fresh /me. There is no automatic replay of mutations. After an uncertain operation check the recovered session before deciding whether to repeat it. Other devices discover revocation on their next read. Session state is memory-only and reload starts without a cached name.
 
-Last seen is an informational label. Only `activeViewer` enables private controls and the server still verifies the cookie. Future NDV-033 work must keep private data unavailable while identity is unconfirmed, check ownership on the server and discard stale account-specific responses after switches. Guest storage remains independent.
+Last seen is an informational label. Only `activeViewer` enables private controls and the server still verifies the cookie. Clients using the NDV-033 library must keep private data unavailable while identity is unconfirmed, check ownership on the server and discard stale account-specific responses after switches. Guest storage remains independent.
 
 ## Windows and Docker Compose
 

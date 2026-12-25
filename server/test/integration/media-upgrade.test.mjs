@@ -14,16 +14,18 @@ import { syncMedia, initialize } from '../../scripts/catalog/media.mts'
 import { LocalStorage } from '../../src/media/local.ts'
 import { mediaUrl } from '../../src/media/url.ts'
 
-for (const version of [4, 5, 6, 7])
+for (const version of [4, 5, 6, 7, 8])
   test(
     'upgrade from ' +
-      (version === 4
-        ? 'NDV-028'
-        : version === 5
-          ? 'unbound NDV-029'
-          : version === 7
-            ? 'NDV-031'
-            : 'bound NDV-029') +
+      (version === 8
+        ? 'NDV-032'
+        : version === 4
+          ? 'NDV-028'
+          : version === 5
+            ? 'unbound NDV-029'
+            : version === 7
+              ? 'NDV-031'
+              : 'bound NDV-029') +
       ' preserves rows and requires verification',
     () =>
       disposable(async ({ pool, upgrade, runtime }) => {
@@ -40,6 +42,7 @@ for (const version of [4, 5, 6, 7])
             for (const stmt of m.sql) await query(stmt)
             await query('insert into ndv_migrations(version,hash) values($1,$2)', [i + 1, m.hash])
           }
+          if (version === 8) await query('insert into users default values')
           const source = await inspect(live)
           const { data, digest } = source
           const layout = order(data)
@@ -75,9 +78,12 @@ for (const version of [4, 5, 6, 7])
               (await query("select to_regclass('catalog_publication') as name")).rows[0].name,
               null,
             )
-          assert.equal((await query("select to_regclass('sessions') as name")).rows[0].name, null)
+          if (version < 8)
+            assert.equal((await query("select to_regclass('sessions') as name")).rows[0].name, null)
+          assert.equal((await query("select to_regclass('libraries') as name")).rows[0].name, null)
           await Promise.all([upgrade(media), upgrade(media)])
           await upgrade(media)
+          if (version === 8) assert.equal((await query('select id from users')).rowCount, 1)
           assert.equal(
             (await query('select * from published_media')).rowCount,
             version >= 5 ? 27 : 0,

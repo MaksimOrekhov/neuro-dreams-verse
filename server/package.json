@@ -10,6 +10,7 @@
     "media:cleanup": "node --import tsx scripts/media.mjs cleanup",
     "catalog:api:benchmark": "node --import tsx scripts/catalog-api-benchmark.mjs",
     "media:benchmark": "node --import tsx scripts/media-benchmark.mjs",
+    "library:benchmark": "node --import tsx scripts/library-benchmark.mjs",
     "identity:benchmark": "node --import tsx scripts/identity-benchmark.mjs",
     "identity:browser": "node --import tsx scripts/identity-browser.mjs",
     "media:browser": "node --import tsx scripts/media-browser.mjs",

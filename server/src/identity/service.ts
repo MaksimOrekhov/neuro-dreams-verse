@@ -13,7 +13,7 @@ const live = (key: string) =>
 const local = (subject: string) =>
   and(eq(identities.provider, 'local'), eq(identities.subject, subject))
 type DB = ReturnType<typeof drizzle>
-type Transaction = Parameters<Parameters<DB['transaction']>[0]>[0]
+export type Transaction = Parameters<Parameters<DB['transaction']>[0]>[0]
 
 @Injectable()
 export class IdentityService {
@@ -33,6 +33,31 @@ export class IdentityService {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(32001)`)
       return work(tx)
+    })
+  }
+  // Library reads share an owner lock. Writes and revocations take it exclusively.
+  // Recheck the cookie after waiting because the original snapshot may be stale.
+  private async lockOwner(tx: Transaction, key: string, write: boolean) {
+    const [row] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .innerJoin(sessions, eq(sessions.userId, users.id))
+      .where(live(key))
+      .for(write ? 'update' : 'share', { of: users })
+    return row?.id
+  }
+  async withViewer<T>(
+    key: string | undefined,
+    write: boolean,
+    work: (tx: Transaction, owner: string) => Promise<T>,
+  ) {
+    if (!key) throw new UnauthorizedException()
+    return this.db.transaction(async (tx) => {
+      const owner = await this.lockOwner(tx, key, write)
+      if (!owner) throw new UnauthorizedException()
+      const [confirmed] = await tx.select({ id: sessions.userId }).from(sessions).where(live(key))
+      if (confirmed?.id !== owner) throw new UnauthorizedException()
+      return work(tx, owner)
     })
   }
   async register(input: Credentials) {
@@ -76,6 +101,7 @@ export class IdentityService {
         .where(and(eq(users.id, account.id), eq(users.generation, account.generation)))
       if (!unchanged) throw new UnauthorizedException()
       if (previous && account.replacing) {
+        await this.lockOwner(tx, previous, true)
         const replaced = await tx
           .delete(sessions)
           .where(live(previous))
@@ -105,6 +131,7 @@ export class IdentityService {
       return
     }
     await this.mutate(async (tx) => {
+      await this.lockOwner(tx, key, true)
       if (!all) {
         await tx.delete(sessions).where(eq(sessions.digest, key))
         return

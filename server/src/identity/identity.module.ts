@@ -30,7 +30,7 @@ import {
 import { Passwords, Budget } from './passwords'
 import { digest, IdentityService } from './service'
 
-const originKey = Symbol('identity-origin')
+export const originKey = Symbol('identity-origin')
 const cookie = (secure: boolean) => (secure ? '__Host-' + cookieName : cookieName)
 export function sessionKey(header: string | undefined, secure: boolean) {
   const prefix = cookie(secure) + '='
@@ -54,28 +54,22 @@ export function setSession(res: Response, secure: boolean, token?: string) {
   })
 }
 
-@Controller()
-class IdentityController {
-  private readonly expensive = new Budget(20)
-  private readonly reads = new Budget(240)
-  private readonly revocations = new Budget(60)
-  private readonly secure: boolean
-  constructor(
-    @Inject(IdentityService) private readonly service: IdentityService,
-    @Inject(originKey) private readonly origin: URL,
-  ) {
+export abstract class PrivateController {
+  protected readonly secure: boolean
+  constructor(private readonly origin: URL) {
     this.secure = origin.protocol === 'https:'
   }
-  private async handle(
+  protected async handle(
     req: Request,
     res: Response,
     path: string,
     budget: Budget,
     work: (key?: string) => Promise<void>,
+    read = path === paths.me,
   ) {
     res.setHeader('Cache-Control', 'private, no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
-    if (req.originalUrl !== path || req.method !== (path === paths.me ? 'GET' : 'POST'))
+    if (req.originalUrl !== path || req.method !== (read ? 'GET' : 'POST'))
       throw new BadRequestException()
     if (
       req.socket.remoteAddress !== '127.0.0.1' ||
@@ -93,6 +87,19 @@ class IdentityController {
       if (error instanceof HttpException) throw error
       throw new ServiceUnavailableException()
     }
+  }
+}
+
+@Controller()
+class IdentityController extends PrivateController {
+  private readonly expensive = new Budget(20)
+  private readonly reads = new Budget(240)
+  private readonly revocations = new Budget(60)
+  constructor(
+    @Inject(IdentityService) private readonly service: IdentityService,
+    @Inject(originKey) origin: URL,
+  ) {
+    super(origin)
   }
   @Post(paths.register)
   register(
@@ -170,6 +177,7 @@ export class IdentityModule {
     return {
       module: IdentityModule,
       controllers: [IdentityController],
+      exports: [IdentityService, originKey],
       providers: [
         { provide: originKey, useValue: origin },
         {

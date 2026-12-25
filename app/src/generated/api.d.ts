@@ -168,6 +168,40 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/me/library': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description Private library in stable append order. IDs can be unavailable in the current publication. */
+    get: operations['getLibrary']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/me/library/operations': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** @description One atomic command. Retry with the identical operation ID, expected revision and command. Rebase conflicts explicitly. */
+    post: operations['applyLibraryOperation']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -1740,6 +1774,422 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+    }
+  }
+  getLibrary: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Library */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          'Cache-Control'?: 'private, no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            revision: string
+            saved: number[]
+            bookmarks: string[]
+            folders: {
+              id: string & string
+              name: string
+              ids: number[]
+            }[]
+          }
+        }
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+    }
+  }
+  applyLibraryOperation: {
+    parameters: {
+      query?: never
+      header: {
+        Origin: string
+        'X-NDV-Request': '1'
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          operationId: string & string
+          expectedRevision: string
+          command:
+            | {
+                /** @enum {string} */
+                type: 'save'
+                ids: number[]
+              }
+            | {
+                /** @enum {string} */
+                type: 'unsave'
+                ids: number[]
+              }
+            | {
+                /** @enum {string} */
+                type: 'bookmark'
+                releaseId: string
+              }
+            | {
+                /** @enum {string} */
+                type: 'unbookmark'
+                releaseId: string
+              }
+            | {
+                /** @enum {string} */
+                type: 'createFolder'
+                name: string
+                ids?: number[]
+              }
+            | {
+                /** @enum {string} */
+                type: 'renameFolder'
+                folderId: string & string
+                name: string
+              }
+            | {
+                /** @enum {string} */
+                type: 'deleteFolder'
+                folderId: string & string
+              }
+            | {
+                /** @enum {string} */
+                type: 'add'
+                folderId: string & string
+                ids: number[]
+              }
+            | {
+                /** @enum {string} */
+                type: 'remove'
+                folderId: string & string
+                ids: number[]
+              }
+            | {
+                /** @enum {string} */
+                type: 'move'
+                from: string & string
+                to: string & string
+                ids: number[]
+              }
+            | {
+                /** @enum {string} */
+                type: 'undo'
+                target: string & string
+              }
+        }
+      }
+    }
+    responses: {
+      /** @description Committed receipt */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          'Cache-Control'?: 'private, no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            operationId: string & string
+            revision: string
+            changed: boolean
+            folderId?: string & string
+            undo?: {
+              restored: (
+                | {
+                    /** @enum {string} */
+                    kind: 'saved'
+                    workId: number
+                  }
+                | {
+                    /** @enum {string} */
+                    kind: 'bookmark'
+                    releaseId: string
+                  }
+                | {
+                    /** @enum {string} */
+                    kind: 'folder'
+                    folderId: string & string
+                  }
+                | {
+                    /** @enum {string} */
+                    kind: 'member'
+                    folderId: string & string
+                    workId: number
+                  }
+              )[]
+              skipped: {
+                item:
+                  | {
+                      /** @enum {string} */
+                      kind: 'saved'
+                      workId: number
+                    }
+                  | {
+                      /** @enum {string} */
+                      kind: 'bookmark'
+                      releaseId: string
+                    }
+                  | {
+                      /** @enum {string} */
+                      kind: 'folder'
+                      folderId: string & string
+                    }
+                  | {
+                      /** @enum {string} */
+                      kind: 'member'
+                      folderId: string & string
+                      workId: number
+                    }
+                /** @enum {string} */
+                reason: 'MODIFIED' | 'DEPENDENCY' | 'NAME_TAKEN'
+              }[]
+            }
+          }
+        }
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            code:
+              | 'INVALID_REQUEST'
+              | 'UNAUTHENTICATED'
+              | 'FORBIDDEN'
+              | 'NOT_FOUND'
+              | 'CONFLICT'
+              | 'PAYLOAD_TOO_LARGE'
+              | 'UNSUPPORTED_MEDIA_TYPE'
+              | 'RATE_LIMITED'
+              | 'INTERNAL_ERROR'
+              | 'UNAVAILABLE'
+            /** Format: uuid */
+            requestId: string
+            fields: {
+              field: string
+              code: string
+            }[]
+            retryable: boolean
+            currentRevision: string
+            /** @enum {string} */
+            reason:
+              | 'STALE_REVISION'
+              | 'OPERATION_REUSED'
+              | 'UNKNOWN_WORK'
+              | 'UNKNOWN_RELEASE'
+              | 'NOT_SAVED'
+              | 'NOT_MEMBER'
+              | 'FOLDER_NOT_FOUND'
+              | 'NAME_TAKEN'
+              | 'INVALID_MOVE'
+              | 'NOT_UNDOABLE'
+              | 'ALREADY_UNDONE'
+              | 'REVISION_LIMIT'
+          }
         }
       }
       /** @description PAYLOAD_TOO_LARGE */

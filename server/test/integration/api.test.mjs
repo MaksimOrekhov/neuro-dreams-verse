@@ -63,6 +63,8 @@ test('public v1 contract, server request IDs, optional identity disabled and pro
     path,
     '/api/v1/catalog',
     '/api/v1/me',
+    '/api/v1/me/library',
+    '/api/v1/me/library/operations',
     '/api/v1/releases/{slug}',
     '/api/v1/works/{slug}',
     '/media/v1/{name}',

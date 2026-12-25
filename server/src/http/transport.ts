@@ -32,7 +32,7 @@ export function transport(origin: string, log: AccessLog): RequestHandler {
     if (!hasBody) return next()
     if (safe) return fail(res, 400)
     if (!req.is('application/json')) return fail(res, 415)
-    const parse = /^\/api\/v1\/(auth\/|me\b)/i.test(req.originalUrl) ? identityParser : parser
+    const parse = /^\/api\/v1\/(auth\/|me(?:\?|$))/i.test(req.originalUrl) ? identityParser : parser
     parse(req, res, (error?: { status?: number }) => {
       if (!error) return next()
       fail(res, error.status === 413 || error.status === 415 ? error.status : 400)

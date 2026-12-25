@@ -5,6 +5,7 @@ import {
   uuid,
   pgEnum,
   integer,
+  numeric,
   bigint,
   text,
   date,
@@ -360,5 +361,137 @@ export const sessions = pgTable(
     ),
     index('sessions_by_user').on(t.userId, t.createdAt),
     index('sessions_by_expiry').on(t.expiresAt),
+  ],
+)
+
+// Library ranks retain the original revision and ordinal across Undo.
+const owner = () =>
+  uuid('owner')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' })
+const rank = () => numeric('rank', { precision: 23, scale: 0 }).notNull()
+const revision = () => bigint('revision', { mode: 'bigint' }).notNull()
+export const libraries = pgTable(
+  'libraries',
+  { owner: owner().primaryKey(), revision: revision() },
+  () => [check('library_revision', sql`revision >= 0`)],
+)
+export const savedWorks = pgTable(
+  'saved_works',
+  {
+    owner: owner(),
+    workId: id('work_id').notNull(),
+    kind: text().generatedAlwaysAs(sql`'works'::text`),
+    publicId: text('public_id').generatedAlwaysAs(sql`work_id::text`),
+    rank: rank(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.workId] }),
+    foreignKey({
+      name: 'saved_identity',
+      columns: [t.kind, t.publicId],
+      foreignColumns: [identities.kind, identities.publicId],
+    }),
+    unique('saved_rank').on(t.owner, t.rank),
+    index('saved_work').on(t.workId),
+  ],
+)
+export const bookmarks = pgTable(
+  'release_bookmarks',
+  {
+    owner: owner(),
+    releaseId: text('release_id').notNull(),
+    kind: text().generatedAlwaysAs(sql`'releases'::text`),
+    rank: rank(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.releaseId] }),
+    foreignKey({
+      name: 'bookmark_identity',
+      columns: [t.kind, t.releaseId],
+      foreignColumns: [identities.kind, identities.publicId],
+    }),
+    unique('bookmark_rank').on(t.owner, t.rank),
+    index('bookmarked_release').on(t.releaseId),
+  ],
+)
+const trimChars =
+  '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff'
+export const folders = pgTable(
+  'library_folders',
+  {
+    owner: owner(),
+    folderId: uuid('folder_id').notNull(),
+    name: text().notNull(),
+    rank: rank(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.folderId] }),
+    unique('folder_rank').on(t.owner, t.rank),
+    uniqueIndex('folder_label').on(t.owner, sql`lower(${t.name} collate "und-x-icu")`),
+    check(
+      'folder_trim',
+      sql`name<>'' and name=btrim(name,${sql.raw("U&'" + Array.from(trimChars, (c) => '\\' + c.charCodeAt(0).toString(16).padStart(4, '0')).join('') + "'")}) and lower(name collate "und-x-icu") not in ('saved','recent','downloads','all saved')`,
+    ),
+    check(
+      'folder_utf16',
+      sql`char_length(name)+char_length(regexp_replace(name collate "C",U&'[\\0001-\\FFFF]','','g'))<=32`,
+    ),
+  ],
+)
+export const folderMembers = pgTable(
+  'folder_members',
+  {
+    owner: uuid().notNull(),
+    folderId: uuid('folder_id').notNull(),
+    workId: id('work_id').notNull(),
+    rank: rank(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.folderId, t.workId] }),
+    unique('folder_member_rank').on(t.owner, t.folderId, t.rank),
+    foreignKey({
+      columns: [t.owner, t.folderId],
+      foreignColumns: [folders.owner, folders.folderId],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.owner, t.workId],
+      foreignColumns: [savedWorks.owner, savedWorks.workId],
+    }).onDelete('cascade'),
+    index('member_saved').on(t.owner, t.workId),
+  ],
+)
+export const libraryVersions = pgTable(
+  'library_versions',
+  { owner: owner(), entity: text().notNull(), revision: revision() },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.entity] }),
+    check('positive_change', sql`revision>0 and entity<>''`),
+  ],
+)
+export const receipts = pgTable(
+  'library_receipts',
+  {
+    owner: owner(),
+    operationId: uuid('operation_id').notNull(),
+    fingerprint: text().notNull(),
+    revision: revision(),
+    result: jsonb().notNull(),
+    inverse: jsonb().notNull(),
+    undoOf: uuid('undo_of'),
+    createdAt: created(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.operationId] }),
+    unique('one_undo').on(t.owner, t.undoOf),
+    foreignKey({
+      name: 'original_receipt',
+      columns: [t.owner, t.undoOf],
+      foreignColumns: [t.owner, t.operationId],
+    }),
+    check(
+      'valid_receipt',
+      sql`revision>=0 and fingerprint ~ '^[0-9a-f]{64}$' and jsonb_typeof(inverse)='array' and jsonb_typeof(result)='object'`,
+    ),
   ],
 )
