@@ -74,10 +74,13 @@ async function faults(ctx, { stop, start }, check) {
     }
     await check()
   }
+  console.log('Missing object and offline media recovered')
   await stop()
   assert.ok((await status('/health/ready')) >= 500)
+  console.log('Restarting API')
   await start()
   await check()
+  console.log('API restart verified')
   await signal('DB_OFF')
   try {
     assert.equal(await status('/health/live'), 200)
@@ -192,6 +195,7 @@ async function exercise(ctx) {
     (c) => sandbox(c, 'synthetic-only', phase !== 'source'),
   )
 }
+console.log('Starting journey', phase)
 const admin = adminPool(config)
 try {
   if (phase === 'recover') {

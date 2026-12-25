@@ -89,6 +89,7 @@ async function project(profile, kind) {
         "exec",
         "-T",
         "lab",
+        ...(file === "journey" ? ["timeout", "-k", "10", "180"] : []),
         "node",
         ...(profile === "1x1" ? ["--max-old-space-size=340"] : []),
         "--import",
@@ -195,13 +196,16 @@ async function project(profile, kind) {
     await compose(["build", "lab"], log);
     await up();
     if (kind === "functional") {
+      log("Starting fresh source");
       await run("journey", ["source"], async (line, child) => {
         if (line === "DB_OFF" || line === "DB_ON") {
+          log(line);
           await compose(
             line === "DB_OFF" ? ["stop", "db"] : ["up", "-d", "--wait", "db"],
             log,
           );
-          child.stdin.write("ok\n");
+          if (line === "DB_ON") child.stdin.end("ok\n");
+          else child.stdin.write("ok\n");
         } else log(line);
       });
       await compose(["restart"], log);
