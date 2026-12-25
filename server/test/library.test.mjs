@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { operation } from '../src/library/contract.ts'
 import { plan, undo, key } from '../src/library/domain.ts'
-import { op } from './library-http.mjs'
+const op = (expectedRevision, command) => ({ operationId: randomUUID(), expectedRevision, command })
 const save = { type: 'save', ids: [0, 10001] }
 test('operation schema rejects unsafe revisions, unknown fields, duplicates and oversized commands', () => {
   for (const v of ['-1', '1.2', '01', 'NaN', '', null, 1, '9223372036854775808'])
