@@ -23,12 +23,62 @@ export default defineConfig({
         proxy: {
           '^/media/v1/': process.env.NDV_DEV_API,
           '/health': process.env.NDV_DEV_API,
-          '/api': process.env.NDV_DEV_API,
+          '/api': { target: process.env.NDV_DEV_API, changeOrigin: false },
         },
       }
     : undefined,
   plugins: [
     vue(),
+    {
+      name: 'local-identity',
+      configureServer(server) {
+        const enabled = process.env.NDV_IDENTITY === 'loopback'
+        const loopback = '127.0.0.1'
+        if (
+          enabled &&
+          (server.config.server.host !== loopback ||
+            process.env.VITE_CATALOG_MODE !== 'api' ||
+            !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(process.env.NDV_DEV_API ?? ''))
+        )
+          throw Error('Invalid loopback identity proxy')
+        server.middlewares.use((req, res, next) => {
+          const path = req.url?.split('?')[0]
+          if (
+            path !== '/identity.html' &&
+            !path?.startsWith('/api/v1/auth/') &&
+            path !== '/api/v1/me'
+          ) {
+            // Viewer cookies belong to the loopback host across ports. Keep
+            // them out of upstream catalog, health and media requests.
+            if (
+              path?.startsWith('/api') ||
+              path?.startsWith('/media/') ||
+              path?.startsWith('/health')
+            )
+              delete req.headers.cookie
+            return next()
+          }
+          res.setHeader('Cache-Control', 'no-store')
+          if (
+            !enabled ||
+            req.socket.remoteAddress !== loopback ||
+            req.headers.host !== loopback + ':' + req.socket.localPort
+          ) {
+            res.statusCode = 404
+            return res.end()
+          }
+          if (path !== '/identity.html') return next()
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.setHeader(
+            'Content-Security-Policy',
+            "frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+          )
+          res.end(
+            '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Local sessions · NDV</title><div id="app"></div><script type="module" src="/src/identity-page.ts"></script></html>',
+          )
+        })
+      },
+    },
     {
       name: 'validate-catalog',
       apply: 'build',

@@ -13,7 +13,8 @@ One NestJS process composes modules in `server/src/application.ts`. Each module 
 | Public API | Versioned public controllers and allowlisted response schemas | HTTP conventions and public application interfaces |
 | [Catalog API](catalog-api.md), #42 | Works, releases, membership, ordering and published revision | Storage ports and Media read interface |
 | Media, planned in #41 | Immutable objects, hashes, versions and reference checks | Object storage and persistence adapters |
-| Identity and Library, planned in #44–46 | Sessions and account ownership, saved references and operation receipts | Library uses verified identity and catalog IDs |
+| [Identity](identity.md), optional #44 | Local viewer accounts and revocable sessions | Independent of catalog and author authority |
+| Library, planned in #45–46 | Saved references and operation receipts | Library uses verified identity and catalog IDs |
 | Publishing, planned in #47 | Author commands and atomic visibility | Explicit Catalog, Media and Identity interfaces |
 
 Keep the public module safe to instantiate offline for contract generation. Move storage wiring into a shared infrastructure module when there is a second database consumer. Avoid a pool per controller. The composition root supplies configuration. Domain logic has no dependency on HTTP, Vue or environment variables.
@@ -62,7 +63,7 @@ Only 429 and 503 signal retryability. Retry writes only with documented idempote
 
 Boot validates database settings, port ranges, bind address and absolute media root. In Compose, listen inside the isolated network. In the native loop the default is 127.0.0.1. On SIGINT or SIGTERM Nest closes its HTTP listener, drains accepted requests and then releases the PostgreSQL pool in onApplicationShutdown. A forced process kill cannot guarantee completion.
 
-Server dependency install scripts are disabled in server/.npmrc, CI and the server Docker build. From server/ after npm ci, run npm run contract:generate to build and regenerate [OpenAPI](../../server/openapi.json) and [Vue client types](../../app/src/generated/api.d.ts). Only explicitly registered public operation schemas participate. No Swagger UI or private specification endpoint is mounted. Commit both outputs with route changes. Type-only imports such as `import type { operations } from './generated/api'` keep the NestJS runtime out of Vue.
+Server dependency install scripts are disabled in server/.npmrc, CI and the server Docker build. From server/ after npm ci, run npm run contract:generate to build and regenerate [OpenAPI](../../server/openapi.json) and [Vue client types](../../app/src/generated/api.d.ts). Only explicitly registered public and optional identity operation schemas participate. No Swagger UI or private specification endpoint is mounted. Commit both outputs with route changes. Type-only imports such as `import type { operations } from './generated/api'` keep the NestJS runtime out of Vue.
 
 Use npm run lint, npm run format:check, npm run typecheck, npm test and npm run build independently. npm run contract:check rebuilds and compares both files without credentials. For npm run test:integration use a disposable PostgreSQL 17 database, the ndv_test owner environment from [database.md](database.md), a writable temporary media directory and npm run migrate first. The suite creates and drops isolated schemas and random fixture databases with dedicated roles. It never mutates the active bootstrap marker. Test controllers exist only in the integration harness. npm run check runs all checks against this prepared environment. The Linux backend workflow provisions its own service database and temporary media directory.
 

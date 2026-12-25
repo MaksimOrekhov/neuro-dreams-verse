@@ -309,3 +309,56 @@ export const catalogPublication = pgTable(
   },
   () => [check('catalog_publication_singleton', sql`singleton`)],
 )
+
+// Viewer identities do not confer publishing or database privileges.
+export const users = pgTable(
+  'users',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    generation: integer().default(0).notNull(),
+    createdAt: created(),
+  },
+  () => [check('user_generation', sql`generation >= 0`)],
+)
+
+export const loginIdentities = pgTable(
+  'login_identities',
+  {
+    provider: text().notNull(),
+    subject: text().notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    passwordHash: text('password_hash').notNull(),
+    createdAt: created(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.provider, t.subject] }),
+    unique('one_provider_per_user').on(t.userId, t.provider),
+    check(
+      'local_credentials',
+      sql`provider='local' AND subject ~ '^[a-z0-9_]{3,32}$' AND password_hash LIKE '$argon2id$%' AND length(password_hash) <= 256`,
+    ),
+  ],
+)
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    digest: text().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: created(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    check('session_digest', sql`digest ~ '^[a-f0-9]{64}$'`),
+    check(
+      'session_lifetime',
+      sql`expires_at > created_at AND expires_at <= created_at + interval '12 hours'`,
+    ),
+    index('sessions_by_user').on(t.userId, t.createdAt),
+    index('sessions_by_expiry').on(t.expiresAt),
+  ],
+)

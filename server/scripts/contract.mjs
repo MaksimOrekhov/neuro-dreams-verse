@@ -1,3 +1,11 @@
+import {
+  paths as account,
+  credentials,
+  empty,
+  viewer,
+  csrfHeader,
+  cookieName,
+} from '../dist/identity/contract.js'
 import { paths, responses, slug } from '../dist/catalog/contract.js'
 import { mediaPath, pattern } from '../dist/media/url.js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -105,6 +113,59 @@ for (const method of ['get', 'head']) {
         }),
       },
       304: { description: 'Verified variant unchanged', headers: validators },
+    },
+  }
+}
+document.components.securitySchemes = {
+  viewerCookie: {
+    type: 'apiKey',
+    in: 'cookie',
+    name: cookieName,
+    description: 'HTTP loopback only',
+  },
+  secureViewerCookie: {
+    type: 'apiKey',
+    in: 'cookie',
+    name: '__Host-' + cookieName,
+    description: 'HTTPS only',
+  },
+}
+const jsonBody = (value) => ({ 'application/json': { schema: schema(value) } })
+for (const [operationId, path] of Object.entries(account)) {
+  const read = operationId === 'me'
+  const acceptsPassword = operationId === 'register' || operationId === 'login'
+  const status = read || operationId === 'login' ? 200 : operationId === 'register' ? 202 : 204
+  const auth = [{ viewerCookie: [] }, { secureViewerCookie: [] }]
+  document.paths[path] = {
+    [read ? 'get' : 'post']: {
+      operationId,
+      description:
+        'Optional loopback identity. Same origin only. Registration never signs in or discloses duplicates.',
+      security: read || operationId === 'logoutAll' ? auth : [{}, ...auth],
+      ...(!read && {
+        parameters: [
+          { name: 'Origin', in: 'header', required: true, schema: { type: 'string' } },
+          {
+            name: csrfHeader,
+            in: 'header',
+            required: true,
+            schema: { type: 'string', enum: ['1'] },
+          },
+        ],
+        requestBody: { required: true, content: jsonBody(acceptsPassword ? credentials : empty) },
+      }),
+      responses: {
+        ...errors,
+        [status]: {
+          description:
+            status === 202 ? 'Accepted' : status === 204 ? 'Signed out' : 'Current viewer',
+          headers: {
+            ...headers,
+            'Cache-Control': { schema: { type: 'string', enum: ['private, no-store'] } },
+          },
+          ...(status === 200 && { content: jsonBody(viewer) }),
+        },
+      },
     },
   }
 }

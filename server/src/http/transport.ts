@@ -12,6 +12,7 @@ export type AccessLog = (event: {
 
 export function transport(origin: string, log: AccessLog): RequestHandler {
   const parser = json({ limit: maxJsonBytes, strict: true, inflate: false })
+  const identityParser = json({ limit: 2048, strict: true, inflate: false })
   return (req, res, next) => {
     const requestId = randomUUID()
     const started = performance.now()
@@ -31,7 +32,8 @@ export function transport(origin: string, log: AccessLog): RequestHandler {
     if (!hasBody) return next()
     if (safe) return fail(res, 400)
     if (!req.is('application/json')) return fail(res, 415)
-    parser(req, res, (error?: { status?: number }) => {
+    const parse = /^\/api\/v1\/(auth\/|me\b)/i.test(req.originalUrl) ? identityParser : parser
+    parse(req, res, (error?: { status?: number }) => {
       if (!error) return next()
       fail(res, error.status === 413 || error.status === 415 ? error.status : 400)
     })
