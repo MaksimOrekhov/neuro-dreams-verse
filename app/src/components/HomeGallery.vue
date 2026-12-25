@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { atmosphere } from '../atmosphere'
 import { computed } from 'vue'
 import { ArrowRight, ArrowUpRight, History } from '@lucide/vue'
 import { type Wallpaper } from '../catalog'
@@ -57,12 +58,12 @@ const history = computed(() => props.recent.flatMap((id) => snapshot.value.byId.
           v-for="item in featuredVolumes"
           :key="item.id"
           :href="'#/collections/' + item.slug"
-          :style="{ '--tint': item.cover.tint }"
+          :style="{ '--tint': atmosphere(item.cover) }"
           @click.exact.prevent="$emit('navigate', 'Collections', item.id)"
         >
           <img
             loading="lazy"
-            :src="item.cover.variants.thumb.url"
+            :src="featuredVolumes.length === 1 ? item.cover.src : item.cover.variants.thumb.url"
             :style="{ objectPosition: item.cover.landscape }"
             alt=""
             v-bind="mediaEvents"
@@ -175,6 +176,19 @@ section {
 .posters strong {
   font: 500 clamp(38px, 5vw, 62px)/1 var(--serif);
   letter-spacing: -0.04em;
+}
+.posters a:only-child {
+  min-height: 228px;
+  container-type: inline-size;
+}
+.posters a:only-child strong {
+  max-width: 62%;
+  text-wrap: balance;
+  font-size: clamp(26px, 6cqw, 62px);
+  overflow-wrap: anywhere;
+}
+.posters a:only-child img {
+  mask-image: linear-gradient(90deg, transparent, black 62%);
 }
 .posters svg {
   margin-top: 10px;

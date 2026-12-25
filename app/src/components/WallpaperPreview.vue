@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { atmosphere } from '../atmosphere'
 import { useMediaEvents } from '../snapshot'
 import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
 import {
@@ -74,6 +75,7 @@ const pointers = new Map<number, Point>()
 const list = computed(() =>
   props.items.some((i) => i.id === props.item.id) ? props.items : [props.item, ...props.items],
 )
+const multiline = computed(() => list.value.some((w) => w.name.length > 14))
 const index = computed(() => list.value.findIndex((i) => i.id === props.item.id))
 function cycle(direction: number) {
   const n = list.value.length
@@ -322,7 +324,7 @@ onBeforeUnmount(() => {
   <dialog
     ref="modal"
     aria-labelledby="wallpaper-title"
-    :style="{ '--tint': item.tint }"
+    :style="{ '--tint': atmosphere(item) }"
     @cancel.prevent="close"
     @keydown="keys"
   >
@@ -405,7 +407,7 @@ onBeforeUnmount(() => {
           <ArrowRight />
         </button>
       </section>
-      <div class="tools">
+      <div class="tools" :class="{ multiline }">
         <div class="eyebrow">{{ item.theme }}</div>
         <h2 id="wallpaper-title" aria-live="polite">{{ item.name }}</h2>
         <div class="choices" role="group" aria-label="Screen preview">
@@ -616,6 +618,14 @@ h2 {
   letter-spacing: -0.025em;
   margin: 0 0 10px;
 }
+.multiline h2 {
+  display: grid;
+  align-items: center;
+  height: 2.2em;
+  font-size: min(8.5cqw, 30px);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 .choices {
   border-radius: 30px;
   background: #06050b77;
@@ -748,6 +758,9 @@ button:disabled {
     font-size: min(14cqw, 4vw, 56px);
     margin: 6px 0 24px;
   }
+  .multiline h2 {
+    font-size: min(12cqw, 4vw, 46px);
+  }
   .ratios {
     margin: 16px 0 8px;
   }
@@ -767,6 +780,9 @@ button:disabled {
   .eyebrow,
   p {
     display: none;
+  }
+  .multiline h2 {
+    font-size: min(7.5cqw, 22px);
   }
   h2 {
     font-size: 26px;

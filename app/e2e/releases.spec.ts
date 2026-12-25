@@ -70,3 +70,44 @@ test('the shipped revision includes the real public catalog and resolves search'
     )
   }
 })
+
+test('published covers and preview at narrow and wide sizes @critical', async ({ page }) => {
+  const release =
+    live.releases.find((r) => r.slug === 'steel-flame-and-sunlight') ?? live.releases.at(-1)!
+  const cover = live.works.find((w) => w.id === release.cover)!
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 900 })
+    await page.goto('./#/collections')
+    if (live.releases.length === 1) {
+      await expect(page.locator('.volumes .cover img')).toHaveAttribute(
+        'src',
+        cover.variants.preview.url,
+      )
+    }
+    await page.goto('./#/home')
+    if (live.releases.length === 1)
+      await expect(page.locator('.posters img')).toHaveAttribute('src', cover.variants.preview.url)
+    await expect(page.locator('.feature-title h1')).toBeVisible()
+    await page.goto('./#/collections/' + release.slug)
+    await page.locator('article.catalog .tile').first().click()
+    const dialog = page.locator('dialog[open]')
+    const next = dialog.getByRole('button', { name: 'Next wallpaper' })
+    let top
+    const tints = new Set()
+    for (let n = 0; n < release.members.length; n++) {
+      await expect(dialog.locator('.primary')).toBeEnabled()
+      const y = await dialog.locator('.choices').evaluate((el) => el.getBoundingClientRect().top)
+      if (top === undefined) top = y
+      expect(Math.abs(top - y)).toBeLessThan(1)
+      tints.add(await dialog.evaluate((el) => getComputedStyle(el).getPropertyValue('--tint')))
+      if (n + 1 < release.members.length) {
+        const title = await dialog.locator('h2').innerText()
+        await next.click()
+        await expect(dialog.locator('h2')).not.toHaveText(title)
+      }
+    }
+    if (release.slug === 'steel-flame-and-sunlight') expect(tints.size).toBe(4)
+    await dialog.getByRole('button', { name: 'Close preview' }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+})

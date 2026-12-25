@@ -1,16 +1,17 @@
 <script setup lang="ts">
+import { atmosphere } from '../atmosphere'
 import { useMediaEvents } from '../snapshot'
 import { ArrowUpRight, Bookmark, Check } from '@lucide/vue'
 import type { Volume } from '../collections'
 const mediaEvents = useMediaEvents()
-defineProps<{ volume: Volume; saved: boolean; detail?: boolean }>()
+defineProps<{ volume: Volume; saved: boolean; detail?: boolean; wide?: boolean }>()
 defineEmits<{ open: []; save: [] }>()
 </script>
 <template>
-  <div class="cover" :class="{ detail }" :style="{ '--tint': volume.cover.tint }">
+  <div class="cover" :class="{ detail, wide }" :style="{ '--tint': atmosphere(volume.cover) }">
     <img
-      :src="detail ? volume.cover.src : volume.cover.variants.thumb.url"
-      :style="{ objectPosition: detail ? volume.cover.landscape : volume.cover.portrait }"
+      :src="detail || wide ? volume.cover.src : volume.cover.variants.thumb.url"
+      :style="{ objectPosition: detail || wide ? volume.cover.landscape : volume.cover.portrait }"
       alt=""
       v-bind="mediaEvents"
     />
@@ -139,6 +140,53 @@ i {
   width: clamp(11px, 6cqw, 18px);
   aspect-ratio: 1;
   box-shadow: inset 0 0 0 1px #ffffff38;
+}
+.wide a {
+  aspect-ratio: 1;
+  padding: 7%;
+}
+.wide .eyebrow {
+  justify-content: flex-start;
+}
+.wide strong {
+  font-size: clamp(28px, 8cqw, 54px);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.wide strong svg {
+  flex: none;
+}
+.wide .number {
+  left: 7%;
+}
+@container (min-width:580px) {
+  .wide img {
+    left: auto;
+    width: 66%;
+    mask-image: linear-gradient(90deg, transparent, black 55%);
+  }
+  .wide::after {
+    background: linear-gradient(90deg, #090612a1, transparent 70%);
+  }
+  .wide a {
+    aspect-ratio: 2.8;
+    padding: 5%;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .wide .number {
+    left: 5%;
+  }
+  .wide strong {
+    max-width: 54%;
+    font-size: min(5.2cqw, 64px);
+    margin: 10px 0 22px;
+  }
+  .wide strong svg {
+    position: absolute;
+    bottom: 9%;
+    right: 5%;
+  }
 }
 .detail {
   margin-bottom: 26px;
