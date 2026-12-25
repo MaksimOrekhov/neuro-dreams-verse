@@ -1,0 +1,230 @@
+import { randomBytes } from "node:crypto";
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const profiles = {
+  "1x1": [1, 1024],
+  "1x2": [1, 2048],
+  "2x2": [2, 2048],
+  "2x4": [2, 4096],
+};
+const mode = process.argv[2] ?? "full";
+assert.ok(
+  ["functional", "soak", "full", ...Object.keys(profiles)].includes(mode),
+);
+
+async function project(profile, kind) {
+  const id = "ndv37-" + randomBytes(10).toString("hex");
+  const vault = id + "_vault";
+  const [cpu, mb] = profiles[profile];
+  const env = {
+    ...process.env,
+    LAB_PASSWORD: randomBytes(24).toString("hex"),
+    LAB_ID: id,
+    LAB_TARGET: kind === "functional" ? "functional" : "load",
+    DB_CPUS: String(cpu * 0.3),
+    LAB_CPUS: String(cpu * 0.7),
+    DB_RAM: mb / 4 + "m",
+    LAB_RAM: mb * 0.75 + "m",
+  };
+  for (const key of Object.keys(env))
+    if (key.startsWith("COMPOSE_")) delete env[key];
+  function docker(args, lines) {
+    return new Promise((ok, fail) => {
+      const child = spawn("docker", args, {
+        cwd: root,
+        env,
+        stdio: ["pipe", "pipe", "inherit"],
+      });
+      let output = "",
+        pending = Promise.resolve();
+      createInterface({ input: child.stdout }).on("line", (line) => {
+        if (lines)
+          pending = pending
+            .then(() => lines(line, child))
+            .catch((e) => {
+              child.kill();
+              fail(e);
+            });
+        else output += line + "\n";
+      });
+      child.on("error", fail);
+      child.on("close", (code) =>
+        pending.then(() =>
+          code === 0
+            ? ok(output.trim())
+            : fail(Error("Docker " + args[0] + " exited " + code)),
+        ),
+      );
+    });
+  }
+  const compose = (args, lines) =>
+    docker(
+      [
+        "compose",
+        "--env-file",
+        "scripts/acceptance.env",
+        "-p",
+        id,
+        "-f",
+        "compose.acceptance.yaml",
+        ...args,
+      ],
+      lines,
+    );
+  const log = (line) => console.log(line);
+  const up = () =>
+    compose(["up", "-d", "--wait", "--wait-timeout", "150"], log);
+  const down = () =>
+    compose(["down", "-v", "--timeout", "15", "--rmi", "local"], log);
+  const run = (file, args, lines = log) =>
+    compose(
+      [
+        "exec",
+        "-T",
+        "lab",
+        "node",
+        "--import",
+        "tsx",
+        "scripts/acceptance/" + file + ".mjs",
+        ...args,
+      ],
+      lines,
+    );
+  async function usage() {
+    const sample = await Promise.all(
+      ["db", "lab"].map(async (service) => {
+        const stats = await compose([
+          "exec",
+          "-T",
+          service,
+          "sh",
+          "-c",
+          `cd /sys/fs/cgroup && cat memory.current && grep '^anon ' memory.stat && grep '^usage_usec ' cpu.stat && grep '^oom_kill ' memory.events && cat memory.max cpu.max`,
+        ]);
+        const values = stats.split(/\s+/);
+        const [memory, anon, micros, oom, limit, quota, period] = [
+          0, 2, 4, 6, 7, 8, 9,
+        ].map((i) => Number(values[i]));
+        const share = service === "db" ? 0.25 : 0.75;
+        assert.equal(limit, share * mb * 1024 ** 2);
+        assert.ok(
+          Math.abs(quota / period - cpu * (service === "db" ? 0.3 : 0.7)) <
+            0.001,
+        );
+        return [memory / 1024 ** 2, anon / 1024 ** 2, micros, oom];
+      }),
+    );
+    return sample[0].map((x, i) => x + sample[1][i]);
+  }
+  async function measure(scenario) {
+    const start = performance.now(),
+      first = await usage();
+    let done = false,
+      peak = 0,
+      anon = 0,
+      last = first;
+    async function sample() {
+      do {
+        last = await usage();
+        peak = Math.max(peak, last[0]);
+        anon = Math.max(anon, last[1]);
+        if (!done) await delay(kind === "soak" ? 5000 : 1000);
+      } while (!done);
+    }
+    const timer = sample();
+    let result;
+    try {
+      await run("load", [scenario], (line) => {
+        if (line.startsWith("RESULT37 ")) result = JSON.parse(line.slice(9));
+        else log(line);
+      });
+      assert.ok(result);
+    } finally {
+      done = true;
+      await timer;
+      const end = await usage();
+      const cpuPercent = (end[2] - first[2]) / (performance.now() - start) / 10;
+      console.log(
+        "MEASURE37 " +
+          JSON.stringify({
+            profile,
+            scenario,
+            cpuPercent: +cpuPercent.toFixed(2),
+            peakMiB: Math.round(Math.max(peak, end[0])),
+            anonMiB: Math.round(Math.max(anon, end[1])),
+            oom: end[3] - first[3],
+            result,
+          }),
+      );
+      assert.equal(end[3], first[3]);
+    }
+  }
+  assert.equal(await docker(["info", "--format", "{{.OSType}}"]), "linux");
+  assert.equal(
+    await docker([
+      "ps",
+      "-aq",
+      "--filter",
+      "label=com.docker.compose.project=" + id,
+    ]),
+    "",
+  );
+  assert.equal(
+    await docker(["volume", "ls", "-q", "--filter", "name=" + id]),
+    "",
+  );
+  await docker(["volume", "create", "--label", "ndv.acceptance=" + id, vault]);
+  try {
+    await compose(["build", "lab"], log);
+    await up();
+    if (kind === "functional") {
+      await run("journey", ["source"], async (line, child) => {
+        if (line === "DB_OFF" || line === "DB_ON") {
+          await compose(
+            line === "DB_OFF" ? ["stop", "db"] : ["up", "-d", "--wait", "db"],
+            log,
+          );
+          child.stdin.write("ok\n");
+        } else log(line);
+      });
+      await compose(["restart"], log);
+      await up();
+      await run("journey", ["resume"]);
+      const loss = performance.now();
+      await compose(["down", "-v"], log);
+      await up();
+      await run("journey", ["recover"]);
+      console.log(
+        "RECOVERY37 seconds",
+        ((performance.now() - loss) / 1000).toFixed(2),
+      );
+      await run("checks", []);
+    } else
+      for (const scenario of kind === "soak"
+        ? ["soak"]
+        : ["internal", "100", "1000", "10000", "unique"])
+        await measure(scenario);
+  } finally {
+    await down();
+    assert.equal(
+      await docker([
+        "volume",
+        "inspect",
+        "--format",
+        '{{index .Labels "ndv.acceptance"}}',
+        vault,
+      ]),
+      id,
+    );
+    await docker(["volume", "rm", vault]);
+  }
+}
+if (["functional", "full"].includes(mode)) await project("2x4", "functional");
+for (const profile of Object.keys(profiles))
+  if ([profile, "full"].includes(mode)) await project(profile, "load");
+if (["soak", "full"].includes(mode)) await project("1x2", "soak");

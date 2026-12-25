@@ -1,0 +1,30 @@
+name: Docker acceptance
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'server/**'
+      - 'scripts/acceptance.*'
+      - 'acceptance.Dockerfile*'
+      - 'compose.acceptance.yaml'
+      - '.github/workflows/acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measurements:
+    if: github.event.action == 'opened' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [1x1, 1x2, 2x2, 2x4, soak]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: node scripts/acceptance.mjs ${{ matrix.profile }}
