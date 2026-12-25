@@ -1,47 +1,68 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ImageOff, LoaderCircle } from '@lucide/vue'
+import type { Preview } from './previews'
 import ScreenOverlay from '../components/ScreenOverlay.vue'
 import { drawCrop } from '../export'
 import { displaySize, type Frame } from '../fit'
 import type { Variant } from '../content/schema'
 
 export type Crop = Frame & { ratio: string; clockRisk: boolean; undersized: boolean }
-const props = defineProps<{ file: Variant; crop: Crop; mode: string }>()
-const ratio = 9 / Number(props.crop.ratio.slice(2))
-const image = ref<HTMLImageElement>()
+const props = defineProps<{ file: Variant; preview: Preview; mode: string; enlarged: boolean }>()
+const emit = defineEmits<{ paint: [result: 'ready' | 'error'] }>()
+const ratio = 9 / Number(props.preview.crop.ratio.slice(2))
 const canvas = ref<HTMLCanvasElement>()
-const failed = ref(false)
+let mounted = false
 function paint() {
-  const el = canvas.value,
-    img = image.value
-  if (!el || !img?.naturalWidth || !el.clientWidth) return
+  const el = canvas.value
+  const { image: img, state } = props.preview
+  if (!mounted || !el || !img || state === 'error' || !el.clientWidth || !el.clientHeight) return
   try {
     drawCrop(
       el,
       img,
-      props.crop,
+      props.preview.crop,
       props.file,
       displaySize(el.getBoundingClientRect(), window.devicePixelRatio),
     )
-    failed.value = false
+    emit('paint', 'ready')
   } catch {
-    failed.value = true
+    emit('paint', 'error')
   }
 }
 const resize = new ResizeObserver(paint)
-onMounted(() => resize.observe(canvas.value!))
-onBeforeUnmount(() => resize.disconnect())
+watch(() => props.preview.image, paint, { flush: 'post' })
+onMounted(() => {
+  mounted = true
+  resize.observe(canvas.value!)
+  paint()
+})
+onBeforeUnmount(() => {
+  mounted = false
+  resize.disconnect()
+})
 </script>
 <template>
-  <span
-    class="device"
-    :style="{ aspectRatio: String(ratio), '--clock': 9.5 / ratio + 'cqw', '--ratio': ratio }"
-  >
-    <img ref="image" alt="" :src="file.url" @load="paint" @error="failed = true" />
-    <canvas ref="canvas" aria-hidden="true" />
-    <span v-if="failed">Preview unavailable</span>
-    <ScreenOverlay v-else :mode="mode" />
-  </span>
+  <div class="slot-frame" :style="{ aspectRatio: String(ratio) }">
+    <Teleport defer to="#zoom-frame" :disabled="!enlarged">
+      <span
+        :data-state="preview.state"
+        class="device"
+        :style="{ aspectRatio: String(ratio), '--clock': 9.5 / ratio + 'cqw', '--ratio': ratio }"
+      >
+        <canvas
+          ref="canvas"
+          aria-hidden="true"
+          @contextlost="preview.image && emit('paint', 'error')"
+        />
+        <ScreenOverlay v-if="preview.state === 'ready'" :mode="mode" />
+        <span v-else-if="preview.state === 'error'" class="placeholder"
+          ><ImageOff :size="22" />Preview unavailable</span
+        >
+        <span v-else class="placeholder"><LoaderCircle :size="22" />Preparing preview</span>
+      </span></Teleport
+    >
+  </div>
 </template>
 <style scoped>
 .device {
@@ -62,7 +83,31 @@ canvas {
   position: absolute;
   inset: 0;
 }
-img {
-  display: none;
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  background: var(--raised);
+  font-size: clamp(12px, 7cqw, 15px);
+  color: var(--muted);
+  padding: 6px;
+  text-align: center;
+}
+[data-state='error'] .placeholder {
+  background: #301b2b;
+  color: var(--danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-state='loading'] .placeholder svg {
+    animation: spin 1.6s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
 }
 </style>

@@ -157,7 +157,7 @@ article,
 }
 .facts a,
 .warn,
-#summary a:not(:last-child) {
+#summary > a:not(:last-child) {
   color: var(--warning);
 }
 .cover,
@@ -492,4 +492,40 @@ dialog .icon {
       transform: translateY(6px);
     }
   }
+}
+#summary {
+  overflow-anchor: none;
+}
+.progress {
+  margin: 8px 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.problem,
+.failures a {
+  color: var(--danger);
+}
+.failures {
+  margin: 0 0 24px;
+  padding: 14px;
+  border: 1px solid #ff9daf52;
+  background: #301b2b;
+  border-radius: var(--radius);
+}
+.failures h3 {
+  color: var(--danger);
+}
+#summary .failures p {
+  margin: 8px 0;
+  color: var(--text);
+}
+.failures .primary {
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 0 14px;
+  gap: 8px;
+}
+.failures .primary:disabled {
+  opacity: 0.8;
+  cursor: progress;
 }

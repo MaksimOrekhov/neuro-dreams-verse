@@ -147,6 +147,12 @@ Use Work order to jump to a work. Clean and Lock share the same source rectangle
 
 Run `npm --prefix server run publication:review` with the app Playwright browsers installed. It exercises eight viewport sizes in Chromium, Firefox and WebKit without PostgreSQL. Optional NDV_EVIDENCE saves local Chromium screenshots. The visual-only sample combines existing public art and copied metadata in memory, including stress cases outside editorial limits. These copies never enter Prepare. The separate publication:browser test checks the actual sandbox approval digest and page ordering. At equal dates, edition details retain member order, Home latest uses ascending ID and Wallpapers newest uses descending ID. Clean captures wait for temporary gallery notifications to expire.
 
+### Preview recovery
+
+The browser tracks one state per work and aspect ratio. Pending frames enter loading when the review mounts. One verified download and decode serves all crops of each source. A frame counts as ready only after its canvas draws successfully. The enlarged view moves that same canvas, and changing the overlay leaves its state intact. A failed redraw invalidates the frame. Editorial warnings remain separate.
+
+The summary announces progress and links to affected works. Retry failed previews starts one batch, fetching only failed sources and reusing decoded images for canvas failures. After 30 seconds the client cancels an outstanding image attempt and ignores late completions. A retry needs a live preview server. If its private link expires, run review again in the demo. This status is local to the page and cannot authorize or prevent a terminal operation. Confirm only after a complete visual check.
+
 ## Benchmark and verification
 
 With demo closed and Chromium installed via the app's Playwright, run `npm --prefix server run publication:test` and `npm --prefix server run publication:browser`. Set NDV_REPEAT to 3 for medians. Repeat with NDV_SCALE=1 for larger catalogs. RESULT lines contain trial metrics. Optional NDV_EVIDENCE points to a local screenshot directory.

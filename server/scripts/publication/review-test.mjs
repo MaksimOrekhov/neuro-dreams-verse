@@ -1,14 +1,11 @@
 /* global document,window,requestAnimationFrame,getComputedStyle,reviewExport */
-import { readFile, mkdir } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { fromApp } from '../account-stack.mjs'
-import { preview } from './review.mjs'
-import { describe } from '../../../app/scripts/studio.mjs'
-import { live } from '../../../app/src/content/live.ts'
 import { reviewId } from './candidate.mjs'
+import { fixture, long } from './review-fixture.mjs'
 const { chromium, firefox, webkit, expect } = fromApp('@playwright/test')
 const { AxeBuilder } = fromApp('@axe-core/playwright')
 const sizes = [
@@ -22,43 +19,6 @@ const sizes = [
   [1920, 1080],
 ]
 const evidence = process.env.NDV_EVIDENCE
-const long = 'InterdimensionalityDreams'
-// Render local copies of existing gallery art only. No database or publication API.
-const sample = [10001, 0, 2, 5].map((id) => live.works.find((w) => w.id === id))
-const objects = new Map()
-for (const w of sample)
-  for (const f of Object.values(w.variants))
-    objects.set(f.url, await readFile(resolve('../app/public', f.url)))
-async function fixture(count, stress = false, cover = 0) {
-  const works = Array.from({ length: count }, (_, i) => ({
-    ...structuredClone(sample[i % 4]),
-    id: i,
-  }))
-  const release = {
-    ...live.releases.find((r) => r.id === 'winter-watch'),
-    cover,
-    members: works.map((w) => w.id),
-  }
-  if (stress) {
-    release.title = works[0].title = long
-    if (count !== 4) {
-      release.description = long.repeat(8)
-      works[0].alt = long.repeat(6)
-      works[0].tags = [long.repeat(3)]
-      // A lower focal point on the same file yields size-only and clear frames.
-      if (count > 1) works[1] = { ...works[0], id: 1, portrait: '50% 60%' }
-    }
-  }
-  const assets = works.flatMap((w) =>
-    Object.values(w.variants).map(({ url, bytes }) => ({
-      url,
-      bytes,
-      sha256: createHash('sha256').update(objects.get(url)).digest('hex'),
-    })),
-  )
-  const report = { entry: { release, works }, assets, frames: works.map(describe) }
-  return { report, view: await preview(report, objects) }
-}
 async function settle(p) {
   await p.evaluate(async () => {
     await document.fonts.ready
@@ -106,28 +66,32 @@ async function proof(p, report) {
   })
   // Inject the actual gallery JPEG encoder in the test context only.
   await p.evaluate(output[0].code + ';window.reviewExport=reviewExport')
-  const results = await p.evaluate(async (crops) => {
-    const results = []
-    for (const [i, c] of crops.entries()) {
-      const el = document.querySelectorAll('#work-0 .device')[i]
-      const canvas = el.querySelector('canvas')
-      const jpg = await reviewExport.renderJpeg(el.querySelector('img'), c)
-      const image = await reviewExport.decode(jpg)
-      const ref = document.createElement('canvas')
-      ref.width = canvas.width
-      ref.height = canvas.height
-      const ctx = ref.getContext('2d')
-      ctx.drawImage(image, 0, 0, ref.width, ref.height)
-      const pixels = (x) => x.getImageData(0, 0, ref.width, ref.height).data
-      const a = pixels(ctx),
-        b = pixels(canvas.getContext('2d'))
-      results.push([
-        image.naturalWidth === c.width && image.naturalHeight === c.height,
-        a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0) / a.length,
-      ])
-    }
-    return results
-  }, report.frames[0].crops)
+  const results = await p.evaluate(
+    async ({ crops, file }) => {
+      const original = await reviewExport.loadVariant(file)
+      const results = []
+      for (const [i, c] of crops.entries()) {
+        const el = document.querySelectorAll('#work-0 .device')[i]
+        const canvas = el.querySelector('canvas')
+        const jpg = await reviewExport.renderJpeg(original, c)
+        const image = await reviewExport.decode(jpg)
+        const ref = document.createElement('canvas')
+        ref.width = canvas.width
+        ref.height = canvas.height
+        const ctx = ref.getContext('2d')
+        ctx.drawImage(image, 0, 0, ref.width, ref.height)
+        const pixels = (x) => x.getImageData(0, 0, ref.width, ref.height).data
+        const a = pixels(ctx),
+          b = pixels(canvas.getContext('2d'))
+        results.push([
+          image.naturalWidth === c.width && image.naturalHeight === c.height,
+          a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0) / a.length,
+        ])
+      }
+      return results
+    },
+    { crops: report.frames[0].crops, file: report.entry.works[0].variants.download },
+  )
   for (const [matches, error] of results) assert.ok(matches && error < 8, JSON.stringify(results))
   console.log(
     'JPEG mean absolute error',
@@ -168,6 +132,7 @@ async function check(engine) {
     view = data.view
     await p.goto(view.info.url)
     await p.locator('.work').first().waitFor()
+    await expect(p.locator('.device[data-state=ready]')).toHaveCount(count * 4, { timeout: 15000 })
     await settle(p)
     return data.report
   }

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import {
+  ImageOff,
+  LoaderCircle,
+  RotateCw,
   LockKeyhole,
   TriangleAlert,
   ArrowUp,
@@ -12,6 +15,7 @@ import {
   ArrowDown,
 } from '@lucide/vue'
 import type { Edition } from '../content/live'
+import { usePreviews } from './previews'
 import { colors } from '../filters'
 import CropFrame, { type Crop } from './CropFrame.vue'
 import ReviewMode from './ReviewMode.vue'
@@ -24,6 +28,19 @@ const props = defineProps<{
   total: number
 }>()
 const { release: r, works } = props.entry
+const { groups, ready, count, failed, errors, retry, retrying } = usePreviews(works, props.frames)
+const summary = ref<HTMLElement>()
+const minHeight = ref<string>()
+function clearAnchor() {
+  minHeight.value = undefined
+}
+function retryFailed() {
+  const el = summary.value!
+  // Keep the bottom of the document anchored when the list of failures shrinks.
+  minHeight.value = Math.ceil(window.scrollY + innerHeight) + 'px'
+  el.focus({ preventScroll: true })
+  retry()
+}
 const cover = works.find((w) => w.id === r.cover)!
 const counts = props.frames.map(({ crops }) =>
   crops.reduce((sum, c) => sum + Number(c.clockRisk) + Number(c.undersized), 0),
@@ -53,19 +70,23 @@ function restore() {
 }
 const cards: HTMLElement[] = []
 function track() {
+  if (minHeight.value && summary.value!.getBoundingClientRect().top > innerHeight) clearAnchor()
   const i = cards.findIndex((el) => el.getBoundingClientRect().bottom > innerHeight * 0.28)
-  if (cards[0].getBoundingClientRect().top <= innerHeight * 0.28)
-    current.value = i < 0 ? works.length - 1 : i
+  if (i >= 0 && cards[0].getBoundingClientRect().top <= innerHeight * 0.28) current.value = i
 }
 onMounted(() => {
   cards.push(...document.querySelectorAll<HTMLElement>('.work'))
   window.addEventListener('scroll', track, { passive: true })
+  window.addEventListener('resize', clearAnchor)
   track()
 })
-onBeforeUnmount(() => window.removeEventListener('scroll', track))
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', track)
+  window.removeEventListener('resize', clearAnchor)
+})
 </script>
 <template>
-  <main>
+  <main :style="{ minHeight }">
     <header>
       <div class="brand">
         <img :src="'./logo.svg'" alt="" width="34" height="34" /><strong
@@ -139,19 +160,27 @@ onBeforeUnmount(() => window.removeEventListener('scroll', track))
         <ReviewMode v-model="mode" />
       </div>
       <div class="phones">
-        <figure v-for="crop in frames[i].crops" :key="crop.ratio">
+        <figure v-for="frame in groups[i]" :key="frame.crop.ratio">
           <div class="enlarge">
-            <CropFrame :file="w.variants.download" :crop="crop" :mode="mode" />
+            <CropFrame
+              :key="frame.attempt"
+              :file="w.variants.download"
+              :preview="frame"
+              :mode="mode"
+              :enlarged="zoom?.work.id === w.id && zoom.crop.ratio === frame.crop.ratio"
+              @paint="frame.state = $event"
+            />
             <button
-              :aria-label="'Enlarge ' + crop.ratio + ' · ' + w.title"
+              :aria-label="'Enlarge ' + frame.crop.ratio + ' · ' + w.title"
               aria-haspopup="dialog"
-              @click="enlarge($event, i, crop)"
+              @click="enlarge($event, i, frame.crop)"
             >
-              <span>{{ crop.ratio }} <Maximize2 :size="14" /></span>
+              <span>{{ frame.crop.ratio }} <Maximize2 :size="14" /></span>
             </button>
           </div>
           <figcaption>
-            JPG · {{ crop.width }} × {{ crop.height }}<CropWarnings :crop="crop" />
+            JPG · {{ frame.crop.width }} × {{ frame.crop.height
+            }}<CropWarnings :crop="frame.crop" />
           </figcaption>
         </figure>
       </div>
@@ -199,14 +228,23 @@ onBeforeUnmount(() => window.removeEventListener('scroll', track))
         <pre>{{ JSON.stringify(w, null, 2) }}</pre>
       </details>
     </article>
-    <section id="summary" tabindex="-1">
-      <div class="eyebrow"><CheckCircle2 /> Inspection complete</div>
+    <section id="summary" ref="summary" tabindex="-1">
+      <div aria-live="polite" aria-atomic="true" role="status">
+        <div v-if="failed" class="eyebrow problem"><ImageOff />Inspection incomplete</div>
+        <div v-else-if="ready < count" class="eyebrow"><LoaderCircle />Preparing previews</div>
+        <div v-else class="eyebrow"><CheckCircle2 /> Inspection complete</div>
+        <div class="progress">
+          {{ ready }} of {{ count }} previews ready<span v-if="failed" class="problem">
+            · {{ failed }}&nbsp;unavailable</span
+          >
+        </div>
+      </div>
       <h2>Review summary</h2>
       <dl>
         <div
           v-for="(value, label) in {
             Works: works.length,
-            'Checked crops': frames.reduce((n, f) => n + f.crops.length, 0),
+            'Checked crops': ready,
             'Unique files': unique,
             'Total size': bytes(total),
             Warnings: warnings,
@@ -217,12 +255,26 @@ onBeforeUnmount(() => window.removeEventListener('scroll', track))
           <dd>{{ value }}</dd>
         </div>
       </dl>
+      <div v-if="failed || retrying" class="failures">
+        <template v-if="failed">
+          <h3>Unavailable previews</h3>
+          <p>Some previews could not be displayed. Resolve these issues before confirming.</p>
+          <template v-for="(n, i) in errors" :key="i">
+            <a v-if="n" :href="'#work-' + i"
+              ><ImageOff :size="16" />{{ works[i].title }} ({{ n }})<ArrowUp :size="15"
+            /></a>
+          </template>
+        </template>
+        <button class="primary" :disabled="retrying" @click="retryFailed">
+          <RotateCw :size="16" />{{ retrying ? 'Retrying previews…' : 'Retry failed previews' }}
+        </button>
+      </div>
       <h3 v-if="warnings">Works with warnings</h3>
       <template v-for="(n, i) in counts" :key="i"
         ><a v-if="n" :href="'#work-' + i"
           ><TriangleAlert :size="16" />{{ works[i].title }} ({{ n }}) <ArrowUp :size="15" /></a
       ></template>
-      <p>
+      <p v-if="ready === count">
         {{
           warnings
             ? 'Check the warnings before confirming in the terminal.'
@@ -237,18 +289,18 @@ onBeforeUnmount(() => window.removeEventListener('scroll', track))
       <a href="#order">All works <ArrowUp :size="16" /></a>
     </section>
     <dialog ref="dialog" aria-label="Enlarged crop" @close="restore">
+      <div v-if="zoom" class="row">
+        <ReviewMode v-model="mode" /><button
+          class="icon"
+          aria-label="Close enlarged crop"
+          autofocus
+          @click="dialog?.close()"
+        >
+          <X />
+        </button>
+      </div>
+      <div id="zoom-frame"></div>
       <template v-if="zoom">
-        <div class="row">
-          <ReviewMode v-model="mode" /><button
-            class="icon"
-            aria-label="Close enlarged crop"
-            autofocus
-            @click="dialog?.close()"
-          >
-            <X />
-          </button>
-        </div>
-        <CropFrame :file="zoom.work.variants.download" :crop="zoom.crop" :mode="mode" />
         <b>{{ zoom.crop.ratio }} · JPG · {{ zoom.crop.width }} × {{ zoom.crop.height }}</b>
         <CropWarnings :crop="zoom.crop" />
       </template>

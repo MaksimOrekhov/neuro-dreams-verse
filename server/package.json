@@ -12,7 +12,7 @@
     "media:benchmark": "node --import tsx scripts/media-benchmark.mjs",
     "library:benchmark": "node --import tsx scripts/library-benchmark.mjs",
     "identity:benchmark": "node --import tsx scripts/identity-benchmark.mjs",
-    "publication:review": "node --import tsx scripts/publication/review-test.mjs",
+    "publication:review": "node --import tsx scripts/publication/review-test.mjs && node --import tsx --test scripts/publication/recovery-test.mjs",
     "publication:demo": "node --import tsx scripts/publication/demo.mjs",
     "publication:browser": "node --import tsx scripts/publication/browser.mjs",
     "publication:test": "node --import tsx --test scripts/publication/unit.mjs scripts/publication/test.mjs",
