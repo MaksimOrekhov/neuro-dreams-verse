@@ -2,13 +2,34 @@
 
 **Keep Pages static. Public backend cutover is blocked.** The current evidence supports an isolated single-host rehearsal. Hosting, a domain, recurring charges, real author credentials and changing the source of truth require separate decisions. No vendor prices or network performance were sampled.
 
-## Sizing hypothesis
+## Sizing decision
 
-Start a future private trial with 2 vCPU and 2 GiB RAM if the entire package fits the proposed $5–15 monthly ceiling. Obtain a quote including IPv4, bandwidth, disk, taxes and independent backup storage. At 50 virtual clients the current internal catalog on 2 vCPU / 2 GiB gave about 190 ms p95 on conditional catalog reads and 152 ms p95 to image headers. With 1 vCPU / 2 GiB this was about 430 and 370 ms. The unique-download workload was substantially more expensive. Doubling RAM with two cores showed no consistent latency advantage. See the [measurements and limitations](acceptance.md).
+Use **2 vCPU and 2 GiB** for a private pilot if the total quote fits the proposed $5–15 monthly ceiling including IPv4, bandwidth, disk, taxes and independent backup storage. [Full results](acceptance.md) and [range tables](acceptance-ranges.csv) cover the measurements below. All server limits exclude OS overhead, browser, HTTP generator, production proxy and monitoring.
 
-Budget separately for the OS, proxy, monitoring, filesystem cache and deploy overlap. The test quotas cover only the two container groups. A 1 GiB limit proved fragile during import and recovery. Prefer 4 GiB if staging media, doing image conversion or running another revision on the same host. Retest under bandwidth shaping and concurrent cold catalog reads, login, backups and writes before admitting real traffic. Establish service objectives and run a longer soak with memory and I/O trends.
+| Budget | Decision and evidence |
+|---|---|
+| 1 vCPU / 1 GiB | Enough for small supervised closed tests. The revised 18 runs passed with a sampled peak of 812 MiB and no OOM, but an earlier 10k run failed. A VM with 1 GiB total needs additional headroom. Avoid sustained traffic or concurrent maintenance. |
+| 1 vCPU / 2 GiB | Viable for a low-volume private start with scheduled backups. The current 50-reader full catalog p95 was 285 ms, rising to 1,621 ms on 100 unique originals. More RAM cannot compensate for CPU pressure. |
+| 2 vCPU / 2 GiB | Preferred. With the same 2 GiB, the current 50-reader 200 p95 fell from 285 to 122 ms and original transfer from 369 to 106 ms. At 100 unique originals the corresponding figures were 532 and 234 ms. These are medians over three hosted-runner trials. |
+| 2 vCPU / 4 GiB | Consider when concurrent image processing, staging, deployment overlap or measured working sets exceed the smaller host. Backup for 100 originals was faster at this tier. Interactive improvements were inconsistent. |
 
-**Storage estimate.** At the measured 32.419 MiB per 24 textured synthetic originals plus shared variants, 10,000 similarly sized originals would take roughly 13.2 GiB before unique derivatives. Three local copies alone could exceed 39 GiB. Add actual previews, thumbs, withdrawn versions, database indexes, WAL, logs, staged data, restore space and growth. Measure real exports before choosing disk. A 1 MiB original downloaded 100,000 times would consume about 98 GiB of egress before overhead. The 10,000-row fixture shares files and cannot predict either cost.
+The most demanding paths were full catalog transfer with large JSON, verification of many distinct media objects, backup under continued downloads and restore of many metadata rows. For example, 10k shared works took 4.13 s to restore on 2×2 against 1.60 s for the internal catalog. The current 2×2 50-reader login median was 45 ms. One account sequence per burst is insufficient to predict simultaneous user registration costs. Real egress and reverse proxy behavior have yet to be measured. A 1 MiB original delivered 100,000 times would consume about 98 GiB of egress before headers.
+
+## Storage planning estimates
+
+The working set has 6,707,006 bytes across 13 internal works. The current public edition has 3,262,314 bytes across four works, of which 1,040,882 bytes are thumbnails and previews. These are small samples. Recalculate from each new export. The 100-image pressure set measured 135.041 MiB including one shared 0.022 MiB derivative. The heavy scenario pairs the remaining synthetic originals with the average derivative bytes from the real edition.
+
+| Works | Internal mix GiB | Public mix GiB | Heavy mix GiB | Heavy mix with three copies and 25% margin GiB |
+|---:|---:|---:|---:|---:|
+| 100 | 0.048 | 0.076 | 0.156 | 0.59 |
+| 1,000 | 0.480 | 0.760 | 1.561 | 5.85 |
+| 10,000 | 4.805 | 7.596 | 15.609 | 58.53 |
+
+These are payload projections using mean bytes per work multiplied by count, without future deduplication. The last column assumes one active copy, one local backup and one restore target. Reserve additional space for the OS, deployment images, temporary derivatives, WAL, logs, indexes and historical versions. The measured 10k shared-file database was about 26 MiB for a nearly empty user base. It cannot predict account growth, receipts or WAL. Keep another encrypted copy off-host. If the total disk budget cannot fit restoration plus retention and operating headroom, or media egress and recovery time dominate the budget, evaluate object storage before the next release. Validate its adapter, binding, integrity, deletion and recovery semantics separately. There is no universal work-count threshold.
+
+## Required before public launch
+
+Prioritize a real production origin and proxy, separate author trust, secrets and cookie policy, fair request limits, reliable offsite recovery and alerts. For performance, cache immutable verified variants at the edge, bound concurrent transfers, and measure bandwidth under realistic network conditions. Test compression and a smaller initial projection or pagination as the catalog grows. Keep the full revision contract and integrity checks while benchmarking alternatives. Isolate or schedule backup I/O, then repeat tests with agreed latency targets on the intended host. The rehearsal is insufficient to set a public traffic limit.
 
 ## Launch gates
 
