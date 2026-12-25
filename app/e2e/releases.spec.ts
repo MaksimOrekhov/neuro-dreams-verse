@@ -19,6 +19,14 @@ test('public gallery contains only published editions @critical', async ({ page 
   )
 })
 
+test('pilot is retired from search and the deployment receipt', async ({ page, request }) => {
+  const index = await (await request.get('./revision.json')).json()
+  expect(index.releases.map((r: { release: string }) => r.release)).not.toContain('winter-watch')
+  await page.goto('./#/wallpapers?q=Holly%20Archer')
+  await expect(page.locator('.library .empty')).toBeVisible()
+  await expect(page.locator('article.catalog')).toHaveCount(0)
+})
+
 for (const release of live.releases) {
   test('published release ' + release.slug + ' @critical', async ({ page }) => {
     await page.goto('./#/collections')

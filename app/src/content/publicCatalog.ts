@@ -3,7 +3,13 @@ import type { Manifest } from './schema.ts'
 
 // Published editions are append-only. The sample manifest stays available to
 // regression tests and the importer, without occupying slots on the public home page.
-export function publicCatalog(entries: Edition[]): Manifest {
+export function publicEditions(history: Edition[]) {
+  // Retire the pilot without freeing its ID or changing historical receipts.
+  return history.filter(({ release }) => release.id !== 'winter-watch')
+}
+
+export function publicCatalog(history: Edition[]): Manifest {
+  const entries = publicEditions(history)
   const releases = entries.map(({ release }) => release)
   const newest = [...releases].reverse()
   return {
