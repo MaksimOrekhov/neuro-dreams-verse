@@ -1,6 +1,6 @@
 import type { operations } from './generated/api'
-import { cache, type RecordV1 } from './catalogCache.ts'
-import { prepare, publication, refreshing, degraded, epoch, snapshot } from './snapshot.ts'
+import { cache, sameRecord, type RecordV1 } from './catalogCache.ts'
+import { prepare, publication, refreshing, degraded, epoch } from './snapshot.ts'
 import { roles } from './content/schema.ts'
 type ResponseBody = operations['getCatalog']['responses'][200]['content']['application/json']
 const path = '/api/v1/catalog'
@@ -68,9 +68,8 @@ async function checksum(body: string, etag: string) {
   return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('')
 }
 type Verified = ReturnType<typeof parsePublic> & { record: RecordV1 }
-async function restore(source: string): Promise<Verified | undefined> {
+async function restore(source: string, record?: RecordV1): Promise<Verified | undefined> {
   try {
-    const record = await cache(source)
     if (
       !record ||
       record.version !== 1 ||
@@ -79,7 +78,7 @@ async function restore(source: string): Promise<Verified | undefined> {
       record.checked <= 0 ||
       typeof record.body !== 'string' ||
       typeof record.etag !== 'string' ||
-      !/^"[^"\r\n]+"$/.test(record.etag) ||
+      !/^"[!#-~]+"$/.test(record.etag) ||
       record.checksum !== (await checksum(record.body, record.etag))
     )
       return
@@ -95,6 +94,7 @@ export async function requestCatalog(
   prior: Verified | undefined,
   signal: AbortSignal,
 ): Promise<Verified> {
+  let rollback: { body: string; etag: string } | undefined
   for (const candidate of [prior, undefined]) {
     const res = await fetch(path, {
       signal,
@@ -102,6 +102,7 @@ export async function requestCatalog(
       redirect: 'error',
       headers: candidate ? { 'If-None-Match': candidate.record.etag } : {},
     })
+    signal.throwIfAborted()
     const etag = res.headers.get('etag')
     if (res.status === 304) {
       if (candidate && (!etag || etag === candidate.record.etag))
@@ -112,14 +113,19 @@ export async function requestCatalog(
       res.status !== 200 ||
       !/^application\/json(?:\s*;|$)/i.test(res.headers.get('content-type') ?? '') ||
       !etag ||
-      !/^"[^"\r\n]+"$/.test(etag)
+      !/^"[!#-~]+"$/.test(etag)
     )
       throw Error('Unavailable')
     const body = await res.text()
     const parsed = parsePublic(body)
     if (prior && prior.record.etag === etag && prior.record.body !== body)
       throw Error('Conflicting validator')
-    if (prior && BigInt(parsed.revision) < BigInt(prior.revision)) throw Error('Older revision')
+    if (rollback && (rollback.body !== body || rollback.etag !== etag))
+      throw Error('Inconsistent rollback')
+    if (prior && BigInt(parsed.revision) < BigInt(prior.revision) && !rollback) {
+      rollback = { body, etag }
+      continue
+    }
     return {
       ...parsed,
       record: {
@@ -136,16 +142,65 @@ export async function requestCatalog(
   throw Error('Missing representation')
 }
 
+async function usableMedia(data: Verified, signal: AbortSignal) {
+  const works = data.value.artworks
+  const indices = new Set([0, Math.floor(works.length / 2), works.length - 1])
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(1800)])
+  const results = await Promise.all(
+    [...indices].map(async (index) => {
+      try {
+        const response = await fetch(works[index].variants.thumb.url, {
+          // Immutable browser hits can outlive a stopped backend.
+          cache: 'reload',
+          signal: deadline,
+          redirect: 'error',
+        })
+        return (
+          response.ok &&
+          response.headers.get('content-type')?.startsWith('image/webp') &&
+          (await response.blob()).size > 0
+        )
+      } catch {
+        return false
+      }
+    }),
+  )
+  return results.filter(Boolean).length >= Math.ceil(results.length / 2)
+}
+
 export function apiProvider(source: string, timeout = 5000) {
   let current: Verified | undefined
   let operation: AbortController | undefined
   let disposed = false
-  let broken = false
-  function unavailable() {
-    if (snapshot.value.mode === 'api') {
-      broken = true
-      degraded.value = true
+  let mediaFailed = false
+  const failures = new Set<string>()
+  function fallback() {
+    mediaFailed = true
+    degraded.value = true
+    if (publication.value) {
+      publication.value = undefined
+      epoch.value++
     }
+  }
+  function unavailable(url: string) {
+    if (disposed || !current || publication.value !== current.value) return
+    const id = Number(url.split('/').at(-1)?.split('-')[0])
+    const item = current.value.byId.get(id)
+    if (!item || (item.src !== url && item.variants.thumb.url !== url)) return
+    degraded.value = true
+    if (item.variants.thumb.url === url) {
+      failures.add(url)
+      if (failures.size >= 3) fallback()
+    }
+  }
+  function publish(data: Verified) {
+    if (publication.value !== data.value) {
+      publication.value = data.value
+      epoch.value++
+    }
+    current = data
+    failures.clear()
+    mediaFailed = false
   }
   async function refresh() {
     if (disposed) return
@@ -155,48 +210,67 @@ export function apiProvider(source: string, timeout = 5000) {
     refreshing.value = true
     let prior = current
     try {
-      prior ??= await restore(source)
+      const baseline = await cache(source)
       if (!active()) return
-      const result = await requestCatalog(
-        source,
-        prior,
-        AbortSignal.any([job.signal, AbortSignal.timeout(timeout)]),
-      )
+      if (baseline && !sameRecord(baseline.record, current?.record))
+        prior = (await restore(source, baseline.record)) ?? current
       if (!active()) return
-      if (broken || current?.record.etag !== result.record.etag) {
-        publication.value = result.value
-        epoch.value++
+      const signal = AbortSignal.any([job.signal, AbortSignal.timeout(timeout)])
+      const result = await requestCatalog(source, prior, signal)
+      signal.throwIfAborted()
+      if (!active()) return
+      if (baseline && result.record.checksum) {
+        const write = await cache(source, {
+          expected: baseline.record,
+          entry: result.record,
+          signal: job.signal,
+        })
+        if (!active()) return
+        if (write?.conflict) {
+          const winner = await restore(source, write.record)
+          if (!active()) return
+          if (
+            winner &&
+            (winner.record.body !== result.record.body || winner.record.etag !== result.record.etag)
+          ) {
+            prior = winner
+            throw Error('Concurrent publication')
+          }
+        }
       }
-      broken = false
-      current = result
+      if (mediaFailed && !(await usableMedia(result, job.signal))) return
+      if (!active()) return
+      if (
+        current?.record.etag === result.record.etag &&
+        current.record.body === result.record.body &&
+        !failures.size
+      )
+        result.value = current.value
+      if (failures.size && publication.value === result.value) epoch.value++
+      publish(result)
       degraded.value = false
-      if (result.record.checksum) void cache(source, result.record, job.signal)
     } catch {
       if (!active()) return
       degraded.value = true
-      if (!publication.value && prior) {
-        // A JSON cache alone cannot render the gallery after a server shutdown.
-        try {
-          const probe = await fetch(prior.value.artworks[0].variants.thumb.url, {
-            method: 'HEAD',
-            cache: 'no-store',
-            signal: AbortSignal.any([job.signal, AbortSignal.timeout(1200)]),
-          })
-          if (active() && probe.ok && probe.headers.get('content-type')?.startsWith('image/webp')) {
-            publication.value = prior.value
-            current = prior
-          }
-        } catch {
-          /* Use the complete bundled gallery. */
-        }
+      if (prior && !mediaFailed) {
+        const usable = await usableMedia(prior, job.signal)
+        if (!active()) return
+        if (usable) publish(prior)
+        else fallback()
       }
     } finally {
-      if (active()) refreshing.value = false
+      if (active()) {
+        operation = undefined
+        refreshing.value = false
+      }
     }
   }
   return {
     refresh,
     unavailable,
+    available(url: string) {
+      failures.delete(url)
+    },
     dispose() {
       disposed = true
       operation?.abort()

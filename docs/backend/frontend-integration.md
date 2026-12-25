@@ -12,7 +12,7 @@ flowchart TD
   Cache --> API[Same-origin GET /api/v1/catalog]
   API -->|200| Validate[Validate envelope and public fields]
   API -->|304 with usable candidate| Ready[Verified snapshot]
-  API -->|Failure on startup| Probe{Usable cache and thumbnail?}
+  API -->|Failure| Probe{Verified cache and usable thumbnails?}
   Probe -->|Yes| Ready
   Probe -->|No| Bundle
   Bundle --> Build[buildCatalog + buildVolumes]
@@ -23,20 +23,22 @@ flowchart TD
   Router --> View[Vue gallery]
   View -->|Retry, online or focus| Update[Prepare next snapshot]
   Update -->|Success| Swap[Publish one reactive reference]
-  Update -->|Failure| Keep[Keep current snapshot]
+  Update -->|Failure| Probe
 ```
 
 The app creates the Vue shell once. Slow API startup renders only a loading status. snapshot.ts owns the lazy static provider and a shallow publication reference. apiCatalog.ts uses generated getCatalog types plus strict runtime field checks and validateManifest in API URL mode through buildCatalog. Identity, dates, roles, dimensions, links, ordered membership, covers and featured placements are checked before consumers run. An invalid response cannot partially replace the catalog. See [wire contract](catalog-api.md). All requests are relative. Details come from the same manifest without per-work fetches.
 
-Router validation consults the current snapshot. During degradation unknown collection paths and preview queries stay in place until recovery or navigation. A missing collection in a complete snapshot redirects to the list. An unknown art query opens no modal. One router and one Pinia survive Retry. Publishing a new generation remounts page-local UI and the preview to cancel stale exports and slider state. URL filters, query, selected slug, library and Undo remain. Zoom and selection drafts may reset across generations.
+Router validation consults the current snapshot. During degradation unknown collection paths and preview queries stay in place until recovery or navigation. On publication or exit from degraded mode the app checks the **current** URL, including after a 304 with no epoch change. It replaces a missing collection with /collections and removes an unresolved art query while retaining other filters. A valid link needs no navigation. The live region announces recovery after routing and Vue rendering. Router and Pinia are initialized once. A changed snapshot can reset page-local selection drafts. Preview settings survive unchanged versioned media URLs. Changed assets remount the preview and cancel stale exports.
 
 ## Cache, failure and recovery
 
 - IndexedDB ndv.public / snapshots holds one entry per origin and proxy fingerprint. Version 1 stores the full v1 JSON body, revision string, ETag, checked time, source and checksum. This keeps large objects out of synchronous library storage. The checksum detects accidental corruption. It does not authenticate a hostile local writer.
-- Validate a persisted candidate again before sending If-None-Match. Use fetch no-store to control browser reuse. A 304 requires a matching candidate. Otherwise retry once without a validator. Accept only complete JSON 200 responses with a strong ETag. Ignore older revisions and results of superseded or disposed jobs. A read/write transaction checks revision order across tabs. Persistence is best effort. Blocked storage, quota or write failures leave the live in-memory snapshot usable.
-- Bound cache access to 800 ms, the HTTP attempt including conditional retry to 5 s and the startup media probe to 1.2 s. The last checked time never implies freshness. No polling. Revalidate on window focus, online or explicit Retry. An already open idle tab can show its last good state until one of these events or an image error.
-- Keep the current generation on error. At cold startup prefer a revalidated cached manifest when a same-origin thumbnail HEAD succeeds. Otherwise use the entire bundled catalog. A positive probe only supports degraded display. Only Catalog API success confirms readiness. A no-op SQL write can produce 503 while media:verify still passes. Run verified media:sync --apply and Retry. A missing server can require restarting NestJS first.
-- The JSON cache contains no WebPs. A single probe cannot guarantee every file. Missing images have local failure handling and the gallery offers Retry. Server URL retries keep the exact versioned path. Thumbnail and Preview failures are independent of Original. A failed export is never added to Downloads. There is no service worker, offline original archive or guarantee of cold startup without Vite itself.
+- A read-only transaction captures a baseline for each refresh. Verify format, source, scalar fields, timestamp, strong ETag, SHA-256 of ETag + newline + body, JSON, schema, complete manifest relationships and matching revision before using it. An identical copy of the already verified in-memory record can be reused. Structured values in scalar fields are treated as absent because IndexedDB clones them on read.
+- Fetch with no-store. Only a verified candidate supplies If-None-Match. An unusable 304 allows one unconditional retry. Reject a reused validator with different bytes. A new validator can replace the same revision. For a lower revision, including a database replacement on the same origin, require another unconditional 200 with identical validator and body, both fully validated. This is a local single-server consistency check. Two stale replicas could agree. No backend identifier or protocol change is required.
+- A short read/write transaction compares the baseline fields, including body and checksum, before replacing the one source key. The comparison protects both a newer publication and a confirmed rollback from in-flight writes in another tab. A changed, valid competing representation takes precedence in degraded mode until revalidation. A corrupt revision cannot veto repair by numeric order. All hashing and network work occurs outside transactions. Superseded jobs abort and cannot publish. Persistence is best effort under quota, blocked storage or write errors.
+- Each cache operation has an 800 ms budget. Catalog requests share a 5 s deadline. Focus, online and Retry revalidate without polling. A dormant tab can retain an earlier view until the next refresh. Static mode never reads the API cache.
+- On API failure, sample the first, middle and last thumbnail in parallel with a shared 1.8 s deadline. Require two successes out of three (at least half for smaller sets). GET with cache reload bypasses stale immutable hits and tests the actual response body. Successful probes require a nonempty WebP response. No HEAD, Preview or Download probes. The sample is a heuristic and does not decode all images. Three distinct outstanding thumbnail errors from attached elements in the active publication also switch the entire gallery to bundled data. Repeated errors from the same URL count once, successful loads remove that URL. Preview failures stay local to the image. A fallback caused by media requires a successful API refresh and a usable sample before returning. There is no automatic retry loop.
+- The cache contains JSON only. A single missing card has its own Retry. WebP and JPG failures do not add downloads. No service worker, offline original archive or cold startup guarantee without Vite. A no-op database write can revoke publication despite passing media verification. Resync before Retry.
 - Guest storage accepts well-formed safe nonnegative work IDs and case-sensitive release IDs regardless of visibility. The view resolves only available references. Folder membership still requires a saved reference. Clearing visible history preserves unresolved entries. Existing limits of 8 recent works and 100 requests, quarantine, schema guard and per-operation Undo tokens remain. Cross-tab storage events and stale-write checks are best effort, not a distributed transaction.
 
 ## Windows without Docker
@@ -123,3 +125,18 @@ Resource Timing counts completed resources and navigation through first display.
 | 1000 | api | 78 | 1 | 6406929 | 5266962 | 23.37 |
 
 The synthetic measurements isolate manifest growth. Distinct asset verification, device speed and network latency still require separate capacity tests.
+
+## Recovery benchmark and review evidence
+
+On e66d6fa the four new Chromium checks failed before implementation. The damaged record retained 999, only the first thumbnail worked without a fallback, revision 2 survived a valid 1, and /collections/not-here survived Retry. The extended PostgreSQL milestone also caught immutable browser hits after shutdown. The updated runner switches between two disposable databases on the same port and checks repair, partial outage and a real 304.
+
+Run `node --import tsx scripts/recovery-benchmark.mjs` from server with app dependencies and Chromium installed. For comparison use the same runner in a separate checkout of e66d6fa. These are individual Windows Chromium observations in ms through hero decode, before → after. Each size starts in a new browser context. The first size includes Vite startup work. Mock responses reuse one WebP, with a fresh valid cache prepared after the corruption experiment. Retry starts on bundled data after an outage. Baseline rollback ended degraded, so its timing is for a failed recovery.
+
+| Works | Cold | Warm | Corrupt | 503 | Media down | Retry | Rollback |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9 | 596.8 → 569.8 | 86.7 → 85.2 | 60.3 → 57.3 | 59.8 → 62.7 | 59 → 64.2 | 61.5 → 53.4 | 66.8 → 62.6 |
+| 20 | 158.1 → 149.3 | 85.3 → 86.5 | 57 → 59.9 | 67 → 59.4 | 64.4 → 65.3 | 59.3 → 60 | 61 → 59.4 |
+| 200 | 153.1 → 151.8 | 83.3 → 93.4 | 58.9 → 66.6 | 62.4 → 76.6 | 68.1 → 70.3 | 55.6 → 60.8 | 73.5 → 77.9 |
+| 1000 | 168 → 176.4 | 97.1 → 109.8 | 80.1 → 92.7 | 76.8 → 94.2 | 88.9 → 80.9 | 127.5 → 125.7 | 109 → 98 |
+
+[Raw observations](recovery-benchmark.csv) include Resource Timing transfer bytes excluding navigation, approximate heap in MiB, manifest and envelope checks, and IndexedDB open-through-transaction durations. Resources are sampled 150 ms after decode. The original asynchronous writes overlapped rendering. These observations are sensitive to scheduling and garbage collection. At 1,000 works rollback transferred 1,744,512 bytes with confirmation. Ordinary startup still used one catalog request. Probes stayed at three GETs for 503, outage and Retry from media fallback at all sizes, with zero HEADs. No per-work API request is needed. The earlier real-stack median table above uses a different protocol.

@@ -356,3 +356,356 @@ test('unavailable image can retry the exact server URL', async ({ page }) => {
   await retry(page)
   await expect(button(page, 'Myth Holly Archer')).toBeEnabled()
 })
+async function stored(page: Page, patch?: Record<string, unknown>) {
+  return page.evaluate(
+    (changes) =>
+      new Promise<string>((resolve, reject) => {
+        const open = indexedDB.open('ndv.public')
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('snapshots', 'readwrite')
+          const store = tx.objectStore('snapshots')
+          const read = store.getAll()
+          read.onsuccess = () => {
+            const record = read.result[0]
+            if (changes && record) store.put({ ...record, ...changes }, record.source)
+          }
+          tx.oncomplete = () => {
+            db.close()
+            resolve(read.result[0]?.revision)
+          }
+          tx.onabort = () => reject(tx.error)
+        }
+      }),
+    patch,
+  )
+}
+async function seed(page: Page, extra = true) {
+  const state = await mock(page, extra)
+  await page.goto(base + '#/wallpapers')
+  await expect(button(page, 'Save Moonveil')).toBeVisible()
+  await expect.poll(() => stored(page)).toBe(state.data.revision)
+  return state
+}
+test('NDV31 repairs inflated corrupt snapshot @critical', async ({ page }) => {
+  const state = await seed(page)
+  await stored(page, { revision: '999', body: '{' })
+  await page.reload()
+  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+  await expect.poll(() => stored(page)).toBe('2')
+  state.offline = true
+  await page.reload()
+  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+  expect(state.requests.at(-1)).toBe('"v2"')
+})
+test('NDV31 partial outage @critical', async ({ page }) => {
+  const state = await seed(page, false)
+  state.offline = true
+  await page.route('**/media/v1/**', (r) =>
+    r.request().url().includes('/0-thumb-') ? r.fallback() : r.fulfill({ status: 503 }),
+  )
+  await page.reload()
+  await expect(page.locator('.grid img[src^="./"]').first()).toBeVisible()
+  await page.unroute('**/media/v1/**')
+  await mock(page)
+  await retry(page)
+  await expect(page.locator('.grid img[src^="/media"]').first()).toBeVisible()
+})
+test('NDV31 rollback @critical', async ({ page }) => {
+  const state = await seed(page)
+  await button(page, 'Save Polar Light').click()
+  state.data = fixture()
+  await page.reload()
+  await expect.poll(() => stored(page)).toBe('1')
+  await expect(note(page)).toHaveCount(0)
+  expect(state.requests.slice(-2)).toEqual(['"v2"', undefined])
+  state.offline = true
+  await page.reload()
+  await expect(note(page)).toBeVisible()
+  expect(state.requests.at(-1)).toBe('"v1"')
+  state.offline = false
+  state.data = fixture(true)
+  await retry(page)
+  await page.goto(base + '#/favorites')
+  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+})
+test('NDV31 restore missing collection @critical', async ({ page }) => {
+  const state = await seed(page, false)
+  state.offline = true
+  await page.goto(base + '#/collections/not-here')
+  await page.reload()
+  await expect(note(page)).toBeVisible()
+  state.offline = false
+  await retry(page)
+  await expect(page).toHaveURL(/#\/collections$/)
+  await expect(page.locator('main')).not.toBeEmpty()
+})
+
+for (const kind of [
+  'checksum',
+  'manifest',
+  'revision',
+  'etag',
+  'format',
+  'schema',
+  'source',
+  'structured',
+]) {
+  test('NDV31 replaces invalid ' + kind, async ({ page }) => {
+    const state = await seed(page)
+    const data = fixture(true)
+    data.revision = '999'
+    if (kind === 'manifest') data.catalog.releases.at(-1)!.members = [123456]
+    if (kind === 'schema') data.schemaVersion = 2
+    if (kind === 'revision') data.revision = '3'
+    const etag = kind === 'etag' ? 'invalid' : '"inflated"'
+    const body = JSON.stringify(data)
+    const checksum = createHash('sha256')
+      .update(etag + '\n' + body)
+      .digest('hex')
+    await stored(page, {
+      revision: '999',
+      etag,
+      body,
+      checksum: kind === 'checksum' ? 'bad' : checksum,
+      version: kind === 'format' ? 2 : 1,
+      ...(kind === 'structured' ? { body: { invalid: true } } : {}),
+      ...(kind === 'source' ? { source: 'elsewhere' } : {}),
+    })
+    await page.reload()
+    await expect(button(page, 'Myth Polar Light')).toBeVisible()
+    expect(state.requests.at(-1)).toBeUndefined()
+    expect(await stored(page)).toBe('2')
+    await page.reload()
+    await expect(button(page, 'Myth Polar Light')).toBeVisible()
+    expect(state.requests.at(-1)).toBe('"v2"')
+  })
+}
+for (const path of ['home', 'collections', 'favorites', 'wallpapers']) {
+  test('NDV31 GET outage despite healthy HEAD on ' + path, async ({ page }) => {
+    const state = await seed(page, false)
+    await button(page, 'Save Moonveil').click()
+    await page.goto(base + '#/' + path)
+    state.offline = true
+    let probes = 0
+    await page.route('**/media/v1/**', (r) => {
+      if (r.request().method() === 'HEAD') return r.fallback()
+      if (r.request().resourceType() === 'fetch') probes++
+      return r.fulfill({ status: 503 })
+    })
+    await page.reload()
+    await expect(page.locator('main img[src^="./"]').first()).toBeVisible()
+    expect(probes).toBeLessThanOrEqual(3)
+    expect(await stored(page)).toBe('1')
+  })
+}
+test('NDV31 single failed first thumbnail keeps cached gallery', async ({ page }) => {
+  const state = await seed(page)
+  state.offline = true
+  await page.route('**/media/v1/0-thumb-*', (r) => r.fulfill({ status: 503 }))
+  await page.reload()
+  await expect(button(page, 'Retry Moonveil')).toBeVisible()
+  await expect(button(page, 'Myth Polar Light')).toBeEnabled()
+})
+for (const event of ['focus', 'online']) {
+  test(
+    'NDV31 ' + event + ' removes unknown art without losing filters or adding history',
+    async ({ page }) => {
+      const state = await seed(page)
+      state.offline = true
+      await page.goto(base + '#/wallpapers?q=polar&art=missing')
+      await page.reload()
+      await expect(note(page)).toBeVisible()
+      const length = await page.evaluate(() => history.length)
+      state.offline = false
+      await page.evaluate((name) => window.dispatchEvent(new Event(name)), event)
+      await expect(page).toHaveURL(/wallpapers\?q=polar$/)
+      await expect(button(page, 'Myth Polar Light')).toBeVisible()
+      expect(await page.evaluate(() => history.length)).toBe(length)
+    },
+  )
+}
+test('NDV31 navigation during delayed Retry wins', async ({ page }) => {
+  const state = await seed(page)
+  state.offline = true
+  await page.goto(base + '#/collections/not-here')
+  await page.reload()
+  await expect(note(page)).toBeVisible()
+  state.offline = false
+  const gate = requestGate()
+  await page.route('**/api/v1/catalog', async (r) => {
+    await gate.promise
+    await r.fallback()
+  })
+  await note(page).getByRole('button').click()
+  await page.goto(base + '#/wallpapers?q=polar')
+  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+  gate.resolve()
+  await expect(note(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/wallpapers\?q=polar$/)
+})
+test('NDV31 quota failure leaves online gallery usable', async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    }
+  })
+  await mock(page, true)
+  await page.goto(base + '#/wallpapers')
+  await expect(button(page, 'Myth Polar Light')).toBeEnabled()
+  await expect(note(page)).toHaveCount(0)
+})
+for (const rollback of [true, false]) {
+  test(
+    'NDV31 concurrent tab cannot undo ' + (rollback ? 'rollback' : 'repair'),
+    async ({ page, context }) => {
+      const state = await seed(page, rollback)
+      if (!rollback) await stored(page, { revision: '999', body: '{' })
+      const other = await context.newPage()
+      const next = await mock(other, !rollback)
+      const gate = requestGate()
+      await page.route('**/api/v1/catalog', async (r) => {
+        await gate.promise
+        await r.fulfill({ json: state.data, headers: { etag: '"old"' } })
+      })
+      const pending = page.waitForRequest('**/api/v1/catalog')
+      await page.reload()
+      await pending
+      await other.goto(base + '#/wallpapers')
+      await expect.poll(() => stored(other)).toBe(next.data.revision)
+      gate.resolve()
+      await expect(note(page)).toBeVisible()
+      expect(await stored(page)).toBe(next.data.revision)
+      await expect(button(page, 'Myth Polar Light')).toHaveCount(rollback ? 0 : 1)
+    },
+  )
+}
+function requestGate() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+test('NDV31 late lazy failures replace an initially usable sample', async ({ page }) => {
+  const state = await seed(page, false)
+  state.offline = true
+  await page.route('**/media/v1/**', (r) =>
+    r.request().resourceType() === 'image' ? r.fulfill({ status: 503 }) : r.fallback(),
+  )
+  await page.reload()
+  await expect(page.locator('.grid img[src^="./"]').first()).toBeVisible()
+  expect(await stored(page)).toBe('1')
+  await expect(page.locator('.failed')).toHaveCount(0)
+  expect(state.requests.length).toBe(2)
+})
+
+test('NDV31 corrupted cache, offline folder and history Undo survive two tabs and republication', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60000)
+  const a = await mock(page, true)
+  await page.goto(base + '#/collections/polar')
+  await button(page, 'Save collection').click()
+  await button(page, 'Myth Polar Light').click()
+  await page.locator('dialog .favorite').click()
+  await Promise.all([page.waitForEvent('download'), page.locator('dialog .primary').click()])
+  await button(page, 'Close preview').click()
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await page.goto(base + '#/favorites')
+  await folder(page, 'Polar')
+  const other = await context.newPage()
+  const b = await seed(other)
+  a.offline = b.offline = a.broken = b.broken = true
+  await stored(other, { revision: '999', body: '{' })
+  await Promise.all([page.reload(), other.reload()])
+  await expect(note(page)).toBeVisible()
+  await expect(note(other)).toBeVisible()
+  await button(other, 'Save Moonveil').click()
+  await other
+    .locator('.grid article')
+    .filter({ has: other.getByRole('button', { name: / Moonveil$/ }) })
+    .first()
+    .locator('.tile')
+    .click()
+  await button(other, 'Close preview').click()
+  await expect(other.locator('dialog')).toHaveCount(0)
+  await other.goto(base + '#/favorites')
+  for (const name of ['Select', 'Select all', 'Add to folder']) await button(other, name).click()
+  await other.locator('.targets button').click()
+  await page.goto(base + '#/favorites?view=recent')
+  const recent = () => page.evaluate(() => JSON.parse(localStorage['ndv.recent']))
+  await expect.poll(recent).toEqual([0, 10101])
+  await button(page, 'Clear history').click()
+  expect(await recent()).toEqual([10101])
+  await button(page, 'Undo').click()
+  expect(await recent()).toEqual([0, 10101])
+  await Promise.all([page.reload(), other.reload()])
+  await expect(note(page)).toBeVisible()
+  await expect(note(other)).toBeVisible()
+  a.offline = b.offline = a.broken = b.broken = false
+  a.data = b.data = fixture()
+  await Promise.all([retry(page), retry(other)])
+  expect(await stored(other)).toBe('1')
+  a.data = b.data = fixture(true)
+  await refresh(other)
+  await expect(button(other, 'Myth Polar Light')).toBeVisible()
+  await refresh(page)
+  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+  for (const tab of [page, other]) {
+    const data = await tab.evaluate(() =>
+      ['saved', 'folders', 'collections', 'recent', 'requests'].map((k) =>
+        JSON.parse(localStorage['ndv.' + k]),
+      ),
+    )
+    expect(data[0]).toEqual([10101, 0])
+    expect(data[1][0].ids).toEqual([10101, 0])
+    expect(data[2]).toEqual(['Polar_X'])
+    expect(data[3]).toEqual([0, 10101])
+    expect(data[4][0].id).toBe(10101)
+  }
+})
+
+test('NDV31 recovered preview keeps ratio through focus, 304 and identical media', async ({
+  page,
+}) => {
+  const state = await seed(page, false)
+  await button(page, 'Myth Holly Archer').click()
+  const action = page.locator('dialog .primary')
+  await button(page, '9:16').click()
+  await expect(action).toContainText('1224 × 2176')
+  state.offline = true
+  await refresh(page)
+  await expect(note(page)).toBeAttached()
+  await expect(note(page).locator('button')).toHaveAttribute('aria-disabled', 'false')
+  state.offline = false
+  await refresh(page)
+  await expect(note(page)).toHaveCount(0)
+  await expect(action).toContainText('1224 × 2176')
+  state.data = fixture(true)
+  await refresh(page)
+  await expect.poll(() => stored(page)).toBe('2')
+  await expect(action).toContainText('1224 × 2176')
+})
+test('NDV31 unknown collection on changed 200 replaces only current history entry', async ({
+  page,
+}) => {
+  const state = await seed(page, false)
+  state.offline = true
+  await refresh(page)
+  await expect(note(page)).toBeVisible()
+  await page.goto(base + '#/collections/not-here?q=winter')
+  await expect(note(page)).toContainText('This link')
+  state.offline = false
+  state.data = fixture(true)
+  await retry(page)
+  await expect(page).toHaveURL(/collections\?q=winter$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/wallpapers$/)
+  await page.goForward()
+  await page.reload()
+  await expect(page).toHaveURL(/collections\?q=winter$/)
+  await expect(page.locator('main')).toContainText('Winter Watch')
+})

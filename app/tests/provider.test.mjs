@@ -51,7 +51,11 @@ test('conditional requests need a usable body, retry unconditionally only once',
 })
 test('bad status, HTML and invalid JSON do not replace a validated snapshot', async (t) => {
   let result = response()
-  t.mock.method(globalThis, 'fetch', async () => result)
+  t.mock.method(globalThis, 'fetch', async (url) =>
+    url.startsWith('/media/')
+      ? new Response('thumb', { headers: { 'content-type': 'image/webp' } })
+      : result,
+  )
   const provider = apiProvider('local')
   await provider.refresh()
   const first = snapshot.value
@@ -110,5 +114,92 @@ test('timeout preserves a usable bundled snapshot', async (t) => {
   await provider.refresh()
   assert.equal(snapshot.value.mode, 'static')
   assert.ok(degraded.value)
+  provider.dispose()
+})
+
+for (const from of ['2', '10'])
+  test('rollback from ' + from + ' requires identical unconditional confirmation', async (t) => {
+    const headers = []
+    t.mock.method(globalThis, 'fetch', async (_, opts) => {
+      headers.push(opts.headers)
+      return headers.length === 1 ? response({ ...valid, revision: from }) : response()
+    })
+    const signal = new AbortController().signal
+    const prior = await requestCatalog('local', undefined, signal)
+    assert.equal((await requestCatalog('local', prior, signal)).revision, '1')
+    assert.deepEqual(headers, [{}, { 'If-None-Match': '"v' + from + '"' }, {}])
+  })
+test('rollback confirmation rejects changed content, changed validators, 304 and cancellation', async (t) => {
+  const queue = []
+  t.mock.method(globalThis, 'fetch', async () => queue.shift()())
+  const job = new AbortController()
+  const get = (prev) => requestCatalog('local', prev, job.signal)
+  queue.push(() => response({ ...valid, revision: '2' }))
+  const prior = await get()
+  for (const confirm of [
+    () =>
+      new Response(JSON.stringify(valid, null, 2), {
+        headers: { etag: '"v1"', 'content-type': 'application/json' },
+      }),
+    () => Response.json(valid, { headers: { etag: '"other"' } }),
+    () => new Response(null, { status: 304 }),
+    () => {
+      job.abort()
+      return response()
+    },
+  ]) {
+    queue.push(() => response(), confirm)
+    await assert.rejects(get(prior))
+    assert.equal(queue.length, 0)
+  }
+})
+test('same revision accepts a new validator but rejects conflicting reuse', async (t) => {
+  let value = response()
+  t.mock.method(globalThis, 'fetch', async () => value)
+  const get = (prev) => requestCatalog('local', prev, new AbortController().signal)
+  const prior = await get()
+  const data = structuredClone(valid)
+  data.catalog.works[0].title = 'Changed'
+  value = response(data)
+  await assert.rejects(get(prior), /Conflicting/)
+  value = Response.json(data, { headers: { etag: '"different"' } })
+  assert.equal((await get(prior)).value.byId.get(0).name, 'Changed')
+})
+test('repeated, preview and obsolete media errors cannot count as separate thumbnails', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => response())
+  const provider = apiProvider('local')
+  await provider.refresh()
+  const [a, b, c] = snapshot.value.artworks
+  for (const item of [a, b, c]) {
+    provider.unavailable(item.src)
+    provider.unavailable(item.variants.thumb.url.replace('-1-', '-999-'))
+    provider.unavailable(a.variants.thumb.url)
+  }
+  assert.equal(snapshot.value.mode, 'api')
+  provider.unavailable(b.variants.thumb.url)
+  assert.equal(snapshot.value.mode, 'api')
+  provider.unavailable(c.variants.thumb.url)
+  assert.equal(snapshot.value.mode, 'static')
+  provider.dispose()
+})
+
+test('immutable browser hits cannot conceal a stopped server', async (t) => {
+  let online = true
+  let probes = 0
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (online) return response()
+    if (url.startsWith('/media/')) {
+      probes++
+      if (options.cache !== 'reload')
+        return new Response('cached', { headers: { 'content-type': 'image/webp' } })
+    }
+    throw Error('Stopped')
+  })
+  const provider = apiProvider('local')
+  await provider.refresh()
+  online = false
+  await provider.refresh()
+  assert.equal(probes, 3)
+  assert.equal(snapshot.value.mode, 'static')
   provider.dispose()
 })

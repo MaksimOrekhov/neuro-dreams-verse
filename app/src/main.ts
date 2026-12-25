@@ -24,22 +24,31 @@ async function boot() {
     function refresh() {
       if (!refreshing.value) void provider.refresh()
     }
-    function failed(event: Event) {
+    function mediaEvent(event: Event) {
       const image = event.target
       if (
         image instanceof HTMLImageElement &&
+        image.isConnected &&
         image.getAttribute('src')?.startsWith('/media/v1/')
       ) {
-        image.style.visibility = 'hidden'
-        provider.unavailable()
+        const url = image.getAttribute('src')!
+        if (event.type === 'load') {
+          image.style.removeProperty('visibility')
+          provider.available(url)
+        } else {
+          image.style.visibility = 'hidden'
+          provider.unavailable(url)
+        }
       }
     }
-    window.addEventListener('error', failed, true)
+    window.addEventListener('error', mediaEvent, true)
+    window.addEventListener('load', mediaEvent, true)
     window.addEventListener('focus', refresh)
     window.addEventListener('online', refresh)
     app.onUnmount(() => {
       provider.dispose()
-      window.removeEventListener('error', failed, true)
+      window.removeEventListener('error', mediaEvent, true)
+      window.removeEventListener('load', mediaEvent, true)
       window.removeEventListener('focus', refresh)
       window.removeEventListener('online', refresh)
     })

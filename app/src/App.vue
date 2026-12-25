@@ -15,20 +15,40 @@ import WallpaperPreview from './components/WallpaperPreview.vue'
 const route = useRoute()
 const router = useRouter()
 const gallery = provideGallery()
+const previewGeneration = ref(0)
+watch([epoch, gallery.selected], ([generation, item], [previous, old]) => {
+  if (
+    generation !== previous &&
+    (item?.src !== old?.src ||
+      item?.variants.download.url !== old?.variants.download.url ||
+      item?.variants.thumb.url !== old?.variants.thumb.url)
+  )
+    previewGeneration.value++
+})
 const restored = ref(false)
 const retryButton = ref<HTMLButtonElement>()
-watch(epoch, () => {
-  if (!degraded.value && route.name === 'CollectionDetails' && !gallery.volume.value)
-    void router.replace('/collections')
-})
-watch(degraded, async (offline) => {
-  restored.value = !offline
-  if (!offline) {
-    const focus = retryButton.value === document.activeElement
-    await nextTick()
-    if (focus && !gallery.selected.value)
-      document.querySelector('main')?.focus({ preventScroll: true })
+watch([epoch, degraded], async ([, offline], [, wasOffline], onCleanup) => {
+  if (offline) {
+    restored.value = false
+    return
   }
+  let cancelled = false
+  onCleanup(() => {
+    cancelled = true
+  })
+  const focus = retryButton.value === document.activeElement
+  const missingCollection = route.name === 'CollectionDetails' && !gallery.volume.value
+  const missingArt = route.query.art !== undefined && !gallery.selected.value
+  if (missingCollection || missingArt)
+    await router.replace({
+      path: missingCollection ? '/collections' : route.path,
+      query: { ...route.query, art: missingArt ? undefined : route.query.art },
+    })
+  await nextTick()
+  if (cancelled || !wasOffline) return
+  restored.value = true
+  if (focus && !gallery.selected.value)
+    document.querySelector('main')?.focus({ preventScroll: true })
 })
 const { library, page, collection, scope, query, placeholder, selected, open, close, navigate } =
   gallery
@@ -122,7 +142,7 @@ async function search() {
   <FavoriteNotice ref="notice" />
   <WallpaperPreview
     v-if="selected"
-    :key="epoch"
+    :key="previewGeneration"
     :item="selected"
     :items="viewerItems"
     :saved="library.saved.includes(selected.id)"
