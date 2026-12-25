@@ -93,10 +93,11 @@ async function run(ctx, env, data) {
                   headers: media ? {} : { 'if-none-match': tag },
                 })
                 const ready = now()
-                const bytes = await res.arrayBuffer()
+                let bytes = 0
+                if (res.body) for await (const chunk of res.body) bytes += chunk.length
                 if (
                   media
-                    ? res.status !== 200 || bytes.byteLength !== w.variants.download.bytes
+                    ? res.status !== 200 || bytes !== w.variants.download.bytes
                     : res.status !== 304
                 )
                   errors++
@@ -217,6 +218,7 @@ async function run(ctx, env, data) {
           (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v),
         ),
     )
+    for (const s of [...samples, during]) assert.equal(s.errors + s.timeouts, 0)
   } finally {
     await api.close()
   }

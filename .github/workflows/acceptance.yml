@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile:  ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["1x1","1x2","2x2","2x4","soak"]' || '["1x1","1x2","2x2","2x4"]') }}
+        profile: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["1x1","1x2","2x2","2x4","soak"]' || '["1x1","1x2","2x2","2x4"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -27,3 +27,14 @@ jobs:
         with:
           node-version: '22.22.0'
       - run: node scripts/acceptance.mjs ${{ matrix.profile }}
+  functional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: node scripts/acceptance.mjs functional

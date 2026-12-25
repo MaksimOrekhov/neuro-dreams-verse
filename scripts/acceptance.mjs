@@ -88,6 +88,7 @@ async function project(profile, kind) {
         "-T",
         "lab",
         "node",
+        ...(profile === "1x1" ? ["--max-old-space-size=340"] : []),
         "--import",
         "tsx",
         "scripts/acceptance/" + file + ".mjs",
@@ -207,7 +208,7 @@ async function project(profile, kind) {
     } else
       for (const scenario of kind === "soak"
         ? ["soak"]
-        : ["internal", "100", "1000", "10000", "unique"])
+        : ["internal", "100", "1000", "unique", "10000"])
         await measure(scenario);
   } finally {
     await down();
