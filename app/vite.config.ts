@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
+import { publicEditions } from './src/content/publicCatalog.ts'
 import { receipt } from './scripts/receipt.ts'
 import editions from './src/content/published.json' with { type: 'json' }
 import type { Edition } from './src/content/live.ts'
@@ -113,7 +114,7 @@ export default defineConfig({
           fileName: 'revision.json',
           source: JSON.stringify({
             revision: process.env.GITHUB_SHA || 'local',
-            releases: (editions as Edition[]).map((e) => receipt(e, 'public')),
+            releases: publicEditions(editions as Edition[]).map((e) => receipt(e, 'public')),
           }),
         })
       },

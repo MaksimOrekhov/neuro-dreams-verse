@@ -41,7 +41,9 @@ const history = computed(() => props.recent.flatMap((id) => snapshot.value.byId.
     </section>
     <section aria-labelledby="featured">
       <div class="heading">
-        <h2 id="featured">Featured collections</h2>
+        <h2 id="featured">
+          {{ featuredVolumes.length === 1 ? 'Featured collection' : 'Featured collections' }}
+        </h2>
         <div class="rule"></div>
         <a
           href="#/collections"
@@ -229,6 +231,11 @@ section {
   .releases :deep(.tile span) {
     font-size: clamp(21px, 2.1vw, 30px);
     padding-inline: 14px;
+  }
+  .posters a:only-child {
+    grid-column: 1 / -1;
+    aspect-ratio: 3.4;
+    padding: 4%;
   }
   .posters a {
     aspect-ratio: 1.9;

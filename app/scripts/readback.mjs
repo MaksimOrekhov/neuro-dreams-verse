@@ -4,7 +4,9 @@ import { isDeepStrictEqual as same } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { receipt } from './receipt.ts'
-import entries from '../src/content/published.json' with { type: 'json' }
+import { publicEditions } from '../src/content/publicCatalog.ts'
+import history from '../src/content/published.json' with { type: 'json' }
+const entries = publicEditions(history)
 export async function verifyLive(expected, url, request = fetch, attempts = 6, pause = 5000) {
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
@@ -52,6 +54,14 @@ export async function verifyRoutes(browser, url, records = entries) {
     reducedMotion: 'reduce',
   })
   try {
+    if (records === entries) {
+      await page.goto(new URL('#/collections', url).href)
+      await expect(page.locator('.volumes a[href^="#/collections/"]')).toHaveCount(entries.length)
+      await page.goto(new URL('#/wallpapers', url).href)
+      await expect(page.locator('article.catalog .tile')).toHaveCount(
+        entries.flatMap((e) => e.works).length,
+      )
+    }
     for (const { release, works } of records) {
       await page.goto(new URL('#/collections/' + release.slug, url).href)
       await expect(page.locator('h1')).toHaveText(release.title)
