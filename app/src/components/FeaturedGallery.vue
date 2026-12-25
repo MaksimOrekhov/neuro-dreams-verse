@@ -163,9 +163,11 @@ watch(api, (instance) => {
         <span class="eyebrow"><Sparkles /> Featured wallpaper</span>
         <h1 :aria-live="canPlay ? 'off' : 'polite'">
           <Transition name="title">
-            <span :key="current.id" :class="{ long: current.name.length > 9 }">{{
-              current.name
-            }}</span>
+            <span
+              :key="current.id"
+              :class="{ long: current.name.length > 9, extended: current.name.length > 14 }"
+              >{{ current.name }}</span
+            >
           </Transition>
         </h1>
       </div>
@@ -334,6 +336,13 @@ h1 span {
 }
 h1 .long {
   font-size: min(12.4cqw, 66px);
+}
+h1 .extended {
+  max-width: 100%;
+  font-size: min(8.3cqw, 60px);
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .title-enter-active,
 .title-leave-active {
