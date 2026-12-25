@@ -11,12 +11,21 @@ export function settings(env = process.env) {
   const webPort = parsePort(env.NDV_WEB_PORT ?? '5173', 'NDV_WEB_PORT')
   const bind = env.NDV_BIND ?? '127.0.0.1'
   if (!['127.0.0.1', '0.0.0.0'].includes(bind)) throw Error('Invalid NDV_BIND')
+  const identity = env.NDV_IDENTITY ?? 'off'
+  if (
+    !['off', 'loopback'].includes(identity) ||
+    (identity === 'loopback' && (bind !== '127.0.0.1' || env.NODE_ENV === 'production'))
+  )
+    throw Error('Invalid NDV_IDENTITY')
+  const protocol = env.NDV_WEB_PROTOCOL ?? 'http'
+  if (!['http', 'https'].includes(protocol)) throw Error('Invalid NDV_WEB_PROTOCOL')
   const media = env.NDV_MEDIA_ROOT!
   if (!isAbsolute(media)) throw Error('NDV_MEDIA_ROOT must be an absolute path')
   return {
     media,
     bind,
-    origin: new URL('http://127.0.0.1:' + webPort).origin,
+    identity: identity === 'loopback',
+    origin: new URL(protocol + '://127.0.0.1:' + webPort).origin,
     database: {
       host: env.PGHOST,
       port,

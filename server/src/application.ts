@@ -6,9 +6,17 @@ import { HttpErrors } from './http/errors'
 import { transport, type AccessLog } from './http/transport'
 import { CatalogModule } from './catalog/catalog.module'
 import { PublicApiModule } from './public/public.module'
+import { IdentityModule } from './identity/identity.module'
 
 export async function createApplication(config: Config, log: AccessLog, extraModules: Type[] = []) {
-  @Module({ imports: [PublicApiModule, CatalogModule.register(config), ...extraModules] })
+  @Module({
+    imports: [
+      PublicApiModule,
+      CatalogModule.register(config),
+      ...(config.identity ? [IdentityModule.register(config)] : []),
+      ...extraModules,
+    ],
+  })
   class AppModule {}
 
   const app = await NestFactory.create(AppModule, {

@@ -50,6 +50,13 @@
       "when": 1798141988490,
       "tag": "0006_catalog_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798188396479,
+      "tag": "0007_private_identity",
+      "breakpoints": true
     }
   ]
 }

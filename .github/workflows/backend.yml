@@ -5,6 +5,7 @@ on:
     paths:
       - 'server/**'
       - 'app/src/**'
+      - 'app/vite.config.ts'
       - 'app/public/**'
       - 'app/scripts/**'
       - 'app/package*.json'
@@ -54,6 +55,9 @@ jobs:
           npm test
       - name: Build and verify generated public contract without database credentials
         run: npm run contract:check
+      - name: Install browsers for real cookie checks
+        working-directory: app
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Bootstrap disposable storage and run HTTP integration tests
         env:
           PGHOST: 127.0.0.1
@@ -67,3 +71,4 @@ jobs:
           mkdir -p "$NDV_MEDIA_ROOT"
           npm run migrate
           npm run test:integration
+          npm run identity:browser

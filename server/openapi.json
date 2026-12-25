@@ -1342,6 +1342,659 @@
           }
         }
       }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "register",
+        "description": "Optional loopback identity. Same origin only. Registration never signs in or discloses duplicates.",
+        "security": [{}, { "viewerCookie": [] }, { "secureViewerCookie": [] }],
+        "parameters": [
+          { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "X-NDV-Request",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "enum": ["1"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string", "pattern": "^[A-Za-z0-9_]{3,32}$" },
+                  "password": { "type": "string", "minLength": 15, "maxLength": 128 }
+                },
+                "required": ["username", "password"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "Cache-Control": { "schema": { "type": "string", "enum": ["private, no-store"] } }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "CONFLICT",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "login",
+        "description": "Optional loopback identity. Same origin only. Registration never signs in or discloses duplicates.",
+        "security": [{}, { "viewerCookie": [] }, { "secureViewerCookie": [] }],
+        "parameters": [
+          { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "X-NDV-Request",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "enum": ["1"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string", "pattern": "^[A-Za-z0-9_]{3,32}$" },
+                  "password": { "type": "string", "minLength": 15, "maxLength": 128 }
+                },
+                "required": ["username", "password"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current viewer",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "Cache-Control": { "schema": { "type": "string", "enum": ["private, no-store"] } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "username": { "type": "string", "pattern": "^[A-Za-z0-9_]{3,32}$" }
+                  },
+                  "required": ["username"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "CONFLICT",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "me",
+        "description": "Optional loopback identity. Same origin only. Registration never signs in or discloses duplicates.",
+        "security": [{ "viewerCookie": [] }, { "secureViewerCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Current viewer",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "Cache-Control": { "schema": { "type": "string", "enum": ["private, no-store"] } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "username": { "type": "string", "pattern": "^[A-Za-z0-9_]{3,32}$" }
+                  },
+                  "required": ["username"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "CONFLICT",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "description": "Optional loopback identity. Same origin only. Registration never signs in or discloses duplicates.",
+        "security": [{}, { "viewerCookie": [] }, { "secureViewerCookie": [] }],
+        "parameters": [
+          { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "X-NDV-Request",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "enum": ["1"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": {}, "additionalProperties": false }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "Cache-Control": { "schema": { "type": "string", "enum": ["private, no-store"] } }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "CONFLICT",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "operationId": "logoutAll",
+        "description": "Optional loopback identity. Same origin only. Registration never signs in or discloses duplicates.",
+        "security": [{ "viewerCookie": [] }, { "secureViewerCookie": [] }],
+        "parameters": [
+          { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "X-NDV-Request",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "enum": ["1"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": {}, "additionalProperties": false }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "Cache-Control": { "schema": { "type": "string", "enum": ["private, no-store"] } }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "CONFLICT",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "headers": {
+              "X-Request-Id": { "required": true, "schema": { "type": "string", "format": "uuid" } }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1382,6 +2035,20 @@
         },
         "required": ["code", "requestId", "fields", "retryable"],
         "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "viewerCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "ndv_viewer",
+        "description": "HTTP loopback only"
+      },
+      "secureViewerCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-ndv_viewer",
+        "description": "HTTPS only"
       }
     }
   }

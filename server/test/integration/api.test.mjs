@@ -35,7 +35,7 @@ async function failure(response, status, code) {
   return error
 }
 
-test('public v1 contract, server request IDs, private routes excluded', async (t) => {
+test('public v1 contract, server request IDs, optional identity disabled and probes excluded', async (t) => {
   const { get } = await start(t)
   const first = await get(path, { headers: { 'x-request-id': 'client-value' } })
   assert.equal(first.status, 200)
@@ -44,14 +44,25 @@ test('public v1 contract, server request IDs, private routes excluded', async (t
   assert.deepEqual(bad.fields, [{ field: '$', code: 'unrecognized_keys' }])
   assert.notEqual(first.headers.get('x-request-id'), bad.requestId)
   assert.notEqual(first.headers.get('x-request-id'), 'client-value')
-  for (const route of ['/api/v2/capabilities', '/test', '/swagger', '/openapi.json']) {
+  for (const route of [
+    '/api/v2/capabilities',
+    '/test',
+    '/api/v1/me',
+    '/swagger',
+    '/openapi.json',
+  ]) {
     await failure(await get(route), 404, 'NOT_FOUND')
   }
   const doc = JSON.parse(await readFile(new URL('../../openapi.json', import.meta.url)))
   assert.ok(doc.paths[path].get)
   assert.deepEqual(Object.keys(doc.paths).sort(), [
+    '/api/v1/auth/login',
+    '/api/v1/auth/logout',
+    '/api/v1/auth/logout-all',
+    '/api/v1/auth/register',
     path,
     '/api/v1/catalog',
+    '/api/v1/me',
     '/api/v1/releases/{slug}',
     '/api/v1/works/{slug}',
     '/media/v1/{name}',

@@ -4,6 +4,8 @@ For Windows without Docker see [native PostgreSQL and catalog migrations](databa
 
 This is a development stack for Linux containers. It keeps GitHub Pages, Studio and the production catalog unchanged. By default the gallery reads its bundled manifest. NestJS serves health checks and [API capabilities](http://127.0.0.1:5173/api/v1/capabilities). See [ADR 001](adr-001-api.md) for the public contract and backend testing. Use the [local catalog import CLI](catalog-import.md) for a verified database snapshot. Use [verified media](media-storage.md) to populate the named volume and test GET/HEAD through Vite. The [revisioned catalog API](catalog-api.md) is available after verified apply. See [Vue integration](frontend-integration.md) for the opt-in local gallery.
 
+For optional private viewer accounts see [loopback identity](identity.md). The default stack keeps registration and session routes disabled.
+
 ## Start
 
 Install Docker Desktop with Linux containers (or Docker Engine with a current Compose v2 plugin), Git and Node 22.22+. From the repository root, including a Windows path with spaces, run the following in PowerShell or a POSIX shell.
