@@ -58,6 +58,8 @@ jobs:
       - name: Install browsers for real cookie checks
         working-directory: app
         run: npx playwright install --with-deps chromium firefox webkit
+      - name: Check private review in Chromium, Firefox and WebKit
+        run: npm run publication:review
       - name: Bootstrap disposable storage and run HTTP integration tests
         env:
           PGHOST: 127.0.0.1

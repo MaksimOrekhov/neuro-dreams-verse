@@ -139,6 +139,14 @@ services:
 
 Open http://127.0.0.1:4198/#/collections in a clean browser profile. Choose four, subset, one or ten. Inspect the private ten-minute link locally, including order, cover, clock and crops. Enter defers, review resumes, cancel discards. Type `APPROVE TEST` to publish. Refocus Collections without rebuilding. Try status, retry, rollback, the draft number and `WITHDRAW TEST`. Refocus again. Use sweep for inventory and q for teardown. Clear the shell password afterwards. A forced process kill may leave disposable resources. Discard the isolated cluster and temporary profile after use.
 
+## Private review
+
+The preview builds a separate Vue entry in memory using Moonlight styles, local fonts, icons and logo. The loopback server serves only the bundle and digest-checked assets under the expiring private path. The browser receives the public entry, Studio frames and aggregate file counts. It has no author credential, approval command or publication endpoint.
+
+Use Work order to jump to a work. Clean and Lock share the same source rectangle, gallery drawCrop and ScreenOverlay. Select a ratio to enlarge it, then use Escape or Close to return. Review summary counts warning indicators separately per crop and totals bytes once per distinct SHA-256. A clock warning uses the focal point heuristic. It cannot identify faces. Check the actual overlay before returning to the terminal. The summary describes the inspected snapshot. The server still checks freshness and approval at commit.
+
+Run `npm --prefix server run publication:review` with the app Playwright browsers installed. It exercises eight viewport sizes in Chromium, Firefox and WebKit without PostgreSQL. Optional NDV_EVIDENCE saves local Chromium screenshots. The visual-only sample combines existing public art and copied metadata in memory, including stress cases outside editorial limits. These copies never enter Prepare. The separate publication:browser test checks the actual sandbox approval digest and page ordering. At equal dates, edition details retain member order, Home latest uses ascending ID and Wallpapers newest uses descending ID. Clean captures wait for temporary gallery notifications to expire.
+
 ## Benchmark and verification
 
 With demo closed and Chromium installed via the app's Playwright, run `npm --prefix server run publication:test` and `npm --prefix server run publication:browser`. Set NDV_REPEAT to 3 for medians. Repeat with NDV_SCALE=1 for larger catalogs. RESULT lines contain trial metrics. Optional NDV_EVIDENCE points to a local screenshot directory.
