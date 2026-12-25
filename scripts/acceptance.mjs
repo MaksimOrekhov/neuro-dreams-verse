@@ -40,14 +40,14 @@ async function project(profile, kind) {
       const child = spawn("docker", args, {
         cwd: root,
         env,
-        stdio: ["pipe", "pipe", "inherit"],
+        stdio: ["ignore", "pipe", "inherit"],
       });
       let output = "",
         pending = Promise.resolve();
       createInterface({ input: child.stdout }).on("line", (line) => {
         if (lines)
           pending = pending
-            .then(() => lines(line, child))
+            .then(() => lines(line))
             .catch((e) => {
               child.kill();
               fail(e);
@@ -88,6 +88,7 @@ async function project(profile, kind) {
       [
         "exec",
         "-T",
+        "--interactive=false",
         "lab",
         ...(file === "journey" ? ["timeout", "-k", "10", "180"] : []),
         "node",
@@ -196,25 +197,36 @@ async function project(profile, kind) {
     await compose(["build", "lab"], log);
     await up();
     if (kind === "functional") {
-      log("Starting fresh source");
-      await run("journey", ["source"], async (line, child) => {
-        if (line === "DB_OFF" || line === "DB_ON") {
-          log(line);
-          await compose(
-            line === "DB_OFF" ? ["stop", "db"] : ["up", "-d", "--wait", "db"],
-            log,
-          );
-          if (line === "DB_ON") child.stdin.end("ok\n");
-          else child.stdin.write("ok\n");
-        } else log(line);
-      });
+      async function journey(phase) {
+        let verified = false;
+        await run("journey", [phase], async (line) => {
+          if (line === "Verified " + phase) verified = true;
+          if (line === "DB_OFF" || line === "DB_ON") {
+            log(line);
+            await compose(
+              line === "DB_OFF" ? ["stop", "db"] : ["up", "-d", "--wait", "db"],
+              log,
+            );
+            await compose([
+              "exec",
+              "-T",
+              "--interactive=false",
+              "lab",
+              "touch",
+              "/state/" + line,
+            ]);
+          } else log(line);
+        });
+        assert.ok(verified, "Missing completion marker for " + phase);
+      }
+      await journey("source");
       await compose(["restart"], log);
       await up();
-      await run("journey", ["resume"]);
+      await journey("resume");
       const loss = performance.now();
       await compose(["down", "-v"], log);
       await up();
-      await run("journey", ["recover"]);
+      await journey("recover");
       console.log(
         "RECOVERY37 seconds",
         ((performance.now() - loss) / 1000).toFixed(2),

@@ -1,4 +1,5 @@
 /* global window */
+import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { randomUUID, randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
@@ -46,17 +47,13 @@ async function catalog() {
   assert.equal(r.status, 200)
   return (await r.json()).catalog
 }
-function signal(name) {
-  return new Promise((ok, fail) => {
-    const timeout = setTimeout(() => fail(Error(name + ' timeout')), 90000)
-    process.stdin.once('data', () => {
-      clearTimeout(timeout)
-      process.stdin.pause()
-      ok()
-    })
-    process.stdin.resume()
-    console.log(name)
-  })
+async function signal(name) {
+  console.log(name)
+  const start = performance.now()
+  while (!(await exists('/state/' + name))) {
+    assert.ok(performance.now() - start < 90000, name + ' timeout')
+    await delay(250)
+  }
 }
 async function faults(ctx, { stop, start }, check) {
   const url = state.work.variants.download.url
