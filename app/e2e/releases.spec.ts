@@ -1,8 +1,25 @@
 import { test, expect } from '@playwright/test'
-import { live } from '../src/content/live'
-import { manifest } from '../src/content/manifest'
+import { publicCatalog } from '../src/content/publicCatalog'
+import type { Edition } from '../src/content/live'
+import editions from '../src/content/published.json' with { type: 'json' }
 
-for (const release of live.releases.slice(manifest.releases.length)) {
+test.use({ baseURL: 'http://127.0.0.1:4189/neuro-dreams-verse/' })
+const live = publicCatalog(editions as Edition[])
+
+test('public gallery contains only published editions @critical', async ({ page }) => {
+  await page.goto('./#/collections')
+  await expect(page.locator('.volumes a[href^="#/collections/"]')).toHaveCount(live.releases.length)
+  await page.goto('./#/wallpapers')
+  await expect(page.locator('article.catalog .tile')).toHaveCount(live.works.length)
+  await page.goto('./#/home')
+  await expect(page.locator('.home .posters a')).toHaveCount(live.home.collections.length)
+  await expect(page.locator('.theme-link')).toHaveAttribute(
+    'href',
+    '#/collections/' + live.releases.at(-1)!.slug,
+  )
+})
+
+for (const release of live.releases) {
   test('published release ' + release.slug + ' @critical', async ({ page }) => {
     await page.goto('./#/collections')
     await page.locator('a[href="#/collections/' + release.slug + '"]').click()
@@ -27,7 +44,7 @@ test('the shipped revision includes the real public catalog and resolves search'
   request,
 }) => {
   const index = await (await request.get('./revision.json')).json()
-  const releases = live.releases.slice(manifest.releases.length)
+  const releases = live.releases
   expect(index.releases.map((r: { release: string }) => r.release)).toEqual(
     releases.map((r) => r.id),
   )

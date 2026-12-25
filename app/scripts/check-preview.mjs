@@ -1,7 +1,6 @@
 import { buildCatalog } from '../src/catalog.ts'
 import { buildVolumes } from '../src/collections.ts'
-import { manifest } from '../src/content/manifest.ts'
-import { combine } from '../src/content/live.ts'
+import { publicCatalog } from '../src/content/publicCatalog.ts'
 import { verifyRoutes } from './readback.mjs'
 import { chromium } from '@playwright/test'
 import { resolve, join } from 'node:path'
@@ -30,7 +29,7 @@ async function start(files, slug) {
   return session.info
 }
 async function checkPlacement(url, candidate) {
-  const catalog = buildCatalog(combine(manifest, [...entries, candidate]))
+  const catalog = buildCatalog(publicCatalog([...entries, candidate]))
   const volume = buildVolumes(catalog).find((v) => v.id === candidate.release.id)
   const matches = async (selector, works) => {
     const tiles = page.locator(selector + ' .tile')
@@ -45,10 +44,8 @@ async function checkPlacement(url, candidate) {
   }
   await page.goto(url + '#/home')
   await matches('.home .releases', catalog.latest)
-  assert.deepEqual(
-    catalog.featured.map((w) => w.id),
-    manifest.home.featured.map((f) => f.work),
-  )
+  assert.equal(catalog.featured[0].id, candidate.release.cover)
+  await page.locator('.theme-link[href="#/collections/' + candidate.release.slug + '"]').waitFor()
   await page.goto(url + '#/collections')
   const links = page.locator('.volumes a[href^="#/collections/"]')
   await links.first().waitFor()

@@ -3,9 +3,14 @@ import { createPinia } from 'pinia'
 import { createGalleryRouter } from './router'
 import App from './App.vue'
 import './theme.css'
+import editions from './content/published.json' with { type: 'json' }
+import type { Edition } from './content/live'
+import { publicCatalog } from './content/publicCatalog'
 
 import { useLibraryStore } from './stores/library'
 import {
+  publication,
+  prepare,
   snapshot,
   retry,
   refreshing,
@@ -87,6 +92,8 @@ async function boot() {
       window.removeEventListener('focus', refresh)
       window.removeEventListener('online', refresh)
     })
+  } else if (import.meta.env.MODE !== 'regression') {
+    publication.value = prepare(publicCatalog(editions as Edition[]), 'static')
   }
   const timing = snapshot.value.timing
   const pinia = createPinia()
