@@ -1,3 +1,4 @@
+import { paletteTint } from '../src/atmosphere.ts'
 import { buffer } from 'node:stream/consumers'
 import { crc32 } from 'node:zlib'
 import { openPromise } from 'yauzl'
@@ -43,7 +44,7 @@ export function project(plan, assets) {
       palette: w.palette,
       hair: w.hair,
       light: w.light,
-      tint: plan.swatches[0],
+      tint: paletteTint(w.palette),
       variants: assets.get(w.scene),
     })),
   }

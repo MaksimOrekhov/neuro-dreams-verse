@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { atmosphere } from '../atmosphere'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useDocumentVisibility, useElementVisibility } from '@vueuse/core'
 import emblaCarouselVue from 'embla-carousel-vue'
@@ -111,7 +112,7 @@ watch(api, (instance) => {
 </script>
 
 <template>
-  <div class="stage" :style="{ '--ambient': current.tint }">
+  <div class="stage" :style="{ '--ambient': atmosphere(current) }">
     <section
       class="feature"
       aria-roledescription="carousel"
@@ -130,7 +131,7 @@ watch(api, (instance) => {
             :key="item.id"
             class="slide"
             :style="{
-              '--tint': item.tint,
+              '--tint': atmosphere(item),
               '--portrait': item.portrait,
               '--landscape': item.landscape,
             }"
@@ -488,6 +489,11 @@ h1 .extended {
   }
   h1 .long {
     font-size: 7.1cqw;
+  }
+  h1 .extended {
+    max-width: 57%;
+    font-size: min(4.65cqw, 54px);
+    line-height: 1;
   }
   .actions {
     gap: 14px;

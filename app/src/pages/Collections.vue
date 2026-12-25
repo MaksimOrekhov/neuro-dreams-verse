@@ -20,6 +20,7 @@ const { matching, library, query, navigate } = useGallery()
         v-for="volume in matching"
         :key="volume.id"
         :volume="volume"
+        :wide="snapshot.volumes.length === 1"
         :saved="library.bookmarks.includes(volume.id)"
         @open="navigate('Collections', volume.id)"
       />
@@ -30,18 +31,5 @@ const { matching, library, query, navigate } = useGallery()
 <style scoped>
 .single :deep(.cover) {
   grid-column: 1 / -1;
-}
-.single :deep(.cover a) {
-  aspect-ratio: 1;
-  padding: 7%;
-}
-@media (min-width: 660px) {
-  .single :deep(.cover a) {
-    aspect-ratio: 2.5;
-    padding: 5%;
-  }
-  .single :deep(.cover .number) {
-    left: 5%;
-  }
 }
 </style>
