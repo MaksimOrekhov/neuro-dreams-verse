@@ -38,7 +38,7 @@ class LibraryController extends PrivateController {
         res
           .status(200)
           .type('json')
-          .end(JSON.stringify(await this.service.read(key)))
+          .end(JSON.stringify(await this.service.read(key, req.get('X-NDV-Owner'))))
       },
       true,
     )
@@ -50,7 +50,7 @@ class LibraryController extends PrivateController {
     @Body(new StrictInput(operation)) body: Operation,
   ) {
     return this.handle(req, res, operationsPath, this.writes, async (key) => {
-      const result = await this.service.apply(key, body)
+      const result = await this.service.apply(key, body, req.get('X-NDV-Owner'))
       if ('reason' in result) {
         res.status(409).json({
           code: 'CONFLICT',

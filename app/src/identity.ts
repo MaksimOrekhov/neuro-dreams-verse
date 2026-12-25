@@ -1,7 +1,7 @@
 import type { operations, paths } from './generated/api'
 
 export type Credentials = operations['login']['requestBody']['content']['application/json']
-type Viewer = operations['me']['responses'][200]['content']['application/json']
+type Viewer = { owner?: string } & operations['me']['responses'][200]['content']['application/json']
 type Action = 'register' | 'login' | 'logout' | 'logoutAll'
 const urls = {
   me: '/api/v1/me',
@@ -41,7 +41,7 @@ export function identity(update: (session: Session) => void, request = fetch) {
     session = next
     update(next)
   }
-  const send = (url: string, body?: Credentials | Record<string, never>) =>
+  const send = (url: string, body?: Credentials | Record<string, never>, owner?: string) =>
     request(url, {
       mode: 'same-origin',
       credentials: 'same-origin',
@@ -50,7 +50,11 @@ export function identity(update: (session: Session) => void, request = fetch) {
       signal: AbortSignal.timeout(10000),
       ...(body && {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-NDV-Request': '1' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-NDV-Request': '1',
+          ...(owner && { 'X-NDV-Owner': owner }),
+        },
         body: JSON.stringify(body),
       }),
     })
@@ -72,7 +76,8 @@ export function identity(update: (session: Session) => void, request = fetch) {
         const data = await response.json().catch(() => null)
         if (current !== version) return
         if (typeof data?.username === 'string' && /^[a-z0-9_]{3,32}$/.test(data.username)) {
-          viewer = { username: data.username }
+          const owner = response.headers?.get('X-NDV-Owner')
+          viewer = { username: data.username, ...(owner && { owner }) }
           status = 'Signed in'
         } else status = 'Unexpected response'
       } else status = failure(response.status)
@@ -91,20 +96,24 @@ export function identity(update: (session: Session) => void, request = fetch) {
     notify: (signal: Signal) => void,
   ) {
     const { action, body } = input
-    const expected = activeViewer(session)?.username
+    const expected = activeViewer(session)
     return navigator.locks.request('ndv-session', async () => {
       // A queued revocation must not act on a different account after a switch.
       if (!body) {
         if (!expected) return 'Check the current account and try again.'
         const checked = await refresh()
-        if (checked !== version || expected !== activeViewer(session)?.username)
+        if (
+          checked !== version ||
+          expected.username !== activeViewer(session)?.username ||
+          expected.owner !== activeViewer(session)?.owner
+        )
           return 'Check the current account and try again.'
       }
       if (action !== 'register') version++
       let message: string
       let result: Outcome = 'unknown'
       try {
-        const r = await send(urls[action], body ?? {})
+        const r = await send(urls[action], body ?? {}, body ? undefined : expected?.owner)
         result = outcome(action, r.status)
         if (r.status === 401)
           message = action === 'login' ? 'Invalid credentials' : 'Session expired'

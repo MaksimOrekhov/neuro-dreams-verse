@@ -1,6 +1,6 @@
 # Transactional viewer library · NDV-033
 
-[Issue #45](https://github.com/MaksimOrekhov/neuro-dreams-verse/issues/45) adds local account storage. The existing gallery and GitHub Pages still use the guest library. No Pinia sync, automatic import, offline queue or private gallery UI. Recent views, downloads, device preferences and Preview settings never enter this contract.
+[Issue #45](https://github.com/MaksimOrekhov/neuro-dreams-verse/issues/45) adds local account storage. GitHub Pages and the default gallery use the guest library. See [account sync](account-sync.md) for the opt-in local client. Recent views, downloads, device preferences and Preview settings never enter this contract.
 
 ## Architecture and invariants
 
@@ -41,7 +41,7 @@ For NDV-034, validate guest IDs before sending them. Generated TypeScript repres
 
 ## HTTP
 
-Routes exist only in the opt-in loopback stack. See [OpenAPI](../../server/openapi.json) and [generated operations](../../app/src/generated/api.d.ts). Use the same HttpOnly session cookie, Vite origin, Host and CSRF policy as identity. POST requires X-NDV-Request set to 1, an exact Origin and JSON up to 64 KiB. No owner fields, query tokens or cacheable private responses. Access logs omit payloads and cookies. Keep SQL bind and proxy body logging disabled. The local process allows 240 reads and 180 commands per minute.
+Routes exist only in the opt-in loopback stack. See [OpenAPI](../../server/openapi.json) and [generated operations](../../app/src/generated/api.d.ts). Use the same HttpOnly session cookie, Vite origin, Host and CSRF policy as identity. POST requires X-NDV-Request set to 1, an exact Origin and JSON up to 64 KiB. No owner fields in JSON, query tokens or cacheable private responses. The optional X-NDV-Owner header asserts the expected session owner. A mismatch returns 401. Stale revision conflicts may include independent=true when the server can prove a safe retry. Access logs omit payloads and cookies. Keep SQL bind and proxy body logging disabled. The local process allows 240 reads and 180 commands per minute.
 
 GET /api/v1/me/library returns an empty revision "0" until the first change. Example after two commands
 
@@ -68,7 +68,7 @@ POST /api/v1/me/library/operations accepts one command. Use lowercase UUIDs. Exp
 | --- | --- | --- |
 | save, unsave | ids | One to 1,000 distinct safe nonnegative integers. Array order controls append order |
 | bookmark, unbookmark | releaseId | One stable release ID |
-| createFolder | name, optional ids | Zero to 1,000 initial members. Server generates folderId |
+| createFolder | name, optional ids and folderId | Zero to 1,000 initial members. Server generates folderId unless a fresh client UUID is supplied |
 | renameFolder | folderId, name | Preserve position and contents |
 | deleteFolder | folderId | Remove all memberships atomically |
 | add, remove | folderId, ids | Bulk membership changes. Each work must be saved |

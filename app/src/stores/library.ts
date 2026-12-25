@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
-import { onScopeDispose, shallowRef } from 'vue'
+import type { Account, account } from '../account/session'
+import type { Command } from '../account/model'
+import { computed, onScopeDispose, shallowRef } from 'vue'
 import { snapshot } from '../snapshot.ts'
 import { record, type RequestEntry } from '../library.ts'
 import { useLibraryActions, type FolderEdit } from '../libraryActions.ts'
@@ -10,7 +12,37 @@ const titleFor = (id: number) => snapshot.value.byId.get(id)?.name ?? 'Wallpaper
 export function defineLibraryStore(access?: () => StorageAccess) {
   return defineStore('library', () => {
     const data = useLibraryStorage(access)
-    const { saved, collections, recent, requests, load } = data
+    const { collections, recent, requests, load } = data
+    const viewer = shallowRef<Account>()
+    const privateMode = computed(() => !!viewer.value && !viewer.value.guestMode)
+    const saved = computed(() => (privateMode.value ? viewer.value!.data.saved : data.saved.value))
+    const folders = computed(() =>
+      privateMode.value ? viewer.value!.data.folders : data.folders.value,
+    )
+    const bookmarks = computed(() =>
+      privateMode.value ? viewer.value!.data.bookmarks : collections.value,
+    )
+    const scopeKey = shallowRef(0)
+    function enable(factory: typeof account) {
+      viewer.value = factory(
+        () => ({
+          saved: [...data.saved.value],
+          bookmarks: [...collections.value],
+          folders: data.folders.value.map((f) => ({ ...f, ids: [...f.ids] })),
+        }),
+        () => {
+          revert = undefined
+          notice.value = undefined
+          scopeKey.value++
+        },
+        load,
+      )
+    }
+    onScopeDispose(() => viewer.value?.dispose())
+    function send(command: Command, title: string, added: boolean | null = null) {
+      const rollback = viewer.value?.send(command)
+      if (rollback) announce(title, added, rollback)
+    }
     const actions = useLibraryActions(data)
     const notice = shallowRef<{ title: string; added: boolean | null }>()
     let revert: (() => void) | undefined
@@ -38,20 +70,42 @@ export function defineLibraryStore(access?: () => StorageAccess) {
 
     function remove(items: number[]) {
       const title = items.length === 1 ? titleFor(items[0]) : items.length + ' wallpapers'
+      if (privateMode.value) return send({ type: 'unsave', ids: items }, title, false)
       announce(title, false, actions.remove(items))
     }
 
     function toggle(id: number) {
       if (saved.value.includes(id)) return remove([id])
+      if (privateMode.value) return send({ type: 'save', ids: [id] }, titleFor(id), true)
       announce(titleFor(id), true, actions.save(id))
     }
 
     function edit(change: FolderEdit, message: string) {
+      if (privateMode.value) {
+        if (change.kind === 'create')
+          return send(
+            {
+              type: 'createFolder',
+              folderId: change.folder.id,
+              name: change.folder.name,
+              ids: change.folder.ids,
+            },
+            message,
+          )
+        if (change.kind === 'delete')
+          return send({ type: 'deleteFolder', folderId: change.id }, message)
+        return send({ type: change.kind, folderId: change.id, ids: change.ids }, message)
+      }
       const rollback = actions.edit(change)
       if (rollback) announce(message, null, rollback)
     }
 
     function bookmark(name: string) {
+      if (privateMode.value)
+        return send(
+          { type: bookmarks.value.includes(name) ? 'unbookmark' : 'bookmark', releaseId: name },
+          bookmarks.value.includes(name) ? 'Collection removed' : 'Collection saved',
+        )
       collections.value = collections.value.includes(name)
         ? collections.value.filter((item) => item !== name)
         : [...collections.value, name]
@@ -79,8 +133,12 @@ export function defineLibraryStore(access?: () => StorageAccess) {
 
     return {
       saved,
-      folders: data.folders,
-      bookmarks: collections,
+      folders,
+      bookmarks,
+      viewer,
+      scopeKey,
+      enable,
+      send,
       recent,
       requests,
       dense: data.dense,

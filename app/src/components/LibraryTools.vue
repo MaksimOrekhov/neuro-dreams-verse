@@ -13,10 +13,12 @@ import {
   FolderInput,
 } from '@lucide/vue'
 import type { Folder as Album } from '../library'
+import type { Command } from '../account/model'
 import type { FolderEdit } from '../libraryActions'
 import MoonOverlay from '../ui/MoonOverlay.vue'
 
 const props = defineProps<{
+  account?: boolean
   temporary: boolean
   scope: string
   folders: Album[]
@@ -27,6 +29,7 @@ const emit = defineEmits<{
   change: [scope: string]
   edit: [change: FolderEdit, message: string]
   remove: [ids: number[]]
+  command: [command: Command, message: string]
   clear: []
 }>()
 const picked = defineModel<number[]>('picked', { required: true })
@@ -39,7 +42,24 @@ const tabs = [
   { key: 'downloads', name: 'Downloads', icon: Download },
 ]
 const sheet = useMediaQuery('(max-width:799px)')
-const show = ref(false)
+const show = ref(false),
+  renaming = ref(false),
+  newName = ref('')
+const invalid = (value: string) =>
+  !value.trim() ||
+  (!!props.account &&
+    (['saved', 'all saved', 'recent', 'downloads'].includes(value.trim().toLowerCase()) ||
+      value.includes('\0') ||
+      new TextDecoder().decode(new TextEncoder().encode(value)) !== value))
+function rename() {
+  if (!active.value || invalid(newName.value)) return
+  emit(
+    'command',
+    { type: 'renameFolder', folderId: active.value.id, name: newName.value.trim() },
+    'Folder renamed',
+  )
+  renaming.value = false
+}
 const name = ref('')
 const duplicate = computed(() =>
   props.folders.some((f) => f.name.toLowerCase() === name.value.trim().toLowerCase()),
@@ -55,7 +75,7 @@ function done() {
 watch(() => props.scope, done)
 watch(show, () => (name.value = ''))
 function create() {
-  if (!name.value.trim() || duplicate.value) return
+  if (invalid(name.value) || duplicate.value) return
   const folder = { id: crypto.randomUUID(), name: name.value.trim(), ids: [...picked.value] }
   emit('edit', { kind: 'create', folder }, 'Folder created')
   done()
@@ -76,7 +96,10 @@ function discard() {
 </script>
 <template>
   <div class="personal">
-    <p v-if="!temporary">
+    <p v-if="account">
+      <MonitorSmartphone :size="16" /> Favorites sync with your account. History stays here.
+    </p>
+    <p v-else-if="!temporary">
       <MonitorSmartphone :size="16" /> Saved only in this browser on this device.
     </p>
     <div class="tabs" role="group" aria-label="Library views">
@@ -120,6 +143,24 @@ function discard() {
               <Folder :size="18" />{{ f.name }} · {{ f.ids.length }}
             </button>
           </div>
+          <div v-if="account && active && picked.length" class="targets">
+            <button
+              v-for="f in folders.filter((item) => item.id !== scope)"
+              :key="f.id"
+              @click="
+                () => {
+                  emit(
+                    'command',
+                    { type: 'move', from: scope, to: f.id, ids: picked },
+                    'Wallpapers moved',
+                  )
+                  done()
+                }
+              "
+            >
+              Move to {{ f.name }}
+            </button>
+          </div>
           <form @submit.prevent="create">
             <input
               v-model="name"
@@ -128,9 +169,30 @@ function discard() {
               placeholder="Folder name"
               autocomplete="off"
             />
-            <button class="primary" :disabled="!name.trim() || duplicate">Create</button>
+            <button class="primary" :disabled="invalid(name) || duplicate">Create</button>
           </form>
+          <p v-if="name && invalid(name)" role="alert">Choose a different folder name.</p>
           <p v-if="duplicate" role="alert">This folder name is already in use.</p>
+        </MoonOverlay>
+        <MoonOverlay
+          v-if="account && active && !selecting"
+          v-model="renaming"
+          :sheet="sheet"
+          title="Rename folder"
+          description="Choose a unique name up to 32 characters."
+        >
+          <template #trigger><button @click="newName = active.name">Rename</button></template>
+          <form @submit.prevent="rename">
+            <input v-model="newName" maxlength="32" aria-label="New folder name" /><button
+              class="primary"
+              :disabled="
+                invalid(newName) ||
+                folders.some((f) => f.name.toLowerCase() === newName.trim().toLowerCase())
+              "
+            >
+              Save
+            </button>
+          </form>
         </MoonOverlay>
         <button
           v-if="active && !selecting"

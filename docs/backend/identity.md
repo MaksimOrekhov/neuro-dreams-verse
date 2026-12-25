@@ -1,6 +1,6 @@
 # Private viewer accounts · NDV-032
 
-[Issue #44](https://github.com/MaksimOrekhov/neuro-dreams-verse/issues/44) adds an optional NestJS IdentityModule for a single trusted development machine. Registration is off by default. The gallery, Preview and downloads stay anonymous. The standalone development page does not mount Pinia, read guest records or assign them to a viewer. The gallery still shows the same device-local guest library regardless of login. Use separate browser profiles on a shared device. Static builds have no identity entry point.
+[Issue #44](https://github.com/MaksimOrekhov/neuro-dreams-verse/issues/44) adds an optional NestJS IdentityModule for a single trusted development machine. Registration is off by default. The gallery, Preview and downloads stay anonymous. The standalone development page does not mount Pinia, read guest records or assign them to a viewer. The gallery stays guest-only unless [account sync](account-sync.md) is also enabled. Use separate browser profiles on a shared device. Static builds have no identity entry point.
 
 ## Storage and authority
 
@@ -40,11 +40,11 @@ See [OpenAPI](../../server/openapi.json) and the [typed client](../../app/src/id
 | --- | --- | --- |
 | POST /auth/register | 202, empty | Same response and hashing for duplicates. No cookie, overwrite or automatic login |
 | POST /auth/login | 200, username and Set-Cookie | 401 for unknown or incorrect credentials, dummy verification on a miss |
-| GET /me | 200, username only | Missing, expired or revoked session gives 401 |
+| GET /me | 200, username and private X-NDV-Owner UUID header | Missing, expired or revoked session gives 401 |
 | POST /auth/logout | 204, clear cookie | Idempotent current session revocation |
 | POST /auth/logout-all | 204, clear cookie | Requires a live session, otherwise 401. Only affects its owner |
 
-Credentials have exactly username (3–32 ASCII letters, digits or underscore, canonical lowercase) and password (15–128 UTF-16 units, at most 256 UTF-8 bytes, no NUL or unpaired surrogate, no trimming). JSON limit 2048 bytes. Errors use the v1 envelope including request ID. Private results and failures use no-store. Access logs include only method, status, duration and a server-generated ID. Keep proxy header/body tracing, SQL parameter logging and browser traces off. Responses hide hashes, internal IDs and session keys. Generic responses reduce enumeration, without promising constant-time database work.
+Credentials have exactly username (3–32 ASCII letters, digits or underscore, canonical lowercase) and password (15–128 UTF-16 units, at most 256 UTF-8 bytes, no NUL or unpaired surrogate, no trimming). JSON limit 2048 bytes. Errors use the v1 envelope including request ID. Private results and failures use no-store. Access logs include only method, status, duration and a server-generated ID. Keep proxy header/body tracing, SQL parameter logging and browser traces off. Responses hide hashes and session keys. The UUID is a stable partition identifier and grants no access. Generic responses reduce enumeration, without promising constant-time database work.
 
 Each successful login rotates the supplied live session, even across accounts. Only the browser gets the 32 random bytes encoded as base64url. PostgreSQL stores a SHA-256 digest and checks an absolute 12-hour lifetime on reads. Expired rows are swept on login. Cookies are host-only, HttpOnly and SameSite=Strict. HTTP uses ndv_viewer under /api/v1. HTTPS uses __Host-ndv_viewer with Secure and Path=/. See [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html). Loopback cookies span ports. Trust every local listener, avoid tunnels, untrusted proxies and shared profiles. HTTP is for isolated loopback only. HTTPS mode expects a trusted local TLS terminator preserving Host and Origin. No certificates are supplied.
 
@@ -65,7 +65,7 @@ The result of a command and the state of the cookie are separate. A login 401 re
 | /me 503, transport failure, rate limit or malformed response | Unconfirmed with a distinct error status | No broadcast | Retain only a name that has not been discarded |
 | Superseded /me, including a late body | Ignore it | No broadcast | No effect |
 
-Web Locks serialize mutations across the local browser origin. A revocation requires a confirmed viewer at submission and a fresh /me under the lock for that same username. A newer read or invalidation superseding the preflight cancels the command. A failed preflight sends no POST. Successful account changes advance the read version before revalidation, so late results cannot repopulate the previous viewer. BroadcastChannel carries only the two signals, never names, credentials or tokens. Each receiver rechecks its own cookie and never rebroadcasts the read.
+Web Locks serialize mutations across the local browser origin. A revocation requires a confirmed viewer at submission and a fresh /me under the lock for that same username and owner UUID. A newer read or invalidation superseding the preflight cancels the command. A failed preflight sends no POST. Successful account changes advance the read version before revalidation, so late results cannot repopulate the previous viewer. BroadcastChannel carries only the two signals, never names, credentials or tokens. Each receiver rechecks its own cookie and never rebroadcasts the read.
 
 Retry, focus, online and pageshow each request a fresh /me. There is no automatic replay of mutations. After an uncertain operation check the recovered session before deciding whether to repeat it. Other devices discover revocation on their next read. Session state is memory-only and reload starts without a cached name.
 

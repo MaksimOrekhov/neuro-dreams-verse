@@ -127,7 +127,8 @@ class IdentityController extends PrivateController {
   @Get(paths.me)
   me(@Req() req: Request, @Res() res: Response) {
     return this.handle(req, res, paths.me, this.reads, async (key) => {
-      const viewer = await this.service.me(key)
+      const { owner, ...viewer } = await this.service.me(key)
+      res.setHeader('X-NDV-Owner', owner)
       res.status(200).type('json').end(JSON.stringify(viewer))
     })
   }
@@ -154,7 +155,7 @@ class IdentityController extends PrivateController {
       all ? paths.logoutAll : paths.logout,
       this.revocations,
       async (key) => {
-        await this.service.logout(key, all)
+        await this.service.logout(key, all, req.get('X-NDV-Owner'))
         setSession(res, this.secure)
         res.status(204).end()
       },

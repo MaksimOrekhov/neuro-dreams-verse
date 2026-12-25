@@ -118,20 +118,21 @@ export class IdentityService {
   async me(key?: string) {
     if (!key) throw new UnauthorizedException()
     const [viewer] = await this.db
-      .select({ username: identities.subject })
+      .select({ username: identities.subject, owner: sessions.userId })
       .from(sessions)
       .innerJoin(identities, eq(identities.userId, sessions.userId))
       .where(and(live(key), eq(identities.provider, 'local')))
     if (!viewer) throw new UnauthorizedException()
     return viewer
   }
-  async logout(key: string | undefined, all: boolean) {
+  async logout(key: string | undefined, all: boolean, expected?: string) {
     if (!key) {
       if (all) throw new UnauthorizedException()
       return
     }
     await this.mutate(async (tx) => {
-      await this.lockOwner(tx, key, true)
+      const owner = await this.lockOwner(tx, key, true)
+      if (expected !== undefined && owner !== expected) throw new UnauthorizedException()
       if (!all) {
         await tx.delete(sessions).where(eq(sessions.digest, key))
         return

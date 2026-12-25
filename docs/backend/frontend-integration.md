@@ -1,6 +1,6 @@
 # Vue and the local catalog · NDV-031
 
-Static is the default. Only the Vite development gallery opts into API mode with VITE_CATALOG_MODE=api. NDV_DEV_API selects the proxy target independently. Production builds, Pages, Audit, the Design System and frozen screenshots remain static. No guest data goes to the server.
+Static is the default. Only the Vite development gallery opts into API mode with VITE_CATALOG_MODE=api. NDV_DEV_API selects the proxy target independently. Production builds, Pages, Audit, the Design System and frozen screenshots remain static. No guest records are sent by the catalog client. [Account sync](account-sync.md) requires separate opt-in and explicit confirmation to import.
 
 ## Lifecycle
 

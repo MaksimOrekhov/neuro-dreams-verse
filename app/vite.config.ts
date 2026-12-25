@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { receipt } from './scripts/receipt.ts'
 import editions from './src/content/published.json' with { type: 'json' }
@@ -8,9 +9,23 @@ import vue from '@vitejs/plugin-vue'
 import { validateAssets } from './scripts/validateAssets.ts'
 import { live as manifest } from './src/content/live.ts'
 
+const syncEnabled =
+  process.env.NDV_IDENTITY === 'loopback' &&
+  process.env.NDV_ACCOUNT_SYNC === '1' &&
+  process.env.VITE_CATALOG_MODE === 'api'
 export default defineConfig({
+  resolve: syncEnabled
+    ? {
+        alias: {
+          '@vue/devtools-api': fileURLToPath(
+            new URL('./src/account/noDevtools.ts', import.meta.url),
+          ),
+        },
+      }
+    : undefined,
   base: './',
   define: {
+    'import.meta.env.NDV_ACCOUNT_SYNC': JSON.stringify(syncEnabled),
     'import.meta.env.VITE_CATALOG_SOURCE': JSON.stringify(
       createHash('sha256')
         .update(process.env.NDV_DEV_API ?? 'same-origin')

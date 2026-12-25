@@ -33,7 +33,12 @@ const command = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('unsave'), ids }),
   z.strictObject({ type: z.literal('bookmark'), releaseId }),
   z.strictObject({ type: z.literal('unbookmark'), releaseId }),
-  z.strictObject({ type: z.literal('createFolder'), name, ids: items.optional() }),
+  z.strictObject({
+    type: z.literal('createFolder'),
+    folderId: uuid.optional(),
+    name,
+    ids: items.optional(),
+  }),
   z.strictObject({ type: z.literal('renameFolder'), folderId, name }),
   z.strictObject({ type: z.literal('deleteFolder'), folderId }),
   z.strictObject({ type: z.literal('add'), folderId, ids }),
@@ -77,6 +82,7 @@ export const result = z.strictObject({
 export type Result = z.infer<typeof result>
 export const conflict = errorSchema.extend({
   currentRevision: revision,
+  independent: z.boolean().optional(),
   reason: z.enum([
     'STALE_REVISION',
     'OPERATION_REUSED',

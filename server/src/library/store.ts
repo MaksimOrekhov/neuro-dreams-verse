@@ -35,6 +35,15 @@ export class Store {
  from library_receipts where owner=${this.owner} and operation_id=${id}`)
     return row
   }
+  async changedSince(keys: string[], revision: string) {
+    return (
+      (
+        await this.rows(
+          sql`select 1 from library_versions where owner=${this.owner} and revision>${revision} and entity in (${list(keys)}) limit 1`,
+        )
+      ).length > 0
+    )
+  }
   async newer(receipt: Receipt) {
     const keys = receipt.inverse.flatMap((p) => [key(p.item), ...(p.guards ?? [])])
     const rows = await this.rows<{ entity: string }>(sql`select entity from library_versions

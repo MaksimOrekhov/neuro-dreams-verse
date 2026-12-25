@@ -138,6 +138,13 @@ document.components.securitySchemes = {
     description: 'HTTPS only',
   },
 }
+const ownerHeader = {
+  name: 'X-NDV-Owner',
+  in: 'header',
+  required: false,
+  description: 'Expected UUID from /me. Mismatches fail with 401 before access.',
+  schema: { type: 'string', format: 'uuid' },
+}
 const jsonBody = (value) => ({ 'application/json': { schema: schema(value) } })
 for (const [operationId, path] of Object.entries(account)) {
   const read = operationId === 'me'
@@ -152,6 +159,7 @@ for (const [operationId, path] of Object.entries(account)) {
       security: read || operationId === 'logoutAll' ? auth : [{}, ...auth],
       ...(!read && {
         parameters: [
+          ...(!acceptsPassword ? [ownerHeader] : []),
           { name: 'Origin', in: 'header', required: true, schema: { type: 'string' } },
           {
             name: csrfHeader,
@@ -169,6 +177,7 @@ for (const [operationId, path] of Object.entries(account)) {
             status === 202 ? 'Accepted' : status === 204 ? 'Signed out' : 'Current viewer',
           headers: {
             ...headers,
+            ...(read && { 'X-NDV-Owner': { required: true, schema: ownerHeader.schema } }),
             'Cache-Control': { schema: { type: 'string', enum: ['private, no-store'] } },
           },
           ...(status === 200 && { content: jsonBody(viewer) }),
@@ -188,8 +197,8 @@ for (const [path, read] of [
       description: read
         ? 'Private library in stable append order. IDs can be unavailable in the current publication.'
         : 'One atomic command. Retry with the identical operation ID, expected revision and command. Rebase conflicts explicitly.',
+      parameters: [ownerHeader, ...(read ? [] : document.paths[account.login].post.parameters)],
       ...(!read && {
-        parameters: document.paths[account.login].post.parameters,
         requestBody: { required: true, content: jsonBody(operation) },
       }),
       responses: {
