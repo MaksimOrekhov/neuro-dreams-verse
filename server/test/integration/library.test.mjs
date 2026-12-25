@@ -196,13 +196,14 @@ test('fault after bulk changes rolls back data, versions, revision and receipt',
     await query('drop trigger fail on library_receipts')
     assert.equal((await execute(body)).revision, '3')
   }))
-async function blocked(query, user, pattern) {
-  for (let i = 0; i < 200; i++) {
+async function blocked(query, user, pattern, count = 1) {
+  const deadline = performance.now() + 10000
+  while (performance.now() < deadline) {
     const { rows } = await query(
       "select pid from pg_stat_activity where usename=$1 and wait_event_type='Lock' and query ilike $2",
       [user, pattern],
     )
-    if (rows.length) return rows[0].pid
+    if (rows.length === count) return rows[0].pid
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
   throw Error('Missing PostgreSQL lock waiter')
@@ -232,13 +233,17 @@ test('distinct connections make progress for Bob while Alice loses her connectio
     assert.deepEqual((await bob.read()).saved, [10001])
   }))
 test('logout-all winning the owner lock makes the waiting library transaction unauthorized', () =>
-  setup(async ({ query, runtime, cookie, expect, login, read }) => {
+  setup(async ({ query, pool, runtime, cookie, expect, login, read }) => {
+    // A long transaction may reuse its pg_stat_activity snapshot. Observe
+    // both waiting backends in autocommit on a separate connection.
+    const observe = pool.query.bind(pool)
     await query('begin')
     try {
       await query('select id from users for update')
       const logout = expect(204, 'auth/logout-all', {}, cookie)
-      await blocked(query, runtime.database.user, '%for update%')
+      await blocked(observe, runtime.database.user, '%for update%')
       const write = expect(401, post, op('0', save(0)), cookie)
+      await blocked(observe, runtime.database.user, '%for update%', 2)
       await query('commit')
       await Promise.all([logout, write])
     } finally {
