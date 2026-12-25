@@ -1,3 +1,4 @@
+import { libraryBrowser } from './library-browser.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -282,6 +283,7 @@ async function exercise(engine, query, role) {
     )
     await click(page, 'Retry')
     await status(page, 'Signed out')
+    await libraryBrowser(page, peer, submit, name)
     assert.equal(await gallery.evaluate(() => localStorage.getItem('guest-probe')), 'kept')
     console.log(name, 'passed')
   } finally {

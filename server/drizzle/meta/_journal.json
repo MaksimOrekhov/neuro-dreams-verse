@@ -57,6 +57,13 @@
       "when": 1798188396479,
       "tag": "0007_private_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798192393628,
+      "tag": "0008_viewer_library",
+      "breakpoints": true
     }
   ]
 }

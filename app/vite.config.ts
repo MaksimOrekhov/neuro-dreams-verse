@@ -46,7 +46,8 @@ export default defineConfig({
           if (
             path !== '/identity.html' &&
             !path?.startsWith('/api/v1/auth/') &&
-            path !== '/api/v1/me'
+            path !== '/api/v1/me' &&
+            !path?.startsWith('/api/v1/me/')
           ) {
             // Viewer cookies belong to the loopback host across ports. Keep
             // them out of upstream catalog, health and media requests.

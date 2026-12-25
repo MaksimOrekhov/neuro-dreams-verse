@@ -1,4 +1,12 @@
 import {
+  libraryPath,
+  operationsPath,
+  library,
+  operation,
+  result,
+  conflict,
+} from '../dist/library/contract.js'
+import {
   paths as account,
   credentials,
   empty,
@@ -164,6 +172,36 @@ for (const [operationId, path] of Object.entries(account)) {
             'Cache-Control': { schema: { type: 'string', enum: ['private, no-store'] } },
           },
           ...(status === 200 && { content: jsonBody(viewer) }),
+        },
+      },
+    },
+  }
+}
+for (const [path, read] of [
+  [libraryPath, true],
+  [operationsPath, false],
+]) {
+  document.paths[path] = {
+    [read ? 'get' : 'post']: {
+      operationId: read ? 'getLibrary' : 'applyLibraryOperation',
+      security: [{ viewerCookie: [] }, { secureViewerCookie: [] }],
+      description: read
+        ? 'Private library in stable append order. IDs can be unavailable in the current publication.'
+        : 'One atomic command. Retry with the identical operation ID, expected revision and command. Rebase conflicts explicitly.',
+      ...(!read && {
+        parameters: document.paths[account.login].post.parameters,
+        requestBody: { required: true, content: jsonBody(operation) },
+      }),
+      responses: {
+        ...errors,
+        ...(!read && { 409: { ...errors[409], content: jsonBody(conflict) } }),
+        200: {
+          description: read ? 'Library' : 'Committed receipt',
+          headers: {
+            ...headers,
+            'Cache-Control': { schema: { type: 'string', enum: ['private, no-store'] } },
+          },
+          content: jsonBody(read ? library : result),
         },
       },
     },

@@ -171,6 +171,7 @@ async function usableMedia(data: Verified, signal: AbortSignal) {
 export function apiProvider(source: string, timeout = 5000) {
   let current: Verified | undefined
   let operation: AbortController | undefined
+  let seeding: AbortController | undefined
   let disposed = false
   let mediaFailed = false
   const failures = new Set<string>()
@@ -207,6 +208,7 @@ export function apiProvider(source: string, timeout = 5000) {
   }
   async function refresh(onValidated?: () => void) {
     if (disposed) return
+    seeding?.abort()
     operation?.abort()
     const job = (operation = new AbortController())
     const active = () => operation === job && !disposed
@@ -222,6 +224,16 @@ export function apiProvider(source: string, timeout = 5000) {
       const result = await requestCatalog(source, prior, signal)
       signal.throwIfAborted()
       if (!active()) return
+      if (!baseline && result.record.checksum) {
+        // Slow first open. Seed in the background without replacing an unseen
+        // record or holding up the gallery. The next refresh cancels this write.
+        seeding = job
+        void cache(source, { createOnly: true, entry: result.record, signal: job.signal }).finally(
+          () => {
+            if (seeding === job) seeding = undefined
+          },
+        )
+      }
       if (baseline && result.record.checksum) {
         const write = await cache(source, {
           expected: baseline.record,
@@ -270,6 +282,7 @@ export function apiProvider(source: string, timeout = 5000) {
     },
     dispose() {
       disposed = true
+      seeding?.abort()
       operation?.abort()
       refreshing.value = false
     },

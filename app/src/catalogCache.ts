@@ -40,7 +40,7 @@ export function sameRecord(a?: RecordV1, b?: RecordV1) {
   )
 }
 
-type Write = { expected?: RecordV1; entry: RecordV1; signal: AbortSignal }
+type Write = { createOnly?: boolean; expected?: RecordV1; entry: RecordV1; signal: AbortSignal }
 export async function cache(source: string, write?: Write) {
   return new Promise<{ record?: RecordV1; conflict: boolean }>((resolve, reject) => {
     const open = indexedDB.open('ndv.public', 1)
@@ -56,7 +56,7 @@ export async function cache(source: string, write?: Write) {
       }
       reject(Error('Cache unavailable'))
     }
-    const timer = setTimeout(cancel, 800)
+    const timer = setTimeout(cancel, write?.createOnly ? 6000 : 800)
     const cleanup = () => {
       clearTimeout(timer)
       write?.signal.removeEventListener('abort', cancel)
@@ -83,7 +83,8 @@ export async function cache(source: string, write?: Write) {
           conflict = !sameRecord(candidate(read.result), write.expected)
           if (!conflict) {
             try {
-              store.put(write.entry, source)
+              if (write.createOnly) store.add(write.entry, source)
+              else store.put(write.entry, source)
             } catch {
               cancel()
             }

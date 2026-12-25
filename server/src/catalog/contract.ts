@@ -1,11 +1,11 @@
 import { z } from 'zod'
+import { releaseId, workId as id } from './identifiers'
 import { mediaPath, pattern, parseName } from '../media/url'
 import { maxBytes } from '../media/storage'
 
 export const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
 const identifier = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)
 const text = z.string().regex(/\S/)
-const id = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
 const positive = z.number().int().positive().max(2147483647)
 const color = z.string().regex(/^#[a-fA-F0-9]{6}$/)
 const point = z.string().regex(/^(100|[1-9]?\d)% (100|[1-9]?\d)%$/)
@@ -39,7 +39,7 @@ export const work = z.strictObject({
 })
 export const release = z.strictObject({
   ...entry,
-  id: identifier,
+  id: releaseId,
   number: positive,
   description: text,
   swatches: z.array(color).min(1),
@@ -52,8 +52,8 @@ export const manifest = z.strictObject({
   releases: z.array(release).min(1),
   home: z.strictObject({
     latestCount: positive,
-    collections: z.array(identifier).min(1),
-    featured: z.array(z.strictObject({ work: id, release: identifier })).min(1),
+    collections: z.array(releaseId).min(1),
+    featured: z.array(z.strictObject({ work: id, release: releaseId })).min(1),
   }),
 })
 const envelope = {

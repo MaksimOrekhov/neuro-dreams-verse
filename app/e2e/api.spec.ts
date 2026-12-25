@@ -387,6 +387,28 @@ async function seed(page: Page, extra = true) {
   await expect.poll(() => stored(page)).toBe(state.data.revision)
   return state
 }
+test('NDV31 slow initial IndexedDB open still seeds an empty cache @critical', async ({ page }) => {
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open
+    let remaining = 2
+    IDBFactory.prototype.open = function (...args: Parameters<typeof open>) {
+      const result = open.apply(this, args)
+      if (args[0] === 'ndv.public') {
+        if (--remaining === 0) IDBFactory.prototype.open = open
+        result.addEventListener(
+          'success',
+          (event) => {
+            event.stopImmediatePropagation()
+            setTimeout(() => result.onsuccess?.call(result, event), 1000)
+          },
+          { once: true },
+        )
+      }
+      return result
+    }
+  })
+  await seed(page)
+})
 test('NDV31 repairs inflated corrupt snapshot @critical', async ({ page }) => {
   const state = await seed(page)
   await stored(page, { revision: '999', body: '{' })
