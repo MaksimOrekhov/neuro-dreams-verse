@@ -16,7 +16,7 @@ defineEmits<{ open: []; save: [] }>()
       v-bind="mediaEvents"
     />
     <template v-if="detail">
-      <div class="copy">
+      <div class="copy" :class="{ extended: volume.name.length > 14 }">
         <span class="eyebrow"
           >Collection {{ volume.number }} · {{ volume.works.length }}
           {{ volume.works.length === 1 ? 'wallpaper' : 'wallpapers' }}</span
@@ -48,7 +48,7 @@ defineEmits<{ open: []; save: [] }>()
       </div>
     </template>
     <a v-else :href="'#/collections/' + volume.slug" @click.exact.prevent="$emit('open')">
-      <span class="number">{{ volume.number }}</span>
+      <span v-if="!wide" class="number">{{ volume.number }}</span>
       <Bookmark v-if="saved" fill="currentColor" aria-label="Saved" />
       <span class="eyebrow"
         >{{ volume.works.length }}
@@ -156,8 +156,22 @@ i {
 .wide strong svg {
   flex: none;
 }
-.wide .number {
-  left: 7%;
+@container (max-width:579px) {
+  .copy.extended {
+    padding: clamp(125px, 37cqw, 175px) 6% 18px;
+  }
+  .extended h1 {
+    font-size: clamp(32px, 10cqw, 48px);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+  .extended p {
+    line-height: 1.42;
+    margin-bottom: 12px;
+  }
+  .extended button {
+    margin-top: 14px;
+  }
 }
 @container (min-width:580px) {
   .wide img {
@@ -173,9 +187,6 @@ i {
     padding: 5%;
     justify-content: center;
     align-items: flex-start;
-  }
-  .wide .number {
-    left: 5%;
   }
   .wide strong {
     max-width: 54%;

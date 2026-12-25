@@ -143,7 +143,7 @@ section {
 }
 .posters,
 .history {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .posters a {
   position: relative;
@@ -178,13 +178,16 @@ section {
   letter-spacing: -0.04em;
 }
 .posters a:only-child {
-  min-height: 228px;
+  width: 100%;
+  min-width: 0;
+  min-height: 196px;
   container-type: inline-size;
 }
 .posters a:only-child strong {
-  max-width: 62%;
+  max-width: 56%;
+  letter-spacing: -0.02em;
   text-wrap: balance;
-  font-size: clamp(26px, 6cqw, 62px);
+  font-size: clamp(24px, 6cqw, 62px);
   overflow-wrap: anywhere;
 }
 .posters a:only-child img {
@@ -248,7 +251,7 @@ section {
   }
   .posters a:only-child {
     grid-column: 1 / -1;
-    aspect-ratio: 3.4;
+    aspect-ratio: 3.1;
     padding: 4%;
   }
   .posters a {

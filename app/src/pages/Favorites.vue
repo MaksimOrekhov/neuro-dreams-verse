@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowUpRight, Heart, SearchX } from '@lucide/vue'
+import { ArrowUpRight, Heart, SearchX, History, Folder, Download, ImageOff } from '@lucide/vue'
 import { useGallery } from '../composables/gallery'
 import { snapshot, useMediaEvents } from '../snapshot'
 const mediaEvents = useMediaEvents()
@@ -33,6 +33,9 @@ const unavailable = computed(
   () => ids.value.length > 0 && ids.value.every((id) => !byId.value.has(id)),
 )
 const downloads = computed(() => view.value === 'downloads')
+const missing = computed(() =>
+  downloads.value ? library.requests.filter((r) => !byId.value.has(r.id)).length : 0,
+)
 const emptyMessage = computed(() => {
   if (view.value === 'recent') return 'Open a wallpaper to see it here.'
   if (folder.value) return 'This folder is empty. Select wallpapers in All saved to add them here.'
@@ -50,7 +53,7 @@ watch([view, query, filter, criteria], () => {
     <GalleryHeading
       title="Favorites"
       :grid="!downloads"
-      :count="downloads ? log.length : visible.length"
+      :count="downloads ? log.length + (query.trim() ? 0 : missing) : visible.length"
     />
     <LibraryTools
       v-model:picked="picked"
@@ -60,12 +63,16 @@ watch([view, query, filter, criteria], () => {
       :scope="view"
       :folders="library.folders"
       :ids="visible.map((item) => item.id)"
-      :has-history="!!ids.length && !unavailable"
+      :has-history="!!ids.length && (downloads || !unavailable)"
       @command="library.send"
       @change="switchScope"
       @remove="library.remove"
       @edit="library.edit"
-      @clear="library.clearHistory(downloads ? 'downloads' : 'recent')"
+      @clear="
+        downloads && unavailable
+          ? library.clearUnavailableDownloads()
+          : library.clearHistory(downloads ? 'downloads' : 'recent')
+      "
     />
     <nav v-if="!view && pinned.length && !selecting" class="pins" aria-label="Saved collections">
       <a
@@ -78,7 +85,18 @@ watch([view, query, filter, criteria], () => {
         <ArrowUpRight :size="16" />
       </a>
     </nav>
-    <div v-if="unavailable" class="empty" role="status">
+    <div v-if="downloads && missing" :class="unavailable ? 'empty' : 'missing'" role="status">
+      <ImageOff />
+      <strong>{{ missing }} unavailable {{ missing === 1 ? 'request' : 'requests' }}</strong>
+      <span v-if="unavailable"
+        >History stays here until cleared. Unavailable wallpapers can reappear if republished.</span
+      >
+      <template v-else>
+        <span>Clear history keeps unavailable requests.</span>
+        <button @click="library.clearUnavailableDownloads">Clear unavailable</button>
+      </template>
+    </div>
+    <div v-if="unavailable && !downloads" class="empty" role="status">
       These wallpapers are temporarily unavailable.
     </div>
     <template v-else-if="downloads">
@@ -100,13 +118,14 @@ watch([view, query, filter, criteria], () => {
           <ArrowUpRight :size="16" />
         </button>
       </div>
-      <div v-if="!log.length" class="empty" role="status">
+      <div v-if="!log.length && !unavailable" class="empty" role="status">
         <template v-if="ids.length">
-          <SearchX /> No matching requests.
+          <SearchX /> <strong>No matching requests.</strong>
           <button class="primary" @click="query = ''">Show all</button>
         </template>
         <template v-else>
-          <Heart /> Your next JPG or WebP download request will appear here.
+          <Download /> <strong>No downloads yet</strong>
+          <span>Your next JPG or WebP download request will appear here.</span>
           <button class="primary" @click="navigate('Wallpapers')">Browse wallpapers</button>
         </template>
       </div>
@@ -118,10 +137,51 @@ watch([view, query, filter, criteria], () => {
       :selecting="selecting"
     >
       <template v-if="!ids.length" #empty>
-        <Heart /> {{ emptyMessage }}
+        <History v-if="view === 'recent'" /><Folder v-else-if="folder" /><Heart v-else />
+        <strong>{{
+          view === 'recent' ? 'No recent views' : folder ? folder.name : 'No saved wallpapers yet'
+        }}</strong>
+        <span>{{ emptyMessage }}</span>
         <button v-if="folder" class="primary" @click="switchScope('')">All saved</button>
         <button v-else class="primary" @click="navigate('Wallpapers')">Browse wallpapers</button>
       </template>
     </WallpaperGrid>
   </section>
 </template>
+<style scoped>
+.empty {
+  gap: 12px;
+  padding: 22px 0;
+}
+.empty > svg,
+.missing > svg {
+  color: var(--accent);
+}
+.empty strong {
+  font: 500 clamp(26px, 5vw, 36px)/1.1 var(--serif);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.empty span {
+  max-width: 36ch;
+  line-height: 1.55;
+  font-size: 14px;
+  text-wrap: balance;
+}
+.empty .primary {
+  margin-top: 8px;
+}
+.missing button {
+  color: var(--accent);
+  min-height: 44px;
+}
+.missing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+</style>

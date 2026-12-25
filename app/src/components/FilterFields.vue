@@ -1,6 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import type { Wallpaper } from '../catalog'
 import { Check } from '@lucide/vue'
 import { colors, lighting, hair, type Criteria, type Color } from '../filters'
+const props = defineProps<{ pool: Wallpaper[] }>()
+const counts = computed(() => {
+  const matches = new Map<Color, number>()
+  for (const item of props.pool)
+    for (const color of item.palette) matches.set(color, (matches.get(color) ?? 0) + 1)
+  return matches
+})
 const value = defineModel<Criteria>({ required: true })
 function toggle(color: Color) {
   const palette = value.value.palette
@@ -19,11 +28,16 @@ const groups = { light: lighting, hair }
         v-for="(hex, color) in colors"
         :key="color"
         :aria-pressed="value.palette.includes(color)"
+        :aria-description="
+          counts.get(color) === 1
+            ? '1 matching wallpaper'
+            : (counts.get(color) ?? 0) + ' matching wallpapers'
+        "
         @click="toggle(color)"
       >
-        <span :style="{ background: hex }"
+        <span class="swatch" :style="{ background: hex }"
           ><Check v-if="value.palette.includes(color)" :size="13" /></span
-        >{{ color }}
+        ><span>{{ color }}</span> <small aria-hidden="true">{{ counts.get(color) ?? 0 }}</small>
       </button>
     </fieldset>
     <fieldset v-for="(options, key) in groups" :key="key">
@@ -74,13 +88,18 @@ button {
   color: var(--muted);
   transition: background var(--fast);
 }
-span {
+.swatch {
   display: grid;
   place-items: center;
   width: 16px;
   height: 16px;
   border-radius: 50%;
   color: #0c0914;
+}
+button small {
+  margin: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 button:hover {
   color: white;

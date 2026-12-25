@@ -21,6 +21,8 @@ const reduced = useReducedMotion()
 const visibility = useDocumentVisibility()
 const paused = ref(reduced.value)
 const index = ref(0)
+// Reserve the same title block across the entire carousel, including crossfades.
+const multiline = computed(() => featured.value.some((item) => item.name.length > 14))
 const current = computed(() => featured.value[index.value])
 const hovering = ref(false)
 const keyboard = ref(false)
@@ -154,13 +156,16 @@ watch(api, (instance) => {
       <div class="shade"></div>
       <a
         class="theme-link glass"
+        :class="{ wrap: current.release.title.length > 14 }"
         :href="'#/collections/' + current.release.slug"
         :aria-label="'Open ' + current.release.title + ' collection'"
         @click.exact.prevent="$emit('collection', current.release.id)"
       >
-        {{ current.release.title }} <ArrowUpRight :size="16" />
+        <span class="release-name">{{ current.release.title }}</span>
+        <span class="release-label">Collection</span>
+        <ArrowUpRight :size="16" />
       </a>
-      <div class="feature-title">
+      <div class="feature-title" :class="{ multiline }">
         <span class="eyebrow"><Sparkles /> Featured wallpaper</span>
         <h1 :aria-live="canPlay ? 'off' : 'polite'">
           <Transition name="title">
@@ -243,6 +248,32 @@ watch(api, (instance) => {
   border-radius: var(--pill);
   background: #150e23a3;
   transition: background var(--motion);
+}
+.release-label {
+  display: none;
+}
+@media (max-width: 699px) {
+  .wrap .release-name {
+    display: none;
+  }
+  .wrap .release-label {
+    display: inline;
+  }
+  .multiline h1 {
+    margin-top: 3px;
+  }
+  .multiline {
+    bottom: calc(var(--bottom) + 52px);
+  }
+  .theme-link.wrap {
+    min-width: 0;
+    padding-inline: 10px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .theme-link svg {
+    flex: none;
+  }
 }
 .theme-link:hover {
   background: #322840;
@@ -339,6 +370,7 @@ h1 .long {
   font-size: min(12.4cqw, 66px);
 }
 h1 .extended {
+  letter-spacing: -0.02em;
   max-width: 100%;
   font-size: min(8.3cqw, 60px);
   white-space: normal;
@@ -490,9 +522,13 @@ h1 .extended {
   h1 .long {
     font-size: 7.1cqw;
   }
+  .multiline h1 {
+    height: min(11.6cqw, 124px);
+    margin-top: 8px;
+  }
   h1 .extended {
-    max-width: 57%;
-    font-size: min(4.65cqw, 54px);
+    max-width: 53%;
+    font-size: min(5.8cqw, 62px);
     line-height: 1;
   }
   .actions {

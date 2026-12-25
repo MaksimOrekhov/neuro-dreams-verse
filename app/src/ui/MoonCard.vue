@@ -59,8 +59,9 @@ function retry() {
         @load="loaded"
         @error="state = 'failed'"
       />
-      <span
-        ><small class="eyebrow">{{ item.theme }}</small> {{ item.name }}</span
+      <span :class="{ extended: item.name.length > 14 }"
+        ><small class="eyebrow">{{ item.theme }}</small
+        ><b>{{ ' ' + item.name }}</b></span
       >
       <b v-if="selecting" class="mark"><Check v-if="checked" :size="18" /></b>
       <i v-else-if="catalog" class="glass" aria-hidden="true"><Eye :size="19" /></i>
@@ -77,7 +78,7 @@ function retry() {
         :download="item.name + '.webp'"
         :title="'Download WebP · ' + dimensions + ' px · ' + item.variants.download.bytes + ' B'"
         :aria-label="
-          'Download ' +
+          (error ? 'Retry download ' : 'Download ') +
           item.name +
           ' · WebP · ' +
           dimensions +
@@ -87,7 +88,7 @@ function retry() {
         "
         :aria-busy="pending"
         @click.prevent="downloadOriginal"
-        ><Download :size="17"
+        ><RotateCw v-if="error" :size="17" /><Download v-else :size="17"
       /></a>
     </div>
   </article>
