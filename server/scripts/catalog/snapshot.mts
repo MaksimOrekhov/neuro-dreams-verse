@@ -19,22 +19,115 @@ export const relations = {
   work_allocator: 'singleton',
   catalog_revisions: 'id',
 }
-// A deterministic fingerprint also covers retired IDs, historical assets and rank gaps
-// that cannot be detected by comparing the projected manifest alone.
-const fingerprintSql = Object.entries(relations)
-  .map(
-    ([table, order]) =>
-      `select '${table}' as name,${table === 'work_allocator' ? 'case when count(*)=1 and min(next_id)=0 then 0 else 1 end' : 'count(*)::int'} as n,
- encode(sha256(convert_to(string_agg(encode(sha256(convert_to(to_jsonb(t)::text,'UTF8')),'hex'),'' order by ${order}),'UTF8')),'hex') as h
+// Only technical serialization uses byte order. Every tuple ends in a unique
+// key (including position within a release). Enum, UUID and numeric ordering
+// are native. No order expression comes from a manifest.
+const textKeys: Record<string, string[]> = {
+  themes: ['id'],
+  releases: ['id'],
+  release_members: ['release_id'],
+  release_swatches: ['release_id'],
+  media_files: ['object_key'],
+  catalog_identities: ['kind', 'public_id'],
+  login_identities: ['provider', 'subject'],
+  library_versions: ['entity'],
+  release_bookmarks: ['release_id'],
+}
+export function technicalOrder(table: string, keys: string) {
+  return keys
+    .split(',')
+    .map((key) => {
+      if (key.endsWith(' nulls first')) return key
+      return key + (textKeys[table]?.includes(key) ? ' collate "C"' : '') + ' nulls last'
+    })
+    .join(',')
+}
+type Proof = Record<string, number[]>
+const entries = Object.entries(relations)
+const variable = entries.filter(([name]) => textKeys[name])
+const rowHash = "encode(sha256(convert_to(to_jsonb(t)::text,'UTF8')),'hex')"
+// Match PostgreSQL's UTC JSON representation even for a caller whose
+// session uses another timezone. Other catalog relations have no timestamptz.
+const revisionHash = rowHash.replace(
+  'to_jsonb(t)',
+  `jsonb_set(to_jsonb(t),'{created_at}',to_jsonb((to_jsonb(t.created_at at time zone 'UTC') #>> '{}') || '+00:00'))`,
+)
+function aggregate(legacy: boolean) {
+  return entries
+    .map(
+      ([table, order]) =>
+        `select '${table}' as name,${table === 'work_allocator' ? 'case when count(*)=1 and min(next_id)=0 then 0 else 1 end' : 'count(*)::int'} as n,
+ encode(sha256(convert_to(string_agg(${table === 'catalog_revisions' ? revisionHash : rowHash},'' order by ${legacy ? order : technicalOrder(table, order)}),'UTF8')),'hex') as h
  from ${table} t`,
-  )
-  .join(' union all ')
-export async function fingerprint(query: Query) {
-  const rows = (await query<{ name: string; n: number; h: string }>(fingerprintSql)).rows
-  return {
-    state: hash(Object.fromEntries(rows.map((r) => [r.name, r.h]))),
-    empty: rows.every((r) => !r.n),
+    )
+    .join(' union all ')
+}
+const canonical = aggregate(false)
+const original = aggregate(true)
+type Summary = { name: string; n: number; h: string | null }
+const combine = (rows: Summary[]) => hash(Object.fromEntries(rows.map((r) => [r.name, r.h])))
+
+// For a verified v1 receipt preserve just the permutation of canonical row
+// numbers. This lets a different provider reproduce the immutable digest
+// without executing foreign SQL or trusting a replacement state hash.
+async function permutation(query: Query) {
+  const proof: Proof = {}
+  for (const [table, keys] of variable) {
+    const result = await query<{
+      positions: number[]
+    }>(`select array_agg(pos order by ${keys}) as positions from
+ (select *,row_number() over(order by ${technicalOrder(table, keys)})::int as pos from ${table}) ranked`)
+    proof[table] = result.rows[0].positions ?? []
   }
+  return proof
+}
+async function replay(query: Query, rows: Summary[], proof: Proof) {
+  const restored = rows.map((r) => ({ ...r }))
+  for (const [table, keys] of variable) {
+    const item = restored.find((r) => r.name === table)!
+    const ranks = proof[table]
+    if (
+      !Array.isArray(ranks) ||
+      ranks.length !== item.n ||
+      new Set(ranks).size !== item.n ||
+      ranks.some((i) => !Number.isInteger(i) || i < 1 || i > item.n)
+    )
+      throw new ImportError('Invalid catalog permutation')
+    const result = await query<{ h: string | null }>(
+      `select encode(sha256(convert_to(string_agg(h,'' order by ord),'UTF8')),'hex') as h
+ from (select row_number() over(order by ${technicalOrder(table, keys)}) as pos,${rowHash} as h from ${table} t) ranked
+ join unnest($1::int[]) with ordinality as sequence(pos,ord) using(pos)`,
+      [ranks],
+    )
+    item.h = result.rows[0].h
+  }
+  return combine(restored)
+}
+export async function fingerprint(query: Query, expected?: string, supplied?: Proof) {
+  const rows = (await query<Summary>(canonical)).rows
+  const portable = combine(rows)
+  const result = {
+    state: portable,
+    empty: rows.every((r) => !r.n),
+    portable,
+    proof: null as Proof | null,
+  }
+  if (!expected || expected === portable) return result
+  let proof = supplied
+  if (!proof) {
+    if (combine((await query<Summary>(original)).rows) === expected)
+      proof = await permutation(query)
+    else if ((await query("select to_regclass('ndv_recovery.legacy_order') as name")).rows[0].name)
+      proof = (
+        await query<{ proof: Proof }>(
+          'select proof from ndv_recovery.legacy_order where receipt=$1',
+          [expected],
+        )
+      ).rows[0]?.proof
+  }
+  if (proof && (await replay(query, rows, proof)) === expected)
+    return { ...result, state: expected, proof }
+  return result
 }
 export type Receipt = {
   revision: string
@@ -123,7 +216,7 @@ export async function readSnapshot(client: PoolClient) {
   )
   try {
     const layout = await receipt(query)
-    if (!layout || (await fingerprint(query)).state !== layout.state_hash)
+    if (!layout || (await fingerprint(query, layout.state_hash)).state !== layout.state_hash)
       throw new ImportError('No intact imported snapshot')
     const data = await readManifest(query, layout)
     await query('commit')

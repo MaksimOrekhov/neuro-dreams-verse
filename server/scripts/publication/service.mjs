@@ -109,7 +109,7 @@ async function upload(store, storage, file, req, metrics) {
   }
   metrics.dedup += performance.now() - dedup
 }
-export async function sandbox({ pool, store, runtime }, enabled) {
+export async function sandbox({ pool, store, runtime }, enabled, resume = false) {
   const dbName = runtime.database.database
   if (
     enabled !== 'synthetic-only' ||
@@ -127,7 +127,12 @@ where current_database()=${dbName} and storage_id=${storage}::uuid`)
     await assertIdentity(store, storage)
   }
   await binding(pool)
-  await pool.query(await readFile(new URL('./sandbox.sql', import.meta.url), 'utf8'))
+  if (resume)
+    requireState(
+      !(await pool.query('select 1 from rehearsal where storage_id<>$1 limit 1', [storage]))
+        .rowCount,
+    )
+  else await pool.query(await readFile(new URL('./sandbox.sql', import.meta.url), 'utf8'))
   const key = randomBytes(32).toString('hex')
   const metrics = { queries: 0, decode: 0, dedup: 0, locked: 0, temp: 0, bytes: 0, metadata: 0 }
   async function session(run, exclusive = false) {
@@ -244,7 +249,9 @@ where current_database()=${dbName} and storage_id=${storage}::uuid`)
           const plan = await build(q, r.candidate, withdraw)
           // NDV-030 triggers revoke this generation on every catalog write.
           // Compare it again under the writer lock instead of hashing twice there.
-          requireState((await fingerprint(q)).state === plan.active.state_hash)
+          requireState(
+            (await fingerprint(q, plan.active.state_hash)).state === plan.active.state_hash,
+          )
           return plan
         },
         true,

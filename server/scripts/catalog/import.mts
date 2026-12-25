@@ -68,7 +68,7 @@ export async function importCatalog(client: PoolClient, input: Manifest, options
     )
       throw new ImportError('Incompatible migration history')
     const active = await receipt(query)
-    const { state, empty } = await fingerprint(query)
+    const { state, empty } = await fingerprint(query, active?.state_hash)
     const token = hash([state, digest, active?.revision])
     const intact = active?.state_hash === state
     const prior = active && intact ? await readManifest(query, active) : undefined

@@ -9,8 +9,13 @@ export const op = (expectedRevision, command, operationId = randomUUID()) => ({
   command,
   operationId,
 })
-export async function account({ expect }, username, previous) {
-  const credentials = { username, password: randomBytes(20).toString('hex') }
+export async function account(
+  { expect },
+  username,
+  previous,
+  password = randomBytes(20).toString('hex'),
+) {
+  const credentials = { username, password }
   await expect(202, 'auth/register', credentials)
   const login = async (cookie) => (await expect(200, 'auth/login', credentials, cookie)).cookie
   const cookie = await login(previous)

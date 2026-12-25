@@ -17,6 +17,99 @@ permissions:
   contents: read
 
 jobs:
+  synthetic-windows:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    outputs:
+      sample: ${{ steps.export.outputs.sample }}
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '55432'
+      PGDATABASE: ndv_test
+      PGUSER: ndv_ci
+      PGPASSWORD: disposable-ci
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --ignore-scripts --no-fund
+      - name: Install existing public asset validators without install scripts
+        run: npm ci --prefix ../app --ignore-scripts --no-fund
+      - name: Capture generated ICU fixture on Windows
+        id: export
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:NDV_MEDIA_ROOT = Join-Path $env:RUNNER_TEMP 'test-media'
+          $pg = Join-Path $env:RUNNER_TEMP 'pg'
+          npm install --prefix $pg --ignore-scripts --no-fund --no-audit @embedded-postgres/windows-x64@17.12.0-beta.19
+          if ($LASTEXITCODE) { exit 1 }
+          $bin = Join-Path $pg 'node_modules/@embedded-postgres/windows-x64/native/bin'
+          $data = Join-Path $pg 'data'
+          Set-Content -Path "$pg/pw" -Value $env:PGPASSWORD -Encoding ascii
+          & "$bin/initdb.exe" -D $data -U ndv_ci -E UTF8 --locale=C --auth=scram-sha-256 "--pwfile=$pg/pw"
+          if ($LASTEXITCODE) { exit 1 }
+          & "$bin/pg_ctl.exe" -D $data start -o "-h 127.0.0.1 -p 55432" -l "$pg/pg.log" -w
+          if ($LASTEXITCODE) { exit 1 }
+          try {
+            node --import tsx scripts/backup/cross-os.mjs
+            if ($LASTEXITCODE) { throw 'Synthetic capture failed' }
+          } finally {
+            & "$bin/pg_ctl.exe" -D $data stop -m fast
+          }
+
+  restore-linux:
+    needs: synthetic-windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '55432'
+      PGDATABASE: ndv_test
+      PGUSER: ndv_ci
+      PGPASSWORD: disposable-ci
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: ndv_ci
+          POSTGRES_PASSWORD: disposable-ci
+          POSTGRES_DB: ndv_test
+        ports:
+          - '127.0.0.1:55432:5432'
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ndv_ci -d ndv_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --ignore-scripts --no-fund
+      - name: Install existing public asset validators without install scripts
+        run: npm ci --prefix ../app --ignore-scripts --no-fund
+      - name: Restore Windows fixture on Linux PostgreSQL 17
+        env:
+          NDV_SAMPLE: ${{ needs.synthetic-windows.outputs.sample }}
+          NDV_DB_VOLUME: ${{ runner.temp }}
+          NDV_MEDIA_ROOT: ${{ runner.temp }}/test-media
+        run: node --import tsx scripts/backup/cross-os.mjs
+
   backend:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -68,6 +161,7 @@ jobs:
           PGUSER: ndv_ci
           PGPASSWORD: disposable-ci
           NDV_RUNTIME_PASSWORD: disposable-runtime-ci
+          NDV_DB_VOLUME: ${{ runner.temp }}
           NDV_MEDIA_ROOT: ${{ runner.temp }}/ndv-media
         run: |
           mkdir -p "$NDV_MEDIA_ROOT"
@@ -77,3 +171,4 @@ jobs:
           npm run account:browser
           npm run publication:test
           npm run publication:browser
+          npm run backup:test

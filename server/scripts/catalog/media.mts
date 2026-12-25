@@ -33,7 +33,8 @@ async function snapshot(query: Query) {
     )
       throw Error('migrations')
     const active = await receipt(query)
-    if (!active || active.state_hash !== (await fingerprint(query)).state) throw Error('catalog')
+    if (!active || active.state_hash !== (await fingerprint(query, active.state_hash)).state)
+      throw Error('catalog')
     const data = prepare(await readManifest(query, active))
     const { rows } = await query<Row>(latest + ' order by work_id,role')
     await query('commit')
@@ -124,7 +125,7 @@ async function finish(
       throw Error('revision')
     if (
       current.state_hash !== active.state_hash ||
-      (await fingerprint(query)).state !== current.state_hash
+      (await fingerprint(query, current.state_hash)).state !== current.state_hash
     )
       throw Error('catalog')
     // Exact equality of all catalog rows covers latest versions and their digests.
