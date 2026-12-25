@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import type { Account } from '../account/session'
+import { ref, defineAsyncComponent } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   House,
@@ -11,7 +12,11 @@ import {
   Search,
   ArrowLeft,
 } from '@lucide/vue'
-const props = defineProps<{ page: string; searching: boolean; count: number }>()
+const AccountPanel =
+  import.meta.env.DEV && import.meta.env.NDV_ACCOUNT_SYNC
+    ? defineAsyncComponent(() => import('../account/AccountPanel.vue'))
+    : undefined
+const props = defineProps<{ viewer?: Account; page: string; searching: boolean; count: number }>()
 defineEmits<{ navigate: [name: string]; search: [] }>()
 const searchTrigger = ref<HTMLButtonElement>()
 defineExpose({ focusSearch: () => searchTrigger.value?.focus() })
@@ -21,7 +26,7 @@ const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favori
 </script>
 
 <template>
-  <div class="rail" :class="{ compact: tablet || compact, searching }">
+  <div class="rail" :class="{ compact: tablet || compact, searching, accounts: viewer }">
     <header>
       <a
         class="brand"
@@ -70,6 +75,7 @@ const sections = { Home: House, Wallpapers: Images, Collections: Layers3, Favori
         <small v-if="name === 'Favorites' && count" :key="count">{{ ' ' + count }}</small>
       </a>
     </nav>
+    <AccountPanel v-if="viewer && AccountPanel" :account="viewer" :compact="tablet || compact" />
   </div>
 </template>
 
@@ -151,6 +157,9 @@ nav a[aria-current] svg {
     z-index: 4;
     background: var(--surface);
     border-right: 1px solid var(--line);
+  }
+  .accounts nav {
+    max-height: calc(100dvh - 180px);
   }
   .rail::before {
     content: '';
@@ -274,6 +283,17 @@ nav a[aria-current] svg {
   }
 }
 @media (max-width: 799px) {
+  .accounts header {
+    padding-right: 44px;
+  }
+  .accounts .brand {
+    font-size: clamp(14px, 4.2vw, 18px);
+    gap: 5px;
+  }
+  .accounts .brand img {
+    width: 28px;
+    height: 28px;
+  }
   .searching .brand {
     visibility: hidden;
   }

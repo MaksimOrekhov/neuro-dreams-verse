@@ -101,6 +101,7 @@ async function search() {
     :page="page"
     :searching="searching"
     :count="library.saved.length"
+    :viewer="library.viewer"
     @search="search"
     @navigate="navigate"
   />
@@ -113,6 +114,35 @@ async function search() {
         :placeholder="placeholder"
         @keydown.esc="dismissSearch"
       />
+    </div>
+    <div
+      v-if="
+        library.viewer?.sync?.message ||
+        library.viewer?.sync?.problem ||
+        library.viewer?.sync?.blocked ||
+        library.viewer?.error
+      "
+      class="account-note"
+      role="status"
+    >
+      {{
+        library.viewer.sync?.blocked
+          ? 'Review pending changes in your account.'
+          : library.viewer.sync?.problem || library.viewer.sync?.message || library.viewer.error
+      }}
+      <button v-if="library.viewer.sync?.problem" @click="library.viewer.retry">Retry</button>
+      <button
+        v-else-if="!library.viewer.sync?.blocked"
+        @click="
+          () => {
+            if (!library.viewer) return
+            library.viewer.error = ''
+            if (library.viewer.sync) library.viewer.sync.message = ''
+          }
+        "
+      >
+        Dismiss
+      </button>
     </div>
     <p v-if="library.temporary || library.recovered" class="storage-note" role="status">
       {{
@@ -140,9 +170,9 @@ async function search() {
     <span role="status" class="catalog-announcement">{{
       restored ? 'Gallery restored.' : ''
     }}</span>
-    <RouterView :key="epoch" />
+    <RouterView :key="epoch + '-' + library.scopeKey" />
   </main>
-  <FavoriteNotice ref="notice" />
+  <FavoriteNotice :key="library.scopeKey" ref="notice" />
   <WallpaperPreview
     v-if="selected"
     :key="previewGeneration"

@@ -35,6 +35,7 @@ export async function identity(runtime, run) {
                 set,
                 cookie: set?.split(';')[0],
                 data,
+                owner: res.headers['x-ndv-owner'],
                 cache: res.headers['cache-control'],
               })
             })

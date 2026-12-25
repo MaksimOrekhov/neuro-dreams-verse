@@ -72,3 +72,4 @@ jobs:
           npm run migrate
           npm run test:integration
           npm run identity:browser
+          npm run account:browser

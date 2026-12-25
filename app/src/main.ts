@@ -91,7 +91,16 @@ async function boot() {
   const timing = snapshot.value.timing
   const pinia = createPinia()
   app.use(pinia)
-  useLibraryStore(pinia)
+  const store = useLibraryStore(pinia)
+  if (
+    import.meta.env.DEV &&
+    import.meta.env.NDV_ACCOUNT_SYNC &&
+    location.hostname === '127.0.0.1'
+  ) {
+    const { account } = await import('./account/session')
+    store.enable(account)
+    app.onUnmount(() => store.$dispose())
+  }
   const start = performance.now()
   const router = createGalleryRouter()
   app.use(router)

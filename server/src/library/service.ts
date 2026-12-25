@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common'
 import { randomUUID, createHash } from 'node:crypto'
 import { IdentityService } from '../identity/service'
 import type { Operation, Result } from './contract'
@@ -8,8 +8,9 @@ import { Store } from './store'
 @Injectable()
 export class LibraryService {
   constructor(@Inject(IdentityService) private readonly identity: IdentityService) {}
-  read(key?: string) {
+  read(key?: string, expected?: string) {
     return this.identity.withViewer(key, false, async (tx, owner) => {
+      if (expected !== undefined && expected !== owner) throw new UnauthorizedException()
       const store = new Store(tx, owner)
       const revision = await store.revision()
       const state = await store.load()
@@ -25,8 +26,9 @@ export class LibraryService {
       }
     })
   }
-  apply(key: string | undefined, request: Operation) {
+  apply(key: string | undefined, request: Operation, expected?: string) {
     return this.identity.withViewer(key, true, async (tx, owner) => {
+      if (expected !== undefined && expected !== owner) throw new UnauthorizedException()
       const store = new Store(tx, owner)
       const currentRevision = await store.revision()
       const { command, operationId, expectedRevision } = request
@@ -38,7 +40,24 @@ export class LibraryService {
           if (prior.fingerprint !== hash) throw new Conflict('OPERATION_REUSED')
           return prior.result
         }
-        if (expectedRevision !== currentRevision) throw new Conflict('STALE_REVISION')
+        if (expectedRevision !== currentRevision) {
+          // A snapshot comparison misses save / remove cycles. Check tombstones too.
+          const keys =
+            command.type === 'save'
+              ? command.ids.map((id) => 's:' + id)
+              : command.type === 'bookmark'
+                ? ['b:' + command.releaseId]
+                : []
+          const independent =
+            BigInt(expectedRevision) < BigInt(currentRevision) &&
+            (command.type === 'undo' ||
+              (keys.length > 0 && !(await store.changedSince(keys, expectedRevision))))
+          return {
+            reason: 'STALE_REVISION' as const,
+            currentRevision,
+            ...(independent && { independent: true }),
+          }
+        }
         const next = BigInt(currentRevision) + 1n
         const result: Result = { operationId, revision: currentRevision, changed: false }
         let changes: Patch[],
@@ -55,7 +74,13 @@ export class LibraryService {
           changes = applied.changes
           result.undo = applied.report
         } else if (command.type !== 'undo') {
-          const folderId = randomUUID()
+          const folderId = (command.type === 'createFolder' && command.folderId) || randomUUID()
+          if (
+            command.type === 'createFolder' &&
+            command.folderId &&
+            (await store.changedSince(['life:' + folderId], '0'))
+          )
+            throw new Conflict('OPERATION_REUSED')
           const applied = plan(state, command, next, folderId)
           changes = applied.changes
           inverse = applied.inverse

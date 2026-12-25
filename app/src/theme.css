@@ -592,6 +592,26 @@ html[data-motion='reduce'] *::after {
   font: 500 26px var(--serif);
   color: var(--accent);
 }
+.account-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0;
+  padding: 8px 16px;
+  min-height: 44px;
+  background: var(--raised);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.account-note button {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-weight: 600;
+  min-height: 44px;
+}
 .catalog-note {
   position: fixed;
   bottom: calc(82px + env(safe-area-inset-bottom));

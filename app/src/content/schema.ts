@@ -51,7 +51,7 @@ const positive = (v: number) => Number.isSafeInteger(v) && v > 0
 const identifier = (v: string) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(v)
 // Release IDs are ASCII, so length also measures their UTF-8 storage budget.
 export const indexedBytes = 2600
-const releaseId = (v: string) => identifier(v) && v !== 'All' && v.length <= indexedBytes
+export const releaseId = (v: string) => identifier(v) && v !== 'All' && v.length <= indexedBytes
 const hex = (v: string) => typeof v === 'string' && /^#[a-f0-9]{6}$/i.test(v)
 const point = (v: string) => typeof v === 'string' && /^(100|[1-9]?\d)% (100|[1-9]?\d)%$/.test(v)
 function unique(values: unknown[], field: string) {

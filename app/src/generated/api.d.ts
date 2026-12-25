@@ -1463,6 +1463,7 @@ export interface operations {
       200: {
         headers: {
           'X-Request-Id': string
+          'X-NDV-Owner': string
           'Cache-Control'?: 'private, no-store'
           [name: string]: unknown
         }
@@ -1578,6 +1579,8 @@ export interface operations {
     parameters: {
       query?: never
       header: {
+        /** @description Expected UUID from /me. Mismatches fail with 401 before access. */
+        'X-NDV-Owner'?: string
         Origin: string
         'X-NDV-Request': '1'
       }
@@ -1705,6 +1708,8 @@ export interface operations {
     parameters: {
       query?: never
       header: {
+        /** @description Expected UUID from /me. Mismatches fail with 401 before access. */
+        'X-NDV-Owner'?: string
         Origin: string
         'X-NDV-Request': '1'
       }
@@ -1831,7 +1836,10 @@ export interface operations {
   getLibrary: {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Expected UUID from /me. Mismatches fail with 401 before access. */
+        'X-NDV-Owner'?: string
+      }
       path?: never
       cookie?: never
     }
@@ -1963,6 +1971,8 @@ export interface operations {
     parameters: {
       query?: never
       header: {
+        /** @description Expected UUID from /me. Mismatches fail with 401 before access. */
+        'X-NDV-Owner'?: string
         Origin: string
         'X-NDV-Request': '1'
       }
@@ -1998,6 +2008,7 @@ export interface operations {
             | {
                 /** @enum {string} */
                 type: 'createFolder'
+                folderId?: string & string
                 name: string
                 ids?: number[]
               }
@@ -2175,6 +2186,7 @@ export interface operations {
             }[]
             retryable: boolean
             currentRevision: string
+            independent?: boolean
             /** @enum {string} */
             reason:
               | 'STALE_REVISION'
