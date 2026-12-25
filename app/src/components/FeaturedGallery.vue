@@ -231,7 +231,10 @@ watch(api, (instance) => {
   justify-content: center;
   gap: 8px;
   min-height: 42px;
-  width: 112px;
+  min-width: 112px;
+  max-width: calc(100% - 2 * var(--inset) - 52px);
+  padding: 6px 12px;
+  overflow-wrap: anywhere;
   font-weight: 550;
   font-size: 13px;
   border-radius: var(--pill);

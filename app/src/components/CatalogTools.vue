@@ -7,6 +7,7 @@ import MoonOverlay from '../ui/MoonOverlay.vue'
 import MoonSelect from '../ui/MoonSelect.vue'
 import MoonButton from '../ui/MoonButton.vue'
 import FilterFields from './FilterFields.vue'
+import { snapshot } from '../snapshot'
 import { themes, type Wallpaper } from '../catalog'
 import { defaults, results, sorts, type Criteria } from '../filters'
 
@@ -15,6 +16,9 @@ const emit = defineEmits<{ apply: [tag: string, criteria: Criteria] }>()
 const mobile = useMediaQuery('(max-width:799px)')
 const expanded = ref(false)
 const draft = ref(defaults())
+const availableThemes = computed(() =>
+  themes.filter((theme) => snapshot.value.artworks.some((w) => w.theme === theme)),
+)
 const count = computed(() => results(props.pool, props.tag, draft.value).length)
 const chips = computed(() => {
   const { palette, hair, light } = props.criteria
@@ -44,7 +48,7 @@ function applyDraft() {
 <template>
   <div class="toolbar">
     <ToggleGroupRoot
-      v-if="!locked"
+      v-if="!locked && (availableThemes.length > 1 || tag !== 'All')"
       type="single"
       :model-value="tag"
       aria-label="Filter by theme"
@@ -55,7 +59,9 @@ function applyDraft() {
         }
       "
     >
-      <ToggleGroupItem v-for="t in ['All', ...themes]" :key="t" :value="t">{{ t }}</ToggleGroupItem>
+      <ToggleGroupItem v-for="t in ['All', ...availableThemes]" :key="t" :value="t">{{
+        t
+      }}</ToggleGroupItem>
     </ToggleGroupRoot>
     <div class="actions">
       <MoonOverlay
