@@ -1,6 +1,6 @@
-import { catalog } from './catalog.ts'
+import type { Catalog } from './catalog.ts'
 
-export function buildVolumes({ releases, artworks, byId }: typeof catalog) {
+export function buildVolumes({ releases, artworks, byId }: Catalog) {
   return releases.map((release) => {
     const { title: name, description, swatches } = release
     const works = release.members.map((id) => byId.get(id)!)
@@ -35,10 +35,8 @@ export function buildVolumes({ releases, artworks, byId }: typeof catalog) {
     }
   })
 }
-export const volumes = buildVolumes(catalog)
-export const featuredVolumes = catalog.featuredIds.map((id) => volumes.find((v) => v.id === id)!)
-export type Volume = (typeof volumes)[number]
-export function searchVolumes(term: string, source = volumes) {
+export type Volume = ReturnType<typeof buildVolumes>[number]
+export function searchVolumes(term: string, source: Volume[]) {
   return source.filter((v) =>
     term
       .trim()

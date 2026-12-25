@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { audit } from './check'
 import assets from '../src/content/holly-archer-v1.assets'
-import { artworks, type Wallpaper } from '../src/catalog'
+import { artworks, type Wallpaper } from '../src/staticCatalog'
 import WallpaperPreview from '../src/components/WallpaperPreview.vue'
 import { ArrowLeft, Check, TriangleAlert } from '@lucide/vue'
 

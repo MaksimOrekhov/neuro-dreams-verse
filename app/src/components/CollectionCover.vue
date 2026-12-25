@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useMediaEvents } from '../snapshot'
 import { ArrowUpRight, Bookmark, Check } from '@lucide/vue'
 import type { Volume } from '../collections'
+const mediaEvents = useMediaEvents()
 defineProps<{ volume: Volume; saved: boolean; detail?: boolean }>()
 defineEmits<{ open: []; save: [] }>()
 </script>
@@ -10,6 +12,7 @@ defineEmits<{ open: []; save: [] }>()
       :src="detail ? volume.cover.src : volume.cover.variants.thumb.url"
       :style="{ objectPosition: detail ? volume.cover.landscape : volume.cover.portrait }"
       alt=""
+      v-bind="mediaEvents"
     />
     <template v-if="detail">
       <div class="copy">

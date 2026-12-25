@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
-import { RouterView } from 'vue-router'
+import { snapshot, retry, refreshing, degraded, mediaPending, epoch } from './snapshot'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import { Sparkle } from '@lucide/vue'
 import { provideGallery } from './composables/gallery'
@@ -11,7 +12,47 @@ import NavigationRail from './components/NavigationRail.vue'
 import SearchField from './components/SearchField.vue'
 import WallpaperPreview from './components/WallpaperPreview.vue'
 
+const route = useRoute()
+const router = useRouter()
 const gallery = provideGallery()
+const previewGeneration = ref(0)
+watch([epoch, gallery.selected], ([generation, item], [previous, old]) => {
+  if (
+    generation !== previous &&
+    (item?.src !== old?.src ||
+      item?.variants.download.url !== old?.variants.download.url ||
+      item?.variants.thumb.url !== old?.variants.thumb.url)
+  )
+    previewGeneration.value++
+})
+const restored = ref(false)
+const retryButton = ref<HTMLButtonElement>()
+watch(
+  [epoch, degraded, mediaPending],
+  async ([, offline, pending], [, wasOffline, wasPending], onCleanup) => {
+    if (offline) {
+      restored.value = false
+      return
+    }
+    let cancelled = false
+    onCleanup(() => {
+      cancelled = true
+    })
+    const focus = retryButton.value === document.activeElement
+    const missingCollection = route.name === 'CollectionDetails' && !gallery.volume.value
+    const missingArt = route.query.art !== undefined && !gallery.selected.value
+    if (missingCollection || missingArt)
+      await router.replace({
+        path: missingCollection ? '/collections' : route.path,
+        query: { ...route.query, art: missingArt ? undefined : route.query.art },
+      })
+    await nextTick()
+    if (cancelled || pending || !(wasOffline || wasPending)) return
+    restored.value = true
+    if (focus && !gallery.selected.value)
+      document.querySelector('main')?.focus({ preventScroll: true })
+  },
+)
 const { library, page, collection, scope, query, placeholder, selected, open, close, navigate } =
   gallery
 const viewerItems = useViewer(gallery)
@@ -63,7 +104,7 @@ async function search() {
     @search="search"
     @navigate="navigate"
   />
-  <main>
+  <main tabindex="-1">
     <div class="top" :class="{ searching }">
       <span class="eyebrow"><Sparkle /> {{ page === 'Home' ? 'The gallery' : page }}</span>
       <SearchField
@@ -80,11 +121,31 @@ async function search() {
           : 'Library repaired. Original data is backed up in this browser.'
       }}
     </p>
-    <RouterView />
+    <div v-if="degraded || mediaPending" class="catalog-note" role="status">
+      <span v-if="refreshing">Checking the gallery…</span>
+      <span
+        v-else-if="
+          (route.query.art && !selected) || (route.name === 'CollectionDetails' && !collection)
+        "
+        >This link is temporarily unavailable.</span
+      >
+      <span v-else-if="snapshot.mode === 'api' && !mediaPending"
+        >You're browsing a saved version of the gallery.</span
+      >
+      <span v-else>Some wallpapers are temporarily unavailable.</span>
+      <button ref="retryButton" :aria-disabled="refreshing" @click="!refreshing && retry?.()">
+        Retry
+      </button>
+    </div>
+    <span role="status" class="catalog-announcement">{{
+      restored ? 'Gallery restored.' : ''
+    }}</span>
+    <RouterView :key="epoch" />
   </main>
   <FavoriteNotice ref="notice" />
   <WallpaperPreview
     v-if="selected"
+    :key="previewGeneration"
     :item="selected"
     :items="viewerItems"
     :saved="library.saved.includes(selected.id)"

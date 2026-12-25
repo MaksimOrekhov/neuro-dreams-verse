@@ -2,7 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { ArrowUpRight, Heart, SearchX } from '@lucide/vue'
 import { useGallery } from '../composables/gallery'
-import { byId } from '../stores/library'
+import { snapshot, useMediaEvents } from '../snapshot'
+const mediaEvents = useMediaEvents()
+const byId = computed(() => snapshot.value.byId)
 import GalleryHeading from '../components/GalleryHeading.vue'
 import LibraryTools from '../components/LibraryTools.vue'
 import WallpaperGrid from '../components/WallpaperGrid.vue'
@@ -26,6 +28,9 @@ const selecting = ref(false)
 const picked = ref<number[]>([])
 const pinned = computed(() =>
   matching.value.filter((volume) => library.bookmarks.includes(volume.id)),
+)
+const unavailable = computed(
+  () => ids.value.length > 0 && ids.value.every((id) => !byId.value.has(id)),
 )
 const downloads = computed(() => view.value === 'downloads')
 const emptyMessage = computed(() => {
@@ -54,7 +59,7 @@ watch([view, query, filter, criteria], () => {
       :scope="view"
       :folders="library.folders"
       :ids="visible.map((item) => item.id)"
-      :has-history="!!ids.length"
+      :has-history="!!ids.length && !unavailable"
       @change="switchScope"
       @remove="library.remove"
       @edit="library.edit"
@@ -67,14 +72,17 @@ watch([view, query, filter, criteria], () => {
         :href="'#/collections/' + volume.slug"
         @click.exact.prevent="navigate('Collections', volume.id)"
       >
-        <img :src="volume.cover.variants.thumb.url" alt="" />{{ volume.name }}
+        <img :src="volume.cover.variants.thumb.url" alt="" v-bind="mediaEvents" />{{ volume.name }}
         <ArrowUpRight :size="16" />
       </a>
     </nav>
-    <template v-if="downloads">
+    <div v-if="unavailable" class="empty" role="status">
+      These wallpapers are temporarily unavailable.
+    </div>
+    <template v-else-if="downloads">
       <div class="request-log">
         <button v-for="(r, i) in log" :key="r.time + '-' + i" @click="open(byId.get(r.id)!)">
-          <img :src="byId.get(r.id)?.variants.thumb.url" alt="" />
+          <img :src="byId.get(r.id)?.variants.thumb.url" alt="" v-bind="mediaEvents" />
           <span
             >{{ byId.get(r.id)?.name
             }}<small>{{ r.format }} · {{ r.width }} × {{ r.height }}</small></span

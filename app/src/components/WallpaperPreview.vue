@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMediaEvents } from '../snapshot'
 import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
 import {
   ArrowLeft,
@@ -19,6 +20,7 @@ import { initialFrame, displaySize, gesture, move, type Point, type Frame } from
 import FavoriteButton from './FavoriteButton.vue'
 import ScreenOverlay from './ScreenOverlay.vue'
 
+const mediaEvents = useMediaEvents()
 const props = defineProps<{
   item: Wallpaper
   items: Wallpaper[]
@@ -363,11 +365,15 @@ onBeforeUnmount(() => {
         <div class="device" :style="{ aspectRatio: String(ratio), '--clock': 9.5 / ratio + 'cqw' }">
           <img
             v-if="display.width"
-            :key="item.id"
+            :key="item.id + '-' + attempt"
             ref="image"
             hidden
-            :src="previewUrl + (attempt ? '?retry=' + attempt : '')"
+            :src="
+              previewUrl +
+              (attempt && !previewUrl.startsWith('/media/v1/') ? '?retry=' + attempt : '')
+            "
             :alt="item.alt"
+            v-bind="mediaEvents"
             @load="loaded"
             @error="unavailable"
           />

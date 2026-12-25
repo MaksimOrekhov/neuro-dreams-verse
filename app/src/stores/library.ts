@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, shallowRef } from 'vue'
-import { byId } from '../catalog.ts'
+import { snapshot } from '../snapshot.ts'
 import { record, type RequestEntry } from '../library.ts'
 import { useLibraryActions, type FolderEdit } from '../libraryActions.ts'
 import { useLibraryStorage, type StorageAccess } from '../storage.ts'
 
-export { byId }
+const titleFor = (id: number) => snapshot.value.byId.get(id)?.name ?? 'Wallpaper'
 
 export function defineLibraryStore(access?: () => StorageAccess) {
   return defineStore('library', () => {
@@ -37,13 +37,13 @@ export function defineLibraryStore(access?: () => StorageAccess) {
     }
 
     function remove(items: number[]) {
-      const title = items.length === 1 ? byId.get(items[0])!.name : items.length + ' wallpapers'
+      const title = items.length === 1 ? titleFor(items[0]) : items.length + ' wallpapers'
       announce(title, false, actions.remove(items))
     }
 
     function toggle(id: number) {
       if (saved.value.includes(id)) return remove([id])
-      announce(byId.get(id)!.name, true, actions.save(id))
+      announce(titleFor(id), true, actions.save(id))
     }
 
     function edit(change: FolderEdit, message: string) {
@@ -73,7 +73,7 @@ export function defineLibraryStore(access?: () => StorageAccess) {
       announce(
         scope === 'recent' ? 'Recent views cleared' : 'History cleared',
         null,
-        actions.clearHistory(scope),
+        actions.clearHistory(scope, (id) => snapshot.value.byId.has(id)),
       )
     }
 

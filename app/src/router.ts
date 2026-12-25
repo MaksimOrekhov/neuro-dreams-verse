@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory, type RouterHistory } from 'vue-router'
-import { artworks, releases } from './catalog'
+import { snapshot, degraded } from './snapshot'
 import { restoreFocus } from './composables/position'
 import Home from './pages/Home.vue'
 
@@ -19,11 +19,11 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
         component: () => import('./pages/Collections.vue'),
       },
       {
-        path: '/collections/:collection(' + releases.map((r) => r.slug).join('|') + ')',
+        path: '/collections/:collection',
         name: 'CollectionDetails',
         component: () => import('./pages/CollectionDetails.vue'),
       },
-      { path: '/collections/:unknown', redirect: '/collections' },
+
       { path: '/favorites', name: 'Favorites', component: () => import('./pages/Favorites.vue') },
       { path: '/:unknown(.*)*', redirect: '/home' },
     ],
@@ -32,17 +32,28 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
       if (router.currentRoute.value !== to) return false
       if (!to.query.art && (saved || from.query.art)) {
-        const previous = artworks.find((item) => item.slug === from.query.art)
+        const previous = snapshot.value.artworks.find((item) => item.slug === from.query.art)
         restoreFocus(previous)
       }
       return saved ?? { top: Number(window.history.state?.ndvY) || 0 }
     },
   })
 
+  router.beforeEach((to) => {
+    if (
+      to.name === 'CollectionDetails' &&
+      !degraded.value &&
+      !snapshot.value.releases.some((r) => r.slug === String(to.params.collection).toLowerCase())
+    )
+      return '/collections'
+  })
   // Give an external preview link a parent entry exactly once, even on refresh.
   if (history.location && !history.state.ndvModal) {
     const route = router.resolve(history.location)
-    if (artworks.some((item) => item.slug === route.query.art)) {
+    if (
+      (degraded.value && typeof route.query.art === 'string') ||
+      snapshot.value.artworks.some((item) => item.slug === route.query.art)
+    ) {
       const parent = router.resolve({ path: route.path, query: { ...route.query, art: undefined } })
       history.replace(parent.fullPath)
       history.push(route.fullPath, { ndvModal: true })

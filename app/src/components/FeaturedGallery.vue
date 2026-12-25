@@ -6,9 +6,12 @@ import { slideClock } from '../clock'
 import { useReducedMotion } from '../motion'
 import Fade from 'embla-carousel-fade'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, Sparkles } from '@lucide/vue'
-import { featured, type Wallpaper } from '../catalog'
+import { type Wallpaper } from '../catalog'
+import { snapshot, useMediaEvents } from '../snapshot'
+const featured = computed(() => snapshot.value.featured)
 import FavoriteButton from './FavoriteButton.vue'
 
+const mediaEvents = useMediaEvents()
 const props = defineProps<{ saved: number[]; previewing: boolean }>()
 defineEmits<{ preview: [item: Wallpaper]; toggle: [id: number]; collection: [theme: string] }>()
 
@@ -17,7 +20,7 @@ const reduced = useReducedMotion()
 const visibility = useDocumentVisibility()
 const paused = ref(reduced.value)
 const index = ref(0)
-const current = computed(() => featured[index.value])
+const current = computed(() => featured.value[index.value])
 const hovering = ref(false)
 const keyboard = ref(false)
 const dragging = ref(false)
@@ -142,6 +145,7 @@ watch(api, (instance) => {
               alt=""
               :fetchpriority="i === index ? 'high' : 'auto'"
               draggable="false"
+              v-bind="mediaEvents"
             />
           </div>
         </div>

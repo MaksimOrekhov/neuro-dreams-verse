@@ -30,7 +30,7 @@ and visual review. See [architecture](docs/architecture.md) and
 
 ## Local backend
 
-See [Docker development](docs/backend/README.md) for a local Vue + NestJS + PostgreSQL stack. The [revisioned catalog API](docs/backend/catalog-api.md) runs locally after verified media sync. The current public gallery remains static.
+See [Docker development](docs/backend/README.md) for a local Vue + NestJS + PostgreSQL stack. The [revisioned catalog API](docs/backend/catalog-api.md) runs locally after verified media sync. The current public gallery remains static. See [Vue API mode, offline behavior and benchmarks](docs/backend/frontend-integration.md) and [Windows quick start](docs/backend/windows-gallery.md).
 
 ## Publishing
 

@@ -153,18 +153,35 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
     })
   }
 
-  function clearHistory(scope: 'recent' | 'downloads') {
+  function clearHistory(
+    scope: 'recent' | 'downloads',
+    available: (id: number) => boolean = () => true,
+  ) {
     if (scope === 'recent') {
       const prior = recent.value
-      recent.value = []
+      const retained = prior.filter((id) => !available(id))
+      recent.value = retained
       return undo(() => {
-        recent.value = assign(recent.value, prior).slice(0, 8)
+        const newer = recent.value.filter((id) => !retained.includes(id))
+        recent.value = assign(
+          newer,
+          prior.filter((id) => !retained.includes(id) || recent.value.includes(id)),
+        ).slice(0, 8)
       })
     }
-    const prior = requests.value
-    requests.value = []
+    const order = requests.value
+    const retained = order.filter((r) => !available(r.id))
+    const prior = order.filter((r) => available(r.id))
+    requests.value = retained
     return undo(() => {
-      requests.value = [...requests.value, ...prior].slice(0, 100)
+      // Preserve interleaving when the retained tail survived across tabs.
+      const offset = requests.value.length - retained.length
+      const intact =
+        offset >= 0 &&
+        retained.every((r, i) => JSON.stringify(requests.value[offset + i]) === JSON.stringify(r))
+      requests.value = intact
+        ? [...requests.value.slice(0, offset), ...order].slice(0, 100)
+        : [...requests.value, ...prior].slice(0, 100)
     })
   }
 

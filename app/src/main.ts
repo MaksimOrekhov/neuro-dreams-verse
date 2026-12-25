@@ -4,6 +4,101 @@ import { createGalleryRouter } from './router'
 import App from './App.vue'
 import './theme.css'
 
-const router = createGalleryRouter()
-const app = createApp(App).use(createPinia()).use(router)
-void router.isReady().then(() => app.mount('#app'))
+import { useLibraryStore } from './stores/library'
+import {
+  snapshot,
+  retry,
+  refreshing,
+  degraded,
+  mediaPending,
+  epoch,
+  mediaEventsKey,
+} from './snapshot'
+const app = createApp(App)
+async function boot() {
+  if (import.meta.env.DEV && import.meta.env.VITE_CATALOG_MODE === 'api') {
+    const host = document.getElementById('app')!
+    const loading = document.createElement('main')
+    loading.className = 'catalog-loading'
+    loading.setAttribute('role', 'status')
+    loading.textContent = 'Loading the gallery…'
+    host.append(loading)
+    const { apiProvider } = await import('./apiCatalog')
+    const provider = apiProvider(
+      location.origin + '/api/v1/catalog/' + import.meta.env.VITE_CATALOG_SOURCE,
+    )
+    // Only connected elements with the original failing URL are eligible.
+    function failedImages() {
+      return Array.from(host.querySelectorAll<HTMLImageElement>('img[data-failed-src]')).filter(
+        (image) => image.dataset.failedSrc === image.getAttribute('src'),
+      )
+    }
+    function releaseImage(image: HTMLImageElement) {
+      if (!image.dataset.failedSrc) return
+      delete image.dataset.failedSrc
+      if (mediaPending.value) mediaPending.value = failedImages().length > 0
+    }
+    async function refresh() {
+      if (refreshing.value) return
+      const generation = epoch.value
+      await provider.refresh(() => {
+        const images = generation === epoch.value ? failedImages() : []
+        mediaPending.value = images.length > 0
+        for (const image of images) {
+          // WebKit can ignore assigning the same failed URL without first removing it.
+          image.removeAttribute('src')
+          image.loading = 'eager'
+          image.src = image.dataset.failedSrc!
+        }
+      })
+    }
+    retry.value = refresh
+    await refresh()
+    function mediaEvent(event: Event) {
+      const image = event.target
+      if (
+        image instanceof HTMLImageElement &&
+        image.isConnected &&
+        image.getAttribute('src')?.startsWith('/media/v1/')
+      ) {
+        const url = image.getAttribute('src')!
+        if (event.type === 'load') {
+          image.style.removeProperty('visibility')
+          provider.available(url)
+          releaseImage(image)
+        } else {
+          image.style.visibility = 'hidden'
+          image.dataset.failedSrc = url
+          provider.unavailable(url, new Set(failedImages().map((img) => img.dataset.failedSrc!)))
+        }
+      }
+    }
+    app.provide(mediaEventsKey, {
+      onLoad: mediaEvent,
+      onError: mediaEvent,
+      onVnodeBeforeUnmount({ el }) {
+        if (el instanceof HTMLImageElement) releaseImage(el)
+      },
+    })
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    app.onUnmount(() => {
+      provider.dispose()
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('online', refresh)
+    })
+  }
+  const timing = snapshot.value.timing
+  const pinia = createPinia()
+  app.use(pinia)
+  useLibraryStore(pinia)
+  const start = performance.now()
+  const router = createGalleryRouter()
+  app.use(router)
+  await router.isReady()
+  const routes = performance.now() - start
+  app.mount('#app')
+  if (import.meta.env.DEV)
+    performance.mark('gallery-mounted', { detail: { ...timing, routes, degraded: degraded.value } })
+}
+void boot()

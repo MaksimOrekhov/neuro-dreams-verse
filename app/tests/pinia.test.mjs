@@ -165,7 +165,7 @@ test('a later unfile takes precedence over Undo of the earlier unfile', async ()
 
 test('legacy library migrates once and damaged tokens cannot authorize a stale Undo', async () => {
   const { a, open, values } = tabs({ saved: [6, 6, 42], recent: [0], dense: true })
-  assert.deepEqual(a.saved, [6])
+  assert.deepEqual(a.saved, [6, 42])
   assert.equal(values.get('ndv.recovery.saved.0'), '[6,6,42]')
   a.toggle(0)
   await nextTick()
@@ -173,7 +173,7 @@ test('legacy library migrates once and damaged tokens cannot authorize a stale U
   a.undo()
   await nextTick()
   const restored = open()
-  assert.deepEqual(restored.saved, [6, 0])
+  assert.deepEqual(restored.saved, [6, 42, 0])
   assert.deepEqual(restored.recent, [0])
   assert.equal(restored.dense, true)
   assert.equal(values.get('ndv.recovery.undo.v1.0'), '{')
@@ -194,4 +194,33 @@ test('quota failure while marking an edit preserves normal in-memory Undo', asyn
   assert.deepEqual(store.saved, [0])
   store.undo()
   assert.deepEqual(store.saved, [])
+})
+test('unavailable IDs survive two writers, history edits, folder changes and stale Undo', async () => {
+  const hidden = 34567
+  const record = { id: hidden, width: 100, height: 200, time: 55, format: 'JPG' }
+  const { a, b, open } = tabs({
+    saved: [0, hidden],
+    recent: [hidden, 0],
+    requests: [record, { ...record, id: 0 }],
+    collections: ['Case_X', 'case_x'],
+    folders: [{ ...folder, ids: [hidden] }],
+  })
+  b.clearHistory('recent')
+  await nextTick()
+  b.clearHistory('downloads')
+  await deliver(a)
+  a.remove([hidden])
+  await deliver(b)
+  b.toggle(hidden)
+  await nextTick()
+  file(b, 'add', [hidden])
+  await nextTick()
+  a.undo()
+  await nextTick()
+  const restored = open()
+  assert.deepEqual(restored.saved, [0, hidden])
+  assert.deepEqual(restored.recent, [hidden])
+  assert.deepEqual(restored.requests, [record])
+  assert.deepEqual(restored.bookmarks, ['Case_X', 'case_x'])
+  assert.deepEqual(restored.folders[0].ids, [hidden])
 })

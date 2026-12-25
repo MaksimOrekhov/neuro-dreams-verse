@@ -1,10 +1,10 @@
 import { computed, inject, provide, type InjectionKey } from 'vue'
-import { artworks } from '../catalog'
-import { searchVolumes, volumes } from '../collections'
+import { snapshot } from '../snapshot'
+import { searchVolumes } from '../collections'
 import { results } from '../filters'
 import { matchingRequests, scopedIds } from '../library'
 import { useNavigation } from '../navigation'
-import { byId, useLibraryStore } from '../stores/library'
+import { useLibraryStore } from '../stores/library'
 
 function createGallery() {
   const library = useLibraryStore()
@@ -12,8 +12,8 @@ function createGallery() {
   const { page, scope, collection, query, filter, criteria } = nav
   const term = computed(() => query.value.trim().toLowerCase())
   const home = computed(() => page.value === 'Home' && !term.value && filter.value === 'All')
-  const volume = computed(() => volumes.find((v) => v.id === collection.value))
-  const matching = computed(() => searchVolumes(term.value))
+  const volume = computed(() => snapshot.value.volumes.find((v) => v.id === collection.value))
+  const matching = computed(() => searchVolumes(term.value, snapshot.value.volumes))
   const folder = computed(() => library.folders.find((f) => f.id === scope.value))
   const view = computed(
     () => folder.value?.id ?? (['recent', 'downloads'].includes(scope.value) ? scope.value : ''),
@@ -24,8 +24,8 @@ function createGallery() {
   const pool = computed(() => {
     const source =
       page.value === 'Favorites'
-        ? ids.value.flatMap((id) => byId.get(id) ?? [])
-        : (volume.value?.works ?? artworks)
+        ? ids.value.flatMap((id) => snapshot.value.byId.get(id) ?? [])
+        : (volume.value?.works ?? snapshot.value.artworks)
     const words = term.value.split(/\s+/)
     return source.filter((item) => {
       const text = [item.name, ...item.tags, item.theme, item.light, item.hair, ...item.palette]

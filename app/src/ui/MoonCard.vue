@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useMediaEvents } from '../snapshot'
 import { ref } from 'vue'
 import { Check, Download, ImageOff, RotateCw, Eye } from '@lucide/vue'
 import type { Wallpaper } from '../catalog'
 import { useOriginal } from '../composables/original'
 import FavoriteButton from '../components/FavoriteButton.vue'
+const mediaEvents = useMediaEvents()
 const props = defineProps<{
   item: Wallpaper
   saved: boolean
@@ -37,7 +39,7 @@ function retry() {
       </button>
     </div>
     <button
-      v-else
+      v-show="state !== 'failed'"
       class="tile"
       :class="{ pending: state === 'pending' }"
       :aria-pressed="selecting ? checked : undefined"
@@ -46,9 +48,14 @@ function retry() {
       @click="$emit('open')"
     >
       <img
-        :src="item.variants.thumb.url + (attempt ? '?retry=' + attempt : '')"
+        :key="attempt"
+        :src="
+          item.variants.thumb.url +
+          (attempt && !item.variants.thumb.url.startsWith('/media/v1/') ? '?retry=' + attempt : '')
+        "
         :alt="item.alt"
         loading="lazy"
+        v-bind="mediaEvents"
         @load="loaded"
         @error="state = 'failed'"
       />

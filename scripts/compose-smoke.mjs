@@ -1,4 +1,5 @@
 // Run from the repository root. Only a disposable tracked-file copy is edited.
+import { milestone } from './gallery-milestone.mjs'
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -20,7 +21,7 @@ await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve))
 const port = probe.address().port
 await new Promise((resolve) => probe.close(resolve))
 const url = 'http://127.0.0.1:' + port
-const env = { ...process.env, NDV_WEB_PORT: String(port) }
+const env = { ...process.env, VITE_CATALOG_MODE: 'api', NDV_WEB_PORT: String(port) }
 for (const name of Object.keys(env)) {
   if (name.startsWith('COMPOSE_') || name === 'NDV_DB_PASSWORD' || name === 'NDV_RUNTIME_PASSWORD') delete env[name]
 }
@@ -140,6 +141,20 @@ try {
   assert.throws(() => api('sh', '-c', 'echo invalid > /data/media/.ndv-media'))
   const thumb = '/media/v1/0-thumb-1-' + sql("select sha256 from published_media join asset_versions using(work_id,role,version) join media_files using(object_key) where work_id=0 and role='thumb'") + '.webp'
   assert.equal((await fetch(url+thumb)).status,200)
+  const gallery = await chromium.launch()
+  try {
+    await milestone(await gallery.newPage(), url, {
+      invalidate: () => sql('UPDATE works SET title=title WHERE id=0'),
+      sync: () => assert.ok(mediaCommand('media:sync', '--apply').ready),
+      stop: () => compose('stop', 'api'),
+      start: async () => {
+        compose('start', 'api')
+        await waitForStatus('/health/ready', 'ready')
+      }
+    })
+  } finally {
+    await gallery.close()
+  }
   sql("INSERT INTO themes(id) VALUES ('Smoke')")
   assert.equal((await fetch(url + '/api/v1/catalog', conditional)).status, 503)
   sql(`INSERT INTO works(id,slug,title,theme,published_at,alt,tint,hair,light,portrait_x,portrait_y,landscape_x,landscape_y)

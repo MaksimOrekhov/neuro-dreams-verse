@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowRight, ArrowUpRight, History } from '@lucide/vue'
-import { byId, latest, type Wallpaper } from '../catalog'
-import { featuredVolumes } from '../collections'
+import { type Wallpaper } from '../catalog'
+import { snapshot, useMediaEvents } from '../snapshot'
+const latest = computed(() => snapshot.value.latest)
+const featuredVolumes = computed(() => snapshot.value.featuredVolumes)
 import MoonCard from '../ui/MoonCard.vue'
 
+const mediaEvents = useMediaEvents()
 const props = defineProps<{ saved: number[]; recent: number[] }>()
 defineEmits<{
   preview: [item: Wallpaper]
@@ -12,7 +15,7 @@ defineEmits<{
   navigate: [name: string, tag?: string]
   clear: []
 }>()
-const history = computed(() => props.recent.flatMap((id) => byId.get(id) ?? []))
+const history = computed(() => props.recent.flatMap((id) => snapshot.value.byId.get(id) ?? []))
 </script>
 
 <template>
@@ -60,6 +63,7 @@ const history = computed(() => props.recent.flatMap((id) => byId.get(id) ?? []))
             :src="item.cover.variants.thumb.url"
             :style="{ objectPosition: item.cover.landscape }"
             alt=""
+            v-bind="mediaEvents"
           />
           <span class="eyebrow"
             >{{ item.works.length }}
@@ -80,7 +84,7 @@ const history = computed(() => props.recent.flatMap((id) => byId.get(id) ?? []))
       </div>
       <div class="history">
         <button v-for="item in history" :key="item.id" @click="$emit('preview', item)">
-          <img :src="item.variants.thumb.url" loading="lazy" alt="" />
+          <img :src="item.variants.thumb.url" loading="lazy" alt="" v-bind="mediaEvents" />
           <span
             >{{ item.name }}<small>{{ item.theme }}</small></span
           >

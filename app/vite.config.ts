@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { receipt } from './scripts/receipt.ts'
 import editions from './src/content/published.json' with { type: 'json' }
 import type { Edition } from './src/content/live.ts'
@@ -9,6 +10,13 @@ import { live as manifest } from './src/content/live.ts'
 
 export default defineConfig({
   base: './',
+  define: {
+    'import.meta.env.VITE_CATALOG_SOURCE': JSON.stringify(
+      createHash('sha256')
+        .update(process.env.NDV_DEV_API ?? 'same-origin')
+        .digest('hex'),
+    ),
+  },
   server: process.env.NDV_DEV_API
     ? {
         watch: { usePolling: true, interval: 400 },

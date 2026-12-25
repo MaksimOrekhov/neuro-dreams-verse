@@ -75,7 +75,7 @@ test('valid folder members recover favorites from a broken saved list', () => {
   assert.deepEqual(f.open().folders.value, [folder])
 })
 
-test('mixed arrays preserve valid data and exclude duplicate, reserved and unknown entries', () => {
+test('mixed arrays preserve valid data and exclude duplicate, reserved and malformed entries while retaining unavailable references', () => {
   const f = fixture({
     'ndv.saved': '[0,0,"6",6,999,null,-1]',
     'ndv.folders': JSON.stringify([
@@ -85,7 +85,7 @@ test('mixed arrays preserve valid data and exclude duplicate, reserved and unkno
       { ...folder, id: 'recent', name: 'Reserved' },
       { ...folder, name: ' ' },
     ]),
-    'ndv.collections': '["Nature",null,"Nature","Other"]',
+    'ndv.collections': '["Nature",null,"Nature","Other","All","bad id"]',
     'ndv.recent': '[0,0,2,88]',
     'ndv.requests': JSON.stringify([
       null,
@@ -98,11 +98,11 @@ test('mixed arrays preserve valid data and exclude duplicate, reserved and unkno
     'ndv.dense': '1',
   })
   const state = f.open()
-  assert.deepEqual(state.saved.value, [0, 6])
+  assert.deepEqual(state.saved.value, [0, 6, 999])
   assert.deepEqual(state.folders.value, [folder])
-  assert.deepEqual(state.recent.value, [0, 2])
-  assert.deepEqual(state.collections.value, ['Nature'])
-  assert.deepEqual(state.requests.value, [request])
+  assert.deepEqual(state.recent.value, [0, 2, 88])
+  assert.deepEqual(state.collections.value, ['Nature', 'Other'])
+  assert.deepEqual(state.requests.value, [request, { ...request, id: 88 }])
   assert.equal(state.dense.value, false)
   assert.equal(state.compact.value, false)
   assert.equal(f.entries.get('ndv.recovery.dense.0'), '1')

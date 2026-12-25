@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -22,10 +23,34 @@ export async function ready(page: Page) {
   })
 }
 
-import { artworks } from '../src/catalog'
+import { artworks } from '../src/staticCatalog'
 import { results, defaults } from '../src/filters'
 
 export function afterMoonveil(steps = 1) {
   const order = results(artworks, 'All', defaults())
   return order[(order.findIndex((w) => w.id === 0) + steps) % order.length]
+}
+export async function verifyOriginal(page: Page, name: string, path: string) {
+  const saved = Promise.race([
+    page.waitForEvent('download').then(async (file) => {
+      expect(file.suggestedFilename()).toBe(name + '.webp')
+      return readFile(await file.path())
+    }),
+    // Windows Firefox can open the saved WebP in a local tab.
+    page.waitForEvent('popup').then(async (tab) => {
+      await tab.waitForURL(
+        (url) =>
+          url.protocol === 'file:' &&
+          new RegExp('^' + name + '(-[0-9]+)?[.]webp$').test(
+            decodeURIComponent(url.pathname.split('/').at(-1)!),
+          ),
+      )
+      const bytes = await readFile(new URL(tab.url()))
+      await tab.close()
+      await page.bringToFront()
+      return bytes
+    }),
+  ])
+  await page.locator('dialog a[download]').click()
+  expect((await saved).equals(await readFile(path))).toBe(true)
 }

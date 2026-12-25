@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
-import { button } from './helpers'
+import { button, verifyOriginal } from './helpers'
 
 const url = './#/wallpapers?art=moonveil'
 const original = '**/art0.webp'
@@ -12,24 +11,7 @@ const webp = (page: Page) => page.locator('dialog a[download]')
 const share = (page: Page) => button(page, 'Share cropped JPG')
 const now = (page: Page) => button(page, 'Share now')
 
-async function saveOriginal(page: Page) {
-  const saved = Promise.race([
-    page.waitForEvent('download').then(async (file) => {
-      expect(file.suggestedFilename()).toBe('Moonveil.webp')
-      return readFile(await file.path())
-    }),
-    // Firefox on Windows can automatically open the saved WebP in a local tab.
-    page.waitForEvent('popup').then(async (tab) => {
-      await tab.waitForURL(/^file:.*\/Moonveil(?:-\d+)?\.webp$/)
-      const bytes = await readFile(new URL(tab.url()))
-      await tab.close()
-      await page.bringToFront()
-      return bytes
-    }),
-  ])
-  await webp(page).click()
-  expect((await saved).equals(await readFile('public/art0.webp'))).toBe(true)
-}
+const saveOriginal = (page: Page) => verifyOriginal(page, 'Moonveil', 'public/art0.webp')
 
 async function mock(page: Page, mode: 'expired' | 'denied' | 'abort' | 'unsupported' | 'ok') {
   await page.addInitScript((scenario) => {
