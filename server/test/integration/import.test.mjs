@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, mkdtemp, copyFile, mkdir, rm } from 'node:fs/promises'
+import { mkdtemp, copyFile, mkdir, rm } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { disposable } from '../disposable.mjs'
 import { migrations } from '../../src/db/plan.ts'
@@ -10,8 +10,8 @@ import { readSnapshot, fingerprint } from '../../scripts/catalog/snapshot.mts'
 import { publicRoot, verify } from '../../scripts/catalog/source.mts'
 import { live } from '../../../app/src/content/live.ts'
 import { latestQuery, editionOrder } from '../../scripts/catalog-reads.mjs'
+import { baseline, baselineRoot } from '../catalog-v1.mjs'
 
-const baseline = JSON.parse(await readFile('test/manifest-v1.json', 'utf8'))
 function fixture(name, fn) {
   test(name, () =>
     disposable(async ({ pool, upgrade, runtime }) => {
@@ -19,7 +19,11 @@ function fixture(name, fn) {
       const run = async (data = baseline, options = {}) => {
         const client = await pool.connect()
         try {
-          return await importCatalog(client, data, { apply: true, ...options })
+          return await importCatalog(client, data, {
+            apply: true,
+            root: data === live ? publicRoot : baselineRoot,
+            ...options,
+          })
         } finally {
           client.release()
         }
@@ -56,7 +60,10 @@ fixture(
     assert.equal((await run(live)).result, 'unchanged')
     assert.deepEqual(await state(), after)
     assert.equal(await count(), 1)
-    assert.equal((await pool.query('select next_id from work_allocator')).rows[0].next_id, '10002')
+    assert.equal(
+      (await pool.query('select next_id from work_allocator')).rows[0].next_id,
+      String(live.works.reduce((max, work) => Math.max(max, work.id), 0) + 1),
+    )
     const api = database(runtime)
     try {
       await assert.rejects(api.query('delete from catalog_imports'), { code: '42501' })
@@ -250,7 +257,10 @@ fixture(
             return result
           },
         }
-        await assert.rejects(importCatalog(failing, d, { apply: true }), /interrupted/)
+        await assert.rejects(
+          importCatalog(failing, d, { apply: true, root: baselineRoot }),
+          /interrupted/,
+        )
       } finally {
         c.release()
       }
@@ -305,7 +315,10 @@ fixture(
           return writer.query(sql, params)
         },
       }
-      await assert.rejects(importCatalog(interrupted, next, { apply: true }), /Disconnected/)
+      await assert.rejects(
+        importCatalog(interrupted, next, { apply: true, root: baselineRoot }),
+        /Disconnected/,
+      )
     } finally {
       if (!disconnected) writer.release()
     }

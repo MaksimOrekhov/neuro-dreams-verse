@@ -27,14 +27,15 @@ async function waitFor(check, { timeout, interval }) {
     await delay(interval)
   }
 }
+import { baseline as data, baselineRoot } from '../catalog-v1.mjs'
 
-const data = JSON.parse(await readFile('test/manifest-v1.json', 'utf8'))
 function fixture(name, fn) {
   test(name, async (t) =>
     disposable(async ({ pool, upgrade }) => {
       await upgrade()
       const client = await pool.connect()
-      const run = (input = data, options = {}) => importCatalog(client, input, options)
+      const run = (input = data, options = {}) =>
+        importCatalog(client, input, { root: baselineRoot, ...options })
       try {
         await fn({ run, client, pool, t })
       } finally {
@@ -185,7 +186,10 @@ fixture(
     }
     assert.deepEqual(before, explicit)
     assert.equal(Object.hasOwn(explicit.works[0], 'characterId'), true)
-    assert.equal(Object.hasOwn((await inspect(explicit)).data.works[0], 'characterId'), false)
+    assert.equal(
+      Object.hasOwn((await inspect(explicit, baselineRoot)).data.works[0], 'characterId'),
+      false,
+    )
   },
 )
 fixture('snapshot caller input before the first database await', async ({ run }) => {

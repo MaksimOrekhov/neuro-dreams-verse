@@ -6,6 +6,7 @@ import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
+import { live } from '../src/content/live.ts'
 import { manifest } from '../src/content/manifest.ts'
 import { buildCatalog } from '../src/catalog.ts'
 import { results, defaults } from '../src/filters.ts'
@@ -87,14 +88,14 @@ test('reject duplicate identities, invalid metadata and broken editorial links',
   }
 })
 
-test('publication gate checks real bytes, dimensions and missing files', () => {
-  validateAssets(manifest, 'public')
+test('publication gate checks the live catalog for real bytes, dimensions and missing files', () => {
+  validateAssets(live, 'public')
   for (const field of ['width', 'height', 'bytes']) {
-    const data = structuredClone(manifest)
+    const data = structuredClone(live)
     for (const v of Object.values(data.works[0].variants)) v[field]++
     assert.throws(() => validateAssets(data, 'public'), /Invalid WebP/)
   }
-  const data = structuredClone(manifest)
+  const data = structuredClone(live)
   data.works[0].variants.thumb.url = './missing.webp'
   assert.throws(() => validateAssets(data, 'public'), /ENOENT/)
 })

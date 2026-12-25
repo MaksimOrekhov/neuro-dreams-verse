@@ -291,6 +291,9 @@ run(
       await list('select latest_count as value from catalog_revisions where active'),
       [live.home.latestCount],
     )
-    assert.equal((await pool.query(work('default', 'auto'))).rows[0].id, '10002')
+    assert.equal(
+      (await pool.query(work('default', 'auto'))).rows[0].id,
+      String(live.works.reduce((max, work) => Math.max(max, work.id), 0) + 1),
+    )
   },
 )
