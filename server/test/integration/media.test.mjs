@@ -5,16 +5,16 @@ import { copyFile, readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/p
 import { dirname, join } from 'node:path'
 import { fixture } from '../media-fixture.mjs'
 import { info } from '../storage-contract.mjs'
-import { live } from '../../../app/src/content/live.ts'
+import { baseline, baselineRoot } from '../catalog-v1.mjs'
 import { publicRoot } from '../../scripts/catalog/source.mts'
 import { cleanup, syncMedia } from '../../scripts/catalog/media.mts'
 import { mediaUrl } from '../../src/media/url.ts'
 
-const apply = { apply: true }
-const run = (name, fn) => test(name, () => fixture(fn))
+const apply = { apply: true, root: baselineRoot }
+const run = (name, fn) => test(name, () => fixture(fn, baseline, baselineRoot))
 async function copySource(media) {
   const root = join(media, 'source')
-  for (const w of live.works)
+  for (const w of baseline.works)
     for (const v of Object.values(w.variants)) {
       await mkdir(dirname(join(root, v.url)), { recursive: true })
       await copyFile(join(publicRoot, v.url), join(root, v.url))
@@ -100,7 +100,7 @@ run(
     const old = await file(0, 'preview')
     const thumb = await file(0, 'thumb')
     const root = await copySource(media)
-    const changed = structuredClone(live)
+    const changed = structuredClone(baseline)
     changed.works[0].variants.preview = {
       ...changed.works[0].variants.thumb,
       url: './changed.webp',
@@ -144,7 +144,7 @@ run(
       const staged = await real(...args)
       if (once) {
         once = false
-        const next = structuredClone(live)
+        const next = structuredClone(baseline)
         next.works[0].title = 'Revised title'
         await load(next)
       }

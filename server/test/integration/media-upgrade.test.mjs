@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { disposable } from '../disposable.mjs'
 import { migrations } from '../../src/db/plan.ts'
 import { createApplication } from '../../src/application.ts'
-import { live } from '../../../app/src/content/live.ts'
+import { baseline, baselineRoot } from '../catalog-v1.mjs'
 import { inspect, streamSource, publicRoot } from '../../scripts/catalog/source.mts'
 import { plan } from '../../scripts/catalog/plan.mts'
 import { write } from '../../scripts/catalog/write.mts'
@@ -43,7 +43,7 @@ for (const version of [4, 5, 6, 7, 8])
             await query('insert into ndv_migrations(version,hash) values($1,$2)', [i + 1, m.hash])
           }
           if (version === 8) await query('insert into users default values')
-          const source = await inspect(live)
+          const source = await inspect(baseline, baselineRoot)
           const { data, digest } = source
           const layout = order(data)
           await query("begin; set local timezone='UTC'")
@@ -110,7 +110,7 @@ for (const version of [4, 5, 6, 7, 8])
           await initialize(query, store, true)
           assert.equal((await syncMedia(query, store, { verify: true })).ready, false)
           assert.equal(await head(), version >= 6 ? 304 : version >= 5 ? 503 : 404)
-          const result = await syncMedia(query, store, { apply: true })
+          const result = await syncMedia(query, store, { apply: true, root: baselineRoot })
           assert.equal(result.created, version >= 5 ? 26 : 27)
           assert.equal(await head(), 304)
           assert.equal((await fetch((await app.getUrl()) + '/api/v1/catalog')).status, 200)

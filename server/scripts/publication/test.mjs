@@ -1,3 +1,4 @@
+import { baseline, baselineRoot } from '../../test/catalog-v1.mjs'
 import assert from 'node:assert/strict'
 import { stack, origin } from '../account-stack.mjs'
 import { client, produce, enable, stage } from './producer.mjs'
@@ -10,7 +11,7 @@ import { sandbox } from './service.mjs'
 import { mediaUrl } from '../../src/media/url.ts'
 import { reviewId } from './candidate.mjs'
 const configure = async (context) => ({ ...(await enable(context)), context })
-const scenario = (label, fn) => test(label, () => stack(fn, configure))
+const scenario = (label, fn) => test(label, () => stack(fn, configure, baseline, baselineRoot))
 scenario(
   'two prepares, interrupted stage, restart, duplicate approval and commit, historical receipt',
   async ({ query, key, stop, start, context }) => {
