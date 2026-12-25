@@ -68,7 +68,7 @@ async function faults(ctx, { stop, start }, check) {
   ]) {
     await rename(path, path + '.off')
     try {
-      assert.equal(await status(url), 503)
+      assert.equal(await status(url), path === ctx.media ? 503 : 404)
     } finally {
       await rename(path + '.off', path)
     }

@@ -165,6 +165,15 @@ async function project(profile, kind) {
       assert.equal(end[3], first[3]);
     }
   }
+  const endpoint =
+    env.DOCKER_HOST ||
+    (await docker([
+      "context",
+      "inspect",
+      "--format",
+      "{{.Endpoints.docker.Host}}",
+    ]));
+  assert.ok(/^(unix|npipe):\/\//.test(endpoint), "Use a local Docker socket");
   assert.equal(await docker(["info", "--format", "{{.OSType}}"]), "linux");
   assert.equal(
     await docker([
