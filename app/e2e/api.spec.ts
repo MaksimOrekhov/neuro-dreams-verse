@@ -1,28 +1,30 @@
 import { test, expect, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
+import { buildCatalog } from '../src/catalog'
 import { live } from '../src/content/live'
 import { button, ready, verifyOriginal } from './helpers'
 const base = 'http://127.0.0.1:4188/'
+const polarId = Math.max(...live.works.map((work) => work.id)) + 1
 const files = new Map<string, string>()
 function fixture(extra = false) {
   const catalog = structuredClone(live)
   if (extra) {
     const work = {
-      ...structuredClone(catalog.works.at(-1)!),
-      id: 10101,
+      ...structuredClone(catalog.works.find((w) => w.id === 10001)!),
+      id: polarId,
       slug: 'polar-light',
       title: 'Polar Light',
     }
     catalog.works.push(work)
     catalog.releases.push({
-      ...catalog.releases.at(-1)!,
+      ...catalog.releases.find((r) => r.slug === 'winter-watch')!,
       id: 'Polar_X',
-      number: 6,
+      number: Math.max(...catalog.releases.map((release) => release.number)) + 1,
       slug: 'polar',
       title: 'Polar',
-      cover: 10101,
-      members: [10101],
+      cover: polarId,
+      members: [polarId],
     })
   }
   for (const work of catalog.works)
@@ -180,11 +182,11 @@ test('two tabs retain API-only folder, bookmark and downloads without an offline
       ),
     )
   const before = await read()
-  expect(before[0]).toEqual([10101, 0])
-  expect(before[1].map((f: { ids: number[] }) => f.ids)).toEqual([[10101], [0]])
+  expect(before[0]).toEqual([polarId, 0])
+  expect(before[1].map((f: { ids: number[] }) => f.ids)).toEqual([[polarId], [0]])
   expect(before[2]).toEqual(['Polar_X'])
-  expect(before[3]).toContain(10101)
-  expect(before[4][0].id).toBe(10101)
+  expect(before[3]).toContain(polarId)
+  expect(before[4][0].id).toBe(polarId)
   a.offline = a.broken = b.offline = b.broken = false
   await retry(page)
   await retry(other)
@@ -335,14 +337,14 @@ test('fallback edits keep unavailable members through reload, Retry and Undo', a
   await expect(note(page)).toBeVisible()
   await expect(page.locator('.grid article')).toHaveCount(1)
   const ids = () => page.evaluate(() => JSON.parse(localStorage['ndv.folders'])[0].ids)
-  expect(await ids()).toEqual([10101, 0])
+  expect(await ids()).toEqual([polarId, 0])
   await button(page, 'Save Moonveil').click()
   await expect(button(page, 'Undo')).toBeVisible()
   state.offline = state.broken = false
   await retry(page)
   await button(page, 'Undo').click()
   await expect(page.locator('.grid article')).toHaveCount(2)
-  expect(await ids()).toEqual([10101, 0])
+  expect(await ids()).toEqual([polarId, 0])
   await expect(page.locator('.pins')).toContainText('Polar')
 })
 test('unavailable image can retry the exact server URL', async ({ page }) => {
@@ -659,11 +661,11 @@ test('NDV31 corrupted cache, offline folder and history Undo survive two tabs an
   await other.locator('.targets button').click()
   await page.goto(base + '#/favorites?view=recent')
   const recent = () => page.evaluate(() => JSON.parse(localStorage['ndv.recent']))
-  await expect.poll(recent).toEqual([0, 10101])
+  await expect.poll(recent).toEqual([0, polarId])
   await button(page, 'Clear history').click()
-  expect(await recent()).toEqual([10101])
+  expect(await recent()).toEqual([polarId])
   await button(page, 'Undo').click()
-  expect(await recent()).toEqual([0, 10101])
+  expect(await recent()).toEqual([0, polarId])
   await Promise.all([page.reload(), other.reload()])
   await expect(note(page)).toBeVisible()
   await expect(note(other)).toBeVisible()
@@ -682,11 +684,11 @@ test('NDV31 corrupted cache, offline folder and history Undo survive two tabs an
         JSON.parse(localStorage['ndv.' + k]),
       ),
     )
-    expect(data[0]).toEqual([10101, 0])
-    expect(data[1][0].ids).toEqual([10101, 0])
+    expect(data[0]).toEqual([polarId, 0])
+    expect(data[1][0].ids).toEqual([polarId, 0])
     expect(data[2]).toEqual(['Polar_X'])
-    expect(data[3]).toEqual([0, 10101])
-    expect(data[4][0].id).toBe(10101)
+    expect(data[3]).toEqual([0, polarId])
+    expect(data[4][0].id).toBe(polarId)
   }
 })
 
@@ -805,7 +807,7 @@ test('NDV31 repeated global Retry handles two failures and partial media recover
 })
 
 for (const [path, id, event] of [
-  ['home', 5, 'focus'],
+  ['home', buildCatalog(live).latest[1].id, 'focus'],
   ['collections', 0, 'online'],
   ['favorites', 0, 'focus'],
 ] as const) {
