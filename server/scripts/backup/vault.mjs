@@ -124,13 +124,24 @@ export async function privateRoot(path, create = false) {
         `
  $ErrorActionPreference='Stop'
  $acl=[IO.Directory]::GetAccessControl($env:NDV_CHECK_PATH)
- $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+ $user=[Security.Principal.WindowsIdentity]::GetCurrent().User
+ $sid=$user.Value
+ # Elevated Windows processes may create directories owned by Administrators.
+ if($env:NDV_NEW_ROOT -eq 'yes' -and $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid){
+   $acl.SetOwner($user)
+   [IO.Directory]::SetAccessControl($env:NDV_CHECK_PATH,$acl)
+   $acl=[IO.Directory]::GetAccessControl($env:NDV_CHECK_PATH)
+ }
  if(!$acl.AreAccessRulesProtected -or $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid){exit 1}
  foreach($rule in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){
  if($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference.Value -notin @($sid,'S-1-5-18','S-1-5-32-544')){exit 1}
  }`,
       ],
-      { env: { ...process.env, NDV_CHECK_PATH: path }, windowsHide: true, stdio: 'ignore' },
+      {
+        env: { ...process.env, NDV_CHECK_PATH: path, NDV_NEW_ROOT: create ? 'yes' : 'no' },
+        windowsHide: true,
+        stdio: 'ignore',
+      },
     )
   } else requireSafe(stat.uid === process.getuid() && !(stat.mode & 0o077), 'permissions')
   return path
