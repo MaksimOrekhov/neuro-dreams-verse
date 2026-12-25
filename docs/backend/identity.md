@@ -50,7 +50,26 @@ Each successful login rotates the supplied live session, even across accounts. O
 
 Short Drizzle transactions take a common advisory lock after password work. Login rechecks the account generation and any previously live cookie before issuing a session. Logout-all advances the generation and deletes that user's sessions in the same transaction. An already verifying login cannot restore them. A fresh credential verification after revocation can sign in again.
 
-The page serializes changes with Web Locks. BroadcastChannel sends an invalidation without account data. Reads have an epoch so delayed responses cannot restore a previous account. A queued logout rechecks the active username. Only a current /me 401 confirms sign-out. HTTP 503 and transport errors leave the last known viewer unconfirmed. Retry, focus, online and pageshow recheck the cookie. Failed mutations are never replayed automatically. If a response was lost after commit, check /me before repeating the action. Other devices discover revocation on their next read. No session material goes into URLs or JS storage.
+## Client session transitions
+
+The result of a command and the state of the cookie are separate. A login 401 rejects the submitted credentials. Only the latest GET /me can confirm a viewer or confirm that there is no session. The table counts reads after the operation, excluding a logout preflight and independent page events.
+
+| Event | Initiating tab | Broadcast and other tabs | If the read fails |
+| --- | --- | --- | --- |
+| Register, including a lost reply | Report the result, zero session reads. Registration never sets or clears the cookie | None, existing state stays intact | No session change |
+| Rejected login or revocation (documented 4xx including 400, 401 and 429) | Report the rejection and read /me once | None, zero peer reads | Show the last confirmed name locally as Last seen |
+| Login 200, logout or logout-all 204 | Discard the previous viewer immediately and read /me once | `changed` clears the previous name and triggers one read per tab | No viewer, including no previous name |
+| Lost reply, timeout, 5xx or unexpected status on a session mutation | Suspend confirmed access and read /me once, since the server may have committed | `recheck` suspends access and triggers one read per tab | A previous name may remain as Last seen only |
+| Current /me 200 with a valid viewer | Signed in as the returned viewer | No broadcast | — |
+| Current /me 401 | Signed out, clear the name | No broadcast | — |
+| /me 503, transport failure, rate limit or malformed response | Unconfirmed with a distinct error status | No broadcast | Retain only a name that has not been discarded |
+| Superseded /me, including a late body | Ignore it | No broadcast | No effect |
+
+Web Locks serialize mutations across the local browser origin. A revocation requires a confirmed viewer at submission and a fresh /me under the lock for that same username. A newer read or invalidation superseding the preflight cancels the command. A failed preflight sends no POST. Successful account changes advance the read version before revalidation, so late results cannot repopulate the previous viewer. BroadcastChannel carries only the two signals, never names, credentials or tokens. Each receiver rechecks its own cookie and never rebroadcasts the read.
+
+Retry, focus, online and pageshow each request a fresh /me. There is no automatic replay of mutations. After an uncertain operation check the recovered session before deciding whether to repeat it. Other devices discover revocation on their next read. Session state is memory-only and reload starts without a cached name.
+
+Last seen is an informational label. Only `activeViewer` enables private controls and the server still verifies the cookie. Future NDV-033 work must keep private data unavailable while identity is unconfirmed, check ownership on the server and discard stale account-specific responses after switches. Guest storage remains independent.
 
 ## Windows and Docker Compose
 

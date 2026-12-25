@@ -19,13 +19,28 @@ export type Status =
   | 'Rate limited'
   | 'Unexpected response'
 export type Session = { viewer?: Viewer; status: Status }
+// A cached name is display-only until a current /me confirms it.
+export function activeViewer(session: Session) {
+  return session.status === 'Signed in' ? session.viewer : undefined
+}
+
+type Signal = 'changed' | 'recheck'
+type Outcome = 'accepted' | 'rejected' | 'unknown'
+function outcome(action: Action, status: number): Outcome {
+  const success = action === 'login' ? 200 : action === 'register' ? 202 : 204
+  if (status === success) return 'accepted'
+  return [400, 401, 403, 404, 409, 413, 415, 429].includes(status) ? 'rejected' : 'unknown'
+}
 const failure = (status: number): Status =>
   status === 503 ? 'Service unavailable' : status === 429 ? 'Rate limited' : 'Unexpected response'
 
 export function identity(update: (session: Session) => void, request = fetch) {
-  let confirmed = false
+  let session: Session = { status: 'Checking' }
   let version = 0
-  let viewer: Viewer | undefined
+  function publish(next: Session) {
+    session = next
+    update(next)
+  }
   const send = (url: string, body?: Credentials | Record<string, never>) =>
     request(url, {
       mode: 'same-origin',
@@ -39,14 +54,13 @@ export function identity(update: (session: Session) => void, request = fetch) {
         body: JSON.stringify(body),
       }),
     })
-  function invalidate() {
+  function invalidate(signal: Signal = 'changed') {
     version++
-    confirmed = false
-    viewer = undefined
-    update({ status: 'Checking' })
+    publish({ status: 'Checking', viewer: signal === 'recheck' ? session.viewer : undefined })
   }
   async function refresh() {
     const current = ++version
+    let viewer = session.viewer
     let status: Status
     try {
       const response = await send(urls.me)
@@ -66,29 +80,32 @@ export function identity(update: (session: Session) => void, request = fetch) {
       status = 'Network error'
     }
     if (current === version) {
-      confirmed = status === 'Signed in'
-      update({ status, viewer })
+      publish({ status, viewer })
+      return current
     }
   }
   async function change(
     input:
       | { action: 'login' | 'register'; body: Credentials }
       | { action: 'logout' | 'logoutAll'; body?: never },
-    notify: () => void,
+    notify: (signal: Signal) => void,
   ) {
     const { action, body } = input
-    const expected = viewer?.username
+    const expected = activeViewer(session)?.username
     return navigator.locks.request('ndv-session', async () => {
       // A queued revocation must not act on a different account after a switch.
       if (!body) {
-        await refresh()
-        if (!expected || expected !== viewer?.username || !confirmed)
+        if (!expected) return 'Check the current account and try again.'
+        const checked = await refresh()
+        if (checked !== version || expected !== activeViewer(session)?.username)
           return 'Check the current account and try again.'
       }
       if (action !== 'register') version++
       let message: string
+      let result: Outcome = 'unknown'
       try {
         const r = await send(urls[action], body ?? {})
+        result = outcome(action, r.status)
         if (r.status === 401)
           message = action === 'login' ? 'Invalid credentials' : 'Session expired'
         else if (r.status === 400) message = 'Check username and password'
@@ -100,8 +117,13 @@ export function identity(update: (session: Session) => void, request = fetch) {
         message = 'Network error'
       }
       if (action !== 'register') {
-        invalidate()
-        notify()
+        // A refusal leaves the cookie alone. Only revalidate this tab.
+        // On transport/5xx failures the server might already have committed.
+        if (result !== 'rejected') {
+          const signal = result === 'accepted' ? 'changed' : 'recheck'
+          invalidate(signal)
+          notify(signal)
+        }
         await refresh()
       }
       return message

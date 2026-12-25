@@ -67,6 +67,71 @@ async function exercise(engine, query, role) {
       !JSON.stringify(stored.origins).includes(first.value) &&
         !JSON.stringify(stored.origins).includes((await cookie()).value),
     )
+    // Fail only the session read after the server has rejected Bob's credentials.
+    await submit('register', name + '2', 202)
+    const before = await cookie()
+    const me = origin + '/api/v1/me'
+    const reads = [0, 0],
+      posts = []
+    for (const [i, tab] of [page, peer].entries()) {
+      tab.on('request', (req) => {
+        if (req.url() === me) reads[i]++
+        if (req.method() === 'POST') posts.push(new URL(req.url()).pathname)
+      })
+    }
+    await gallery.evaluate(() => {
+      globalThis.signals = []
+      globalThis.observer = new BroadcastChannel('ndv-session')
+      globalThis.observer.onmessage = (event) => globalThis.signals.push(event.data)
+    })
+    const signals = () => gallery.evaluate(() => globalThis.signals)
+    const trigger = (tab, event) =>
+      tab.evaluate((type) => globalThis.dispatchEvent(new Event(type)), event)
+    const privateButtons = async (tab, allowed) => {
+      for (const label of ['Log out', 'Log out everywhere'])
+        await expect(tab.getByRole('button', { name: label, exact: true })).toHaveCount(
+          allowed ? 1 : 0,
+        )
+    }
+    await page.route(
+      '**/auth/login',
+      async (route) => {
+        const response = await route.fetch()
+        assert.equal(response.status(), 401)
+        reads.fill(0)
+        await query('revoke select(expires_at) on sessions from ' + role)
+        await route.fulfill({ response })
+      },
+      { times: 1 },
+    )
+    try {
+      await submit('login', name + '2', 401, password + 'x')
+      await page.waitForLoadState('networkidle')
+      await status(page, 'Service unavailable · Last seen ' + name)
+      await status(peer, signed)
+      assert.ok(before.value === (await cookie()).value)
+      await privateButtons(page, false)
+      await privateButtons(peer, true)
+      assert.deepEqual(reads, [1, 0])
+      assert.deepEqual(await signals(), [])
+      assert.deepEqual(posts, ['/api/v1/auth/login'])
+      for (let attempt = 2; attempt <= 3; attempt++) {
+        await click(page, 'Retry')
+        await expect.poll(() => reads[0]).toBe(attempt)
+        await page.waitForLoadState('networkidle')
+        await status(page, 'Service unavailable · Last seen ' + name)
+        await privateButtons(page, false)
+      }
+      assert.deepEqual(reads, [3, 0])
+    } finally {
+      await query('grant select(expires_at) on sessions to ' + role)
+    }
+    await trigger(page, 'focus')
+    await status(page, signed)
+    await privateButtons(page, true)
+    assert.deepEqual(await signals(), [])
+    assert.deepEqual(posts, ['/api/v1/auth/login'])
+    console.log(name, 'rejected login, repeated 503 and focus recovery passed')
     // Deny the disposable role one necessary read to obtain a real 503.
     await query('revoke select(expires_at) on sessions from ' + role)
     try {
@@ -83,13 +148,54 @@ async function exercise(engine, query, role) {
     await context.setOffline(false)
     await click(page, 'Retry')
     await status(page, signed)
-    await submit('register', name + '2', 202)
-    await submit('login', name + '2', 200)
-    await status(peer, signed + '2')
+    // Hold Alice's real response in the other tab until the switch completes.
+    const release = Promise.withResolvers(),
+      captured = Promise.withResolvers()
+    await peer.route(
+      '**/api/v1/me',
+      async (route) => {
+        const response = await route.fetch()
+        captured.resolve(response.status())
+        await release.promise
+        await route.fulfill({ response })
+      },
+      { times: 1 },
+    )
+    await click(peer, 'Retry')
+    const timerId = setTimeout(() => captured.reject(Error('Missing switch probe')), 15000)
+    try {
+      assert.equal(await captured.promise, 200)
+    } finally {
+      clearTimeout(timerId)
+    }
+    const stale = peer.waitForResponse((r) => r.url() === me && r.status() === 200)
+    const failRead = (route) => route.fulfill({ status: 503 })
+    await context.route('**/api/v1/me', failRead)
+    try {
+      await submit('login', name + '2', 200)
+      for (const tab of [page, peer]) {
+        await status(tab, 'Service unavailable')
+        await privateButtons(tab, false)
+      }
+    } finally {
+      release.resolve()
+    }
+    await stale
+    await peer.waitForLoadState('networkidle')
+    await status(peer, 'Service unavailable')
+    await context.unroute('**/api/v1/me', failRead)
+    await trigger(page, 'online')
+    await trigger(peer, 'focus')
+    for (const tab of [page, peer]) {
+      await status(tab, signed + '2')
+      await privateButtons(tab, true)
+    }
+    assert.deepEqual(await signals(), ['changed'])
+    assert.deepEqual(posts, ['/api/v1/auth/login', '/api/v1/auth/login'])
+    console.log(name, 'delayed previous viewer, 503 and switch recovery passed')
     // Hold a copy only inside an isolated disposable browser context.
     // Prove server-side revocation independently of the cookie jar cleanup.
     const replay = await browser.newContext()
-    const me = origin + '/api/v1/me'
     await replay.addCookies([await cookie()])
     assert.equal((await replay.request.get(me)).status(), 200)
     const gate = Promise.withResolvers(),
@@ -145,6 +251,31 @@ async function exercise(engine, query, role) {
     await click(peer, 'Log out everywhere')
     await status(page, 'Signed out')
     await expect.poll(async () => Boolean(await cookie())).toBe(false)
+    await submit('login', name, 200)
+    await status(peer, signed)
+    await expect.poll(signals).toEqual(Array(5).fill('changed'))
+    await gallery.evaluate(() => {
+      globalThis.signals.length = 0
+    })
+    posts.length = 0
+    // Drop the reply after Nest committed. Both tabs must consult the server.
+    await page.route(
+      '**/auth/logout',
+      async (route) => {
+        const response = await route.fetch()
+        assert.equal(response.status(), 204)
+        await route.abort()
+      },
+      { times: 1 },
+    )
+    await click(page, 'Log out')
+    await status(page, 'Signed out')
+    await status(peer, 'Signed out')
+    await privateButtons(page, false)
+    await privateButtons(peer, false)
+    assert.deepEqual(posts, ['/api/v1/auth/logout'])
+    await expect.poll(signals).toEqual(['recheck'])
+    console.log(name, 'lost committed logout reply passed')
     await submit('login', name, 200)
     await query(
       "update sessions set created_at=now()-interval '2 hours',expires_at=now()-interval '1 hour'",

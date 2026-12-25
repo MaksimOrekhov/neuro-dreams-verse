@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
-import { identity, type Session } from './identity'
+import { activeViewer, identity, type Session } from './identity'
 const session = ref<Session>({ status: 'Checking' })
 const username = ref(''),
   password = ref(''),
@@ -10,8 +10,9 @@ const client = identity((value) => {
   session.value = value
 })
 const channel = new BroadcastChannel('ndv-session')
-channel.onmessage = () => {
-  client.invalidate()
+channel.onmessage = ({ data }) => {
+  if (data !== 'changed' && data !== 'recheck') return
+  client.invalidate(data)
   message.value = ''
   void client.refresh()
 }
@@ -31,7 +32,7 @@ async function submit(action: 'login' | 'register' | 'logout' | 'logoutAll') {
   try {
     message.value = await client.change(
       action === 'login' || action === 'register' ? { action, body } : { action },
-      () => channel.postMessage(null),
+      (signal) => channel.postMessage(signal),
     )
   } finally {
     busy.value = false
@@ -52,7 +53,7 @@ async function submit(action: 'login' | 'register' | 'logout' | 'logoutAll') {
     >
     <div>
       <button :disabled="busy" @click="client.refresh">Retry</button>
-      <template v-if="session.status === 'Signed in'">
+      <template v-if="activeViewer(session)">
         <button :disabled="busy" @click="submit('logout')">Log out</button>
         <button :disabled="busy" @click="submit('logoutAll')">Log out everywhere</button>
       </template>
