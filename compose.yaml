@@ -55,6 +55,11 @@ services:
 
   api:
     <<: *server
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
     depends_on:
       db:
         condition: service_healthy

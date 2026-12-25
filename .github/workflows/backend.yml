@@ -68,6 +68,7 @@ jobs:
           PGUSER: ndv_ci
           PGPASSWORD: disposable-ci
           NDV_RUNTIME_PASSWORD: disposable-runtime-ci
+          NDV_DB_VOLUME: ${{ runner.temp }}
           NDV_MEDIA_ROOT: ${{ runner.temp }}/ndv-media
         run: |
           mkdir -p "$NDV_MEDIA_ROOT"
@@ -77,3 +78,4 @@ jobs:
           npm run account:browser
           npm run publication:test
           npm run publication:browser
+          npm run backup:test

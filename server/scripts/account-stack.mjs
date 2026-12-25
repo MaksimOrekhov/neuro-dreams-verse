@@ -10,46 +10,49 @@ export const origin = 'http://127.0.0.1:4198'
 export function stack(run, configure, data, root) {
   return fixture(
     async (context) => {
-      const { runtime, media, sync, query } = context
-      assert.ok((await sync({ apply: true })).ready)
-      const extension = await configure?.(context)
-      let api,
-        vite,
-        port = 0
-      async function stop() {
-        await api?.close()
-        api = undefined
-      }
-      async function start() {
-        api = await createApplication(
-          { ...runtime, media, identity: true, origin, publicationSandbox: !!extension?.modules },
-          () => {},
-          extension?.modules,
-        )
-        await api.listen(port, '127.0.0.1')
-        port = api.getHttpServer().address().port
-      }
-      try {
-        await start()
-        Object.assign(process.env, {
-          NDV_ACCOUNT_SYNC: '1',
-          NDV_IDENTITY: 'loopback',
-          VITE_CATALOG_MODE: 'api',
-          NDV_DEV_API: await api.getUrl(),
-        })
-        vite = await createServer({
-          root: resolve('../app'),
-          optimizeDeps: { entries: ['index.html'] },
-          server: { host: '127.0.0.1', port: 4198, strictPort: true, open: false },
-        })
-        await vite.listen()
-        return await run({ query, start, stop, ...extension })
-      } finally {
-        await vite?.close()
-        await stop()
-      }
+      assert.ok((await context.sync({ apply: true })).ready)
+      return serveStack(context, run, configure)
     },
     data,
     root,
   )
+}
+export async function serveStack(context, run, configure) {
+  const { runtime, media, query } = context
+  const extension = await configure?.(context)
+  let api,
+    vite,
+    port = 0
+  async function stop() {
+    await api?.close()
+    api = undefined
+  }
+  async function start() {
+    api = await createApplication(
+      { ...runtime, media, identity: true, origin, publicationSandbox: !!extension?.modules },
+      () => {},
+      extension?.modules,
+    )
+    await api.listen(port, '127.0.0.1')
+    port = api.getHttpServer().address().port
+  }
+  try {
+    await start()
+    Object.assign(process.env, {
+      NDV_ACCOUNT_SYNC: '1',
+      NDV_IDENTITY: 'loopback',
+      VITE_CATALOG_MODE: 'api',
+      NDV_DEV_API: await api.getUrl(),
+    })
+    vite = await createServer({
+      root: resolve('../app'),
+      optimizeDeps: { entries: ['index.html'] },
+      server: { host: '127.0.0.1', port: 4198, strictPort: true, open: false },
+    })
+    await vite.listen()
+    return await run({ query, start, stop, ...extension })
+  } finally {
+    await vite?.close()
+    await stop()
+  }
 }
