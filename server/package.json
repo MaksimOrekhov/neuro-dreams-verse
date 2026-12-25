@@ -14,7 +14,7 @@
     "identity:benchmark": "node --import tsx scripts/identity-benchmark.mjs",
     "publication:demo": "node --import tsx scripts/publication/demo.mjs",
     "publication:browser": "node --import tsx scripts/publication/browser.mjs",
-    "publication:test": "node --import tsx --test scripts/publication/test.mjs",
+    "publication:test": "node --import tsx --test scripts/publication/unit.mjs scripts/publication/test.mjs",
     "account:demo": "node --import tsx scripts/account-demo.mjs",
     "account:browser": "node --import tsx scripts/account-browser.mjs && node --import tsx scripts/account-review.mjs",
     "account:benchmark": "node --import tsx scripts/account-benchmark.mjs",

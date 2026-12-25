@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { live } from '../../app/src/content/live.ts'
-import { roles } from '../../app/src/content/schema.ts'
-import { candidate, reviewId } from '../scripts/publication/candidate.mjs'
-import { state } from '../scripts/publication/service.mjs'
+import { live } from '../../../app/src/content/live.ts'
+import { roles } from '../../../app/src/content/schema.ts'
+import { candidate, reviewId } from './candidate.mjs'
+import { state } from './service.mjs'
 const release = structuredClone(live.releases.find((r) => r.id === 'winter-watch'))
 const work = structuredClone(live.works.find((w) => w.id === 10001))
 const assets = roles.map((role, i) => {
