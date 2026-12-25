@@ -1,3 +1,4 @@
+import { baseline, baselineRoot } from '../../test/catalog-v1.mjs'
 /* global indexedDB,window,document */
 import { stack, origin, fromApp } from '../account-stack.mjs'
 import { enable, produce, stage, client } from './producer.mjs'
@@ -251,8 +252,8 @@ async function run(browser, name, size, iteration, data, root) {
       await p.close()
     },
     enable,
-    data,
-    root,
+    data ?? baseline,
+    root ?? baselineRoot,
   )
 }
 const browser = await chromium.launch()
