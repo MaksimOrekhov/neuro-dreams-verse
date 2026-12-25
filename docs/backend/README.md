@@ -1,5 +1,7 @@
 # Local development
 
+Run the [Docker acceptance suite](acceptance.md) from a clean checkout. See [Windows prerequisites](docker-windows.md) and [VPS readiness](vps-readiness.md) before choosing a host.
+
 See [private backups](backup.md), [disaster recovery](disaster-recovery.md) and [operational diagnostics and benchmarks](operations.md).
 
 For Windows without Docker see [native PostgreSQL and catalog migrations](database.md). Docker is optional for development.
