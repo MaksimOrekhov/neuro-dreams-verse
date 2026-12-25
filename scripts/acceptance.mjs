@@ -21,6 +21,8 @@ async function project(profile, kind) {
   const id = "ndv37-" + randomBytes(10).toString("hex");
   const vault = id + "_vault";
   const [cpu, mb] = profiles[profile];
+  // PostgreSQL needs headroom for migration, import and concurrent recovery.
+  const dbMiB = Math.max(384, mb / 4);
   const env = {
     ...process.env,
     LAB_PASSWORD: randomBytes(24).toString("hex"),
@@ -28,8 +30,8 @@ async function project(profile, kind) {
     LAB_TARGET: kind === "functional" ? "functional" : "load",
     DB_CPUS: String(cpu * 0.3),
     LAB_CPUS: String(cpu * 0.7),
-    DB_RAM: mb / 4 + "m",
-    LAB_RAM: mb * 0.75 + "m",
+    DB_RAM: dbMiB + "m",
+    LAB_RAM: mb - dbMiB + "m",
   };
   for (const key of Object.keys(env))
     if (key.startsWith("COMPOSE_")) delete env[key];
@@ -111,8 +113,8 @@ async function project(profile, kind) {
         const [memory, anon, micros, oom, limit, quota, period] = [
           0, 2, 4, 6, 7, 8, 9,
         ].map((i) => Number(values[i]));
-        const share = service === "db" ? 0.25 : 0.75;
-        assert.equal(limit, share * mb * 1024 ** 2);
+        const expectedMiB = service === "db" ? dbMiB : mb - dbMiB;
+        assert.equal(limit, expectedMiB * 1024 ** 2);
         assert.ok(
           Math.abs(quota / period - cpu * (service === "db" ? 0.3 : 0.7)) <
             0.001,
