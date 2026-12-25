@@ -15,9 +15,14 @@ const profiles = {
 };
 const mode = process.argv[2] ?? "full";
 assert.ok(
-  ["functional", "soak", "soak2", "full", ...Object.keys(profiles)].includes(
-    mode,
-  ),
+  [
+    "functional",
+    "soak",
+    "soak2",
+    "full",
+    "check",
+    ...Object.keys(profiles),
+  ].includes(mode),
 );
 
 async function project(profile, kind) {
@@ -223,6 +228,11 @@ async function project(profile, kind) {
     await docker(["volume", "ls", "-q", "--filter", "name=" + id]),
     "",
   );
+  assert.equal(
+    await docker(["network", "ls", "-q", "--filter", "name=" + id]),
+    "",
+  );
+  assert.equal(await docker(["image", "ls", "-q", id + "-lab"]), "");
   await docker(["volume", "create", "--label", "ndv.acceptance=" + id, vault]);
   try {
     process.once("SIGINT", stop);
@@ -267,10 +277,21 @@ async function project(profile, kind) {
       );
       await run("checks", []);
     } else {
-      for (let repeat = 1; repeat <= (kind === "soak" ? 1 : 3); repeat++)
+      for (
+        let repeat = 1;
+        repeat <= (kind === "soak" || mode === "check" ? 1 : 3);
+        repeat++
+      )
         for (const scenario of kind === "soak"
           ? ["soak"]
-          : ["internal", "100", "1000", "unique", "10000", "unique100"]) {
+          : [
+              "internal",
+              "100",
+              "1000",
+              "unique",
+              "10000",
+              ...(mode === "check" ? [] : ["unique100"]),
+            ]) {
           if (interrupted) throw Error("Interrupted");
           await measure(scenario, repeat);
         }
@@ -292,6 +313,7 @@ async function project(profile, kind) {
     await docker(["volume", "rm", vault]);
   }
 }
+if (mode === "check") await project("1x1", "load");
 if (["functional", "full"].includes(mode)) await project("2x4", "functional");
 for (const profile of Object.keys(profiles))
   if ([profile, "full"].includes(mode)) await project(profile, "load");

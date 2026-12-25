@@ -26,7 +26,8 @@ function mock() {
       if (!state.daemon) throw Error();
       return state.daemon;
     }
-    if (args[2] === "buildx") return "Driver: docker".replace("docker",state.driver);
+    if (args[2] === "buildx")
+      return "Driver: docker".replace("docker", state.driver);
     return args[1];
   };
   state.open = (env = {}, os = "linux") =>

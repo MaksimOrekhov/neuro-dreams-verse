@@ -151,15 +151,16 @@ async function handle({ action, users, offset = 0 }) {
     return { started: true }
   }
   if (action === 'limit') {
-    await Promise.all(
-      Array.from({ length: users }, () =>
-        request(base + 'me', undefined, session).then(async (r) => {
-          await r.arrayBuffer()
-          assert.ok([200, 429].includes(r.status))
-          metrics[r.status] = (metrics[r.status] ?? 0) + 1
-        }),
-      ),
-    )
+    for (let i = 0; i < users; i += 10)
+      await Promise.all(
+        Array.from({ length: Math.min(10, users - i) }, () =>
+          request(base + 'me', undefined, session).then(async (r) => {
+            await r.arrayBuffer()
+            assert.ok([200, 429].includes(r.status))
+            metrics[r.status] = (metrics[r.status] ?? 0) + 1
+          }),
+        ),
+      )
     return metrics
   }
   await Promise.all([account(), ...Array.from({ length: users }, (_, i) => read(i + offset, true))])

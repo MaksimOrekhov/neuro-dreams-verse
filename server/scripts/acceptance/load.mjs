@@ -101,14 +101,18 @@ async function run(ctx, env, data) {
         const before = await calls()
         const action = driver('read', 10, offset++)
         if (!backup && now() - start >= 900000) {
+          await driver('begin', 10)
           const t = now()
           await capture(source(ctx), env.root)
           backup = now() - t
+          const concurrent = await driver('finish')
+          summarize(concurrent)
+          metrics.push({ queries: 0, row: concurrent })
         }
         const row = await action
         const queries = (await calls()) - before - 1
-        const measured = summarize(row)
-        metrics.push({ queries, row, measured })
+        summarize(row)
+        metrics.push({ queries, row })
         if (now() - start >= next || now() - start >= 1800000) {
           const memory = process.memoryUsage()
           const m = metrics.flatMap((r) => Object.values(r.row))
@@ -151,6 +155,7 @@ async function run(ctx, env, data) {
     const samples = []
     for (const users of [1, 10, 25, 50]) {
       const start = await calls()
+      console.log('READ37', scenario, users)
       const stats = await driver('read', users)
       samples.push({ users, queries: (await calls()) - start - 1, metrics: summarize(stats) })
     }
@@ -194,11 +199,13 @@ async function run(ctx, env, data) {
       assert.ok(visible.catalog.releases.some((r) => r.id === draft.input.entry.release.id))
       publication = now() - start
     }
+    const rateProbe = extension ? await driver('limit', 250) : null
     console.log(
       'RESULT37 ' +
         JSON.stringify(
           {
             works,
+            rateProbe,
             baseline,
             after: await size(),
             samples,

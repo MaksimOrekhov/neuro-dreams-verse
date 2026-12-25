@@ -78,13 +78,22 @@ export async function corrupt(page, title) {
   await cover.waitFor()
   const path = '**/api/v1/catalog'
   await page.route(path, (r) =>
-    r.fulfill({ status: 200, contentType: 'application/json', body: '{' }),
+    r.fulfill({
+      status: 200,
+      headers: { etag: '"invalid"' },
+      contentType: 'application/json',
+      body: '{',
+    }),
   )
   const bad = page.waitForResponse((r) => r.url().endsWith('/api/v1/catalog'))
   await page.reload()
   assert.equal(await (await bad).text(), '{')
+  const note = page.locator('.catalog-note')
+  await expect(note).toContainText('saved version')
+  await expect(cover).toHaveCount(1)
   await page.unroute(path)
-  await page.reload()
+  await note.getByRole('button', { name: 'Retry' }).click()
+  await expect(note).toHaveCount(0)
   await cover.waitFor()
   console.log('Recovered from corrupt IndexedDB and invalid HTTP body')
 }

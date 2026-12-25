@@ -324,3 +324,27 @@ run(
     assert.equal((await response.json()).revision, '3')
   },
 )
+
+run(
+  'parallel cold reads share encoded bytes while preserving the strong validator',
+  async ({ start, sync, get }) => {
+    await sync(apply)
+    const endpoint = (await start()) + api + 'catalog'
+    const { CatalogService, etag } = createRequire(import.meta.url)('../../src/catalog/service.ts')
+    const service = get(CatalogService)
+    const { json, tag } = await service.get('catalog', '')
+    assert.ok(Buffer.isBuffer(json))
+    const expected = Buffer.from(JSON.stringify(JSON.parse(json.toString())))
+    assert.equal(tag, etag('catalog', expected.toString()))
+    await Promise.all(
+      Array.from({ length: 50 }, async () => {
+        const response = await fetch(endpoint)
+        assert.equal(response.status, 200)
+        assert.equal(response.headers.get('etag'), tag)
+        assert.ok(expected.equals(Buffer.from(await response.arrayBuffer())))
+      }),
+    )
+    assert.equal((await service.get('catalog', '')).json, json)
+    assert.equal((await fetch(endpoint, condition(tag))).status, 304)
+  },
+)
