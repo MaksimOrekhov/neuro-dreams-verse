@@ -57,13 +57,21 @@ export class CatalogService {
     @Inject(CatalogRepository) private readonly db: CatalogRepository,
     @Inject(MediaAvailability) private readonly media: MediaAvailability,
   ) {}
-  private async checked() {
+  private async checked(retry = this.db.atomicPublication): Promise<Snapshot> {
     try {
       const row = await this.db.current(this.cached?.generation)
       const snapshot = this.cached?.generation === row.generation ? this.cached : build(row)
       await this.media.verify(snapshot.storageId, snapshot.files)
       // Publication could have been revoked or replaced during filesystem I/O.
       const latest = await this.db.current(snapshot.generation)
+      // A complete publication can replace another while verification is in flight.
+      // Re-read once, still requiring a full media check and the original binding.
+      if (
+        retry &&
+        latest.generation !== snapshot.generation &&
+        latest.storage_id === snapshot.storageId
+      )
+        return this.checked(false)
       if (latest.generation !== snapshot.generation || latest.storage_id !== snapshot.storageId)
         throw new ServiceUnavailableException()
       this.cached = snapshot

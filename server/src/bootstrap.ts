@@ -44,7 +44,7 @@ function parsePort(value: string, key: string) {
   return Number(value)
 }
 
-export type Config = ReturnType<typeof settings>
+export type Config = ReturnType<typeof settings> & { publicationSandbox?: boolean }
 export function database(config = settings()) {
   const pool = new Pool(config.database)
   // A checked-out pg client emits a socket error as well as rejecting the

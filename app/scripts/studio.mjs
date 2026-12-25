@@ -33,7 +33,7 @@ const capabilities = {
   withdraw: false,
 }
 const revision = (root) => git(root, 'rev-parse', 'HEAD')
-function describe(work) {
+export function describe(work) {
   const size = work.variants.download
   return {
     id: work.id,

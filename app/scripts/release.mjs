@@ -99,26 +99,29 @@ async function proof(entry, root) {
   return html.join('\n')
 }
 
+export async function validateWebp(bytes, file) {
+  const image = sharp(bytes, { failOn: 'warning' })
+  const info = await image.metadata()
+  if (
+    info.width !== file.width ||
+    info.height !== file.height ||
+    bytes.length !== file.bytes ||
+    info.format !== 'webp' ||
+    info.exif ||
+    info.icc ||
+    info.xmp ||
+    info.iptc ||
+    info.hasAlpha ||
+    bytes.readUInt32LE(16) + 20 + (bytes.readUInt32LE(16) % 2) !== bytes.length
+  )
+    throw Error('Invalid public image ' + file.url)
+  await image.raw().toBuffer()
+}
 export async function validateFiles(entry, root) {
   const sums = []
   for (const file of filesOf(entry)) {
     const bytes = await readFile(join(root, file.url))
-    const image = sharp(bytes, { failOn: 'warning' })
-    const info = await image.metadata()
-    if (
-      info.width !== file.width ||
-      info.height !== file.height ||
-      bytes.length !== file.bytes ||
-      info.format !== 'webp' ||
-      info.exif ||
-      info.icc ||
-      info.xmp ||
-      info.iptc ||
-      info.hasAlpha ||
-      bytes.readUInt32LE(16) + 20 + (bytes.readUInt32LE(16) % 2) !== bytes.length
-    )
-      throw Error('Invalid public image ' + file.url)
-    await image.raw().toBuffer()
+    await validateWebp(bytes, file)
     sums.push(digest(bytes))
   }
   return sums

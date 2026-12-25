@@ -19,7 +19,7 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17-bookworm
@@ -58,6 +58,8 @@ jobs:
       - name: Install browsers for real cookie checks
         working-directory: app
         run: npx playwright install --with-deps chromium firefox webkit
+      - name: Check private review in Chromium, Firefox and WebKit
+        run: npm run publication:review
       - name: Bootstrap disposable storage and run HTTP integration tests
         env:
           PGHOST: 127.0.0.1
@@ -73,3 +75,5 @@ jobs:
           npm run test:integration
           npm run identity:browser
           npm run account:browser
+          npm run publication:test
+          npm run publication:browser

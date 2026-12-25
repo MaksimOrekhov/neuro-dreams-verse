@@ -24,7 +24,7 @@ export async function createApplication(config: Config, log: AccessLog, extraMod
     logger: false,
     abortOnError: false,
   })
-  app.use(transport(config.origin, log))
+  app.use(transport(config.origin, log, config.publicationSandbox))
   app.useGlobalFilters(new HttpErrors())
   return app
 }

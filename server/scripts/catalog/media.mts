@@ -71,7 +71,7 @@ async function snapshot(query: Query) {
   }
 }
 
-function publicSnapshot(plan: Awaited<ReturnType<typeof snapshot>>) {
+export function publicSnapshot(plan: Pick<Awaited<ReturnType<typeof snapshot>>, 'data' | 'rows'>) {
   const data = structuredClone(plan.data)
   const byId = new Map(data.works.map((work) => [String(work.id), work]))
   for (const { work_id, role, version, sha256 } of plan.rows) {
@@ -170,6 +170,7 @@ async function finish(
 export async function syncMedia(query: Query, store: Storage, options: Options = {}) {
   const { apply = false, verify = false, root = publicRoot, expect } = options
   if (verify && apply) throw Error('options')
+  if (apply) await guardSandbox(query)
   const id = await store.identity()
   await binding(query, id)
   const plan = await snapshot(query)
@@ -235,6 +236,11 @@ export async function syncMedia(query: Query, store: Storage, options: Options =
   }
 }
 
+// A rehearsal has its own visibility mask and leases for uncommitted objects.
+async function guardSandbox(query: Query) {
+  if ((await query("select to_regclass('public.rehearsal') as sandbox")).rows[0].sandbox)
+    throw Error('sandbox_managed')
+}
 const grace = 24 * 60 * 60 * 1000
 async function candidates(query: Query, store: Storage) {
   const id = await store.identity()
@@ -265,6 +271,7 @@ export async function cleanup(
   store: Storage,
   { apply = false, expect }: Options = {},
 ) {
+  if (apply) await guardSandbox(query)
   const { items, token, catalog, id } = await candidates(query, store)
   if ((apply || expect !== undefined) && expect !== token) throw Error('stale')
   if (apply) {

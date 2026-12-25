@@ -23,7 +23,7 @@ export function request(c) {
   }
 }
 // Small, deterministic, stored NS-007 archives. No source artwork in Git.
-export async function zip(count = 10, file, large = false) {
+export async function zip(count = 10, file, large = false, hue = 0) {
   const records = [],
     directory = []
   let offset = 0
@@ -34,7 +34,7 @@ export async function zip(count = 10, file, large = false) {
         width: large ? 1440 : 24 + n,
         height: large ? 2560 : n === 2 ? 16 : 56,
         channels: 3,
-        background: { r: 22 * n, g: 100, b: 32 },
+        background: { r: 22 * n, g: 100 + hue, b: 32 },
       },
     })
       .png()
