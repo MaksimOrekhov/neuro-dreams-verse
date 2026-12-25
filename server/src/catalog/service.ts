@@ -19,7 +19,9 @@ export function etag(resource: Resource, json: string) {
 }
 function representation(resource: Resource, data: unknown) {
   const json = serialize(data)
-  return { json, tag: etag(resource, json) }
+  // Encode once per verified representation. Slow concurrent HTTP 200 readers
+  // can share the same bytes instead of each queuing a full UTF-8 conversion.
+  return { json: Buffer.from(json), tag: etag(resource, json) }
 }
 export function project(row: Awaited<ReturnType<CatalogRepository['current']>>) {
   const envelope = { schemaVersion: 1, revision: row.revision }

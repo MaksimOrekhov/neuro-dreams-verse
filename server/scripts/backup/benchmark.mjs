@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises'
-import { resolve, join } from 'node:path'
-import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { textured } from '../acceptance/textured.mjs'
 import { fixture } from '../../test/media-fixture.mjs'
 import { live } from '../../../app/src/content/live.ts'
 import template from '../../test/manifest-v1.json' with { type: 'json' }
@@ -14,24 +14,6 @@ import { lab, source } from './lab.mjs'
 const now = () => performance.now()
 const mib = 1024 ** 2
 const percentile = (v, p) => [...v].sort((a, b) => a - b)[Math.ceil(p * v.length) - 1]
-async function textured(data, root) {
-  const sharp = createRequire(new URL('../../../app/package.json', import.meta.url))('sharp')
-  const width = 1440,
-    height = 2176
-  for (const w of data.works) {
-    const raw = Buffer.alloc(width * height * 3)
-    let seed = w.id + 1
-    for (let i = 0; i < raw.length; i++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-      raw[i] = ((i % width) / 4 + (seed >>> 26)) % 256
-    }
-    const file = 'unique-' + w.id + '.webp'
-    const { size } = await sharp(raw, { raw: { width, height, channels: 3 } })
-      .webp({ quality: 82 })
-      .toFile(join(root, file))
-    w.variants.download = { ...w.variants.download, width, height, bytes: size, url: './' + file }
-  }
-}
 async function request(url, tag) {
   const start = now()
   const res = await fetch(url + '/api/v1/catalog', { headers: tag ? { 'If-None-Match': tag } : {} })

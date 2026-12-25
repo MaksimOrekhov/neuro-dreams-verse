@@ -40,7 +40,11 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - name: Build once for browser tests and Pages
+        env:
+          PGPASSWORD: NDV_PRIVATE_CANARY
         run: npm exec -- vite build
+      - name: Verify static artifact boundaries
+        run: node --experimental-strip-types ../scripts/acceptance-pages.mjs
       - uses: actions/cache@v6
         with:
           path: ~/AppData/Local/ms-playwright

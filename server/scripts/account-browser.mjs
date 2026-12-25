@@ -87,6 +87,32 @@ async function exercise(engine, { start, stop }) {
     reducedMotion: 'reduce',
   })
   const p = await context.newPage()
+  // WebKit can already report offline on a Docker internal network without
+  // a default route. Verify actual transport failure before supplying the
+  // transition event that cannot occur when the initial state is offline.
+  let isolated = false
+  async function setOffline(value) {
+    if (value)
+      isolated =
+        engine === webkit &&
+        !!process.env.NDV_ACCEPTANCE &&
+        !(await p.evaluate(() => window.navigator.onLine))
+    await context.setOffline(value)
+    if (!isolated) return
+    const reachable = await p.evaluate(async () => {
+      try {
+        return (await fetch('/health/live', { cache: 'no-store' })).ok
+      } catch {
+        return false
+      }
+    })
+    assert.equal(reachable, !value)
+    console.log(
+      'Docker WebKit initial offline state, verified transport and simulated event',
+      value,
+    )
+    await p.evaluate((type) => window.dispatchEvent(new Event(type)), value ? 'offline' : 'online')
+  }
   const shot = async (label) => {
     if (engine === chromium) await capture(p, label)
   }
@@ -232,7 +258,7 @@ async function exercise(engine, { start, stop }) {
     await expect.poll(async () => (await read(p)).saved).toContain(0)
     await status(p, 'Synced')
     await sync(peer)
-    await context.setOffline(true)
+    await setOffline(true)
     await status(p, 'Offline')
     await click(p, 'Save Moonveil')
     await p.locator('.viewer').click()
@@ -241,7 +267,7 @@ async function exercise(engine, { start, stop }) {
     await p.keyboard.press('Escape')
     await click(peer, 'Save Moonveil')
     await expect.poll(async () => (await read(peer)).saved).not.toContain(0)
-    await context.setOffline(false)
+    await setOffline(false)
     await status(p, 'Action required')
     await p.locator('.viewer').click()
     await click(p, 'Review changes')
@@ -250,7 +276,7 @@ async function exercise(engine, { start, stop }) {
     await status(p, 'Synced')
     await p.keyboard.press('Escape')
     // Undo an unsent change without an HTTP write.
-    await context.setOffline(true)
+    await setOffline(true)
     await status(p, 'Offline')
     await click(p, 'Save Moonveil')
     await click(p, 'Undo')
@@ -258,7 +284,7 @@ async function exercise(engine, { start, stop }) {
       'aria-pressed',
       'false',
     )
-    await context.setOffline(false)
+    await setOffline(false)
     await sync(p)
     await stop()
     await click(p, 'Save Moonveil')

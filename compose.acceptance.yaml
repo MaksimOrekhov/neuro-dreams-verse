@@ -1,0 +1,84 @@
+services:
+  db:
+    labels:
+      ndv.acceptance: ${LAB_ID:?}
+    image: postgres:17-bookworm
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "shared_buffers=64MB", "-c", "log_parameter_max_length_on_error=0", "-c", "log_min_error_statement=panic"]
+    environment:
+      POSTGRES_DB: ndv_test
+      POSTGRES_USER: ndv_ci
+      POSTGRES_PASSWORD: ${LAB_PASSWORD:?run the acceptance driver}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    cpus: ${DB_CPUS:?}
+    mem_limit: ${DB_RAM:?}
+    memswap_limit: ${DB_RAM:?}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ndv_ci", "-d", "ndv_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+  lab:
+    labels:
+      ndv.acceptance: ${LAB_ID:?}
+    build:
+      context: .
+      dockerfile: acceptance.Dockerfile
+      target: ${LAB_TARGET:?}
+    init: true
+    cpus: ${LAB_CPUS:?}
+    mem_limit: ${LAB_RAM:?}
+    memswap_limit: ${LAB_RAM:?}
+    environment:
+      MALLOC_ARENA_MAX: "2"
+      PGHOST: 127.0.0.1
+      PGPORT: "55432"
+      PGDATABASE: ndv_test
+      PGUSER: ndv_ci
+      PGPASSWORD: ${LAB_PASSWORD:?}
+      NDV_MEDIA_ROOT: /state/media
+      NDV_DB_VOLUME: /state
+      NDV_ACCEPTANCE: ${LAB_ID:?}
+    volumes:
+      - state:/state
+      - vault:/vault
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "grep", "-qi", "0100007F:D888 ", "/proc/net/tcp"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+  driver:
+    labels:
+      ndv.acceptance: ${LAB_ID:?}
+    profiles: [pressure]
+    image: ${LAB_ID:?}-lab
+    pull_policy: never
+    network_mode: service:lab
+    command: ["node", "scripts/acceptance/client.mjs"]
+    init: true
+    mem_limit: 768m
+    depends_on:
+      lab:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "grep", "-qi", "0100007F:1067 ", "/proc/net/tcp"]
+      interval: 3s
+      retries: 20
+volumes:
+  pgdata:
+    labels:
+      ndv.acceptance: ${LAB_ID:?}
+  state:
+    labels:
+      ndv.acceptance: ${LAB_ID:?}
+  vault:
+    external: true
+    name: ${LAB_ID:?}_vault
+networks:
+  default:
+    labels:
+      ndv.acceptance: ${LAB_ID:?}
+    internal: true
