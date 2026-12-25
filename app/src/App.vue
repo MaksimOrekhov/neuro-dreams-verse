@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
-import { snapshot, retry, refreshing, degraded, epoch } from './snapshot'
+import { snapshot, retry, refreshing, degraded, mediaPending, epoch } from './snapshot'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import { Sparkle } from '@lucide/vue'
@@ -27,29 +27,32 @@ watch([epoch, gallery.selected], ([generation, item], [previous, old]) => {
 })
 const restored = ref(false)
 const retryButton = ref<HTMLButtonElement>()
-watch([epoch, degraded], async ([, offline], [, wasOffline], onCleanup) => {
-  if (offline) {
-    restored.value = false
-    return
-  }
-  let cancelled = false
-  onCleanup(() => {
-    cancelled = true
-  })
-  const focus = retryButton.value === document.activeElement
-  const missingCollection = route.name === 'CollectionDetails' && !gallery.volume.value
-  const missingArt = route.query.art !== undefined && !gallery.selected.value
-  if (missingCollection || missingArt)
-    await router.replace({
-      path: missingCollection ? '/collections' : route.path,
-      query: { ...route.query, art: missingArt ? undefined : route.query.art },
+watch(
+  [epoch, degraded, mediaPending],
+  async ([, offline, pending], [, wasOffline, wasPending], onCleanup) => {
+    if (offline) {
+      restored.value = false
+      return
+    }
+    let cancelled = false
+    onCleanup(() => {
+      cancelled = true
     })
-  await nextTick()
-  if (cancelled || !wasOffline) return
-  restored.value = true
-  if (focus && !gallery.selected.value)
-    document.querySelector('main')?.focus({ preventScroll: true })
-})
+    const focus = retryButton.value === document.activeElement
+    const missingCollection = route.name === 'CollectionDetails' && !gallery.volume.value
+    const missingArt = route.query.art !== undefined && !gallery.selected.value
+    if (missingCollection || missingArt)
+      await router.replace({
+        path: missingCollection ? '/collections' : route.path,
+        query: { ...route.query, art: missingArt ? undefined : route.query.art },
+      })
+    await nextTick()
+    if (cancelled || pending || !(wasOffline || wasPending)) return
+    restored.value = true
+    if (focus && !gallery.selected.value)
+      document.querySelector('main')?.focus({ preventScroll: true })
+  },
+)
 const { library, page, collection, scope, query, placeholder, selected, open, close, navigate } =
   gallery
 const viewerItems = useViewer(gallery)
@@ -118,7 +121,7 @@ async function search() {
           : 'Library repaired. Original data is backed up in this browser.'
       }}
     </p>
-    <div v-if="degraded" class="catalog-note" role="status">
+    <div v-if="degraded || mediaPending" class="catalog-note" role="status">
       <span v-if="refreshing">Checking the gallery…</span>
       <span
         v-else-if="
@@ -126,7 +129,7 @@ async function search() {
         "
         >This link is temporarily unavailable.</span
       >
-      <span v-else-if="snapshot.mode === 'api'"
+      <span v-else-if="snapshot.mode === 'api' && !mediaPending"
         >You're browsing a saved version of the gallery.</span
       >
       <span v-else>Some wallpapers are temporarily unavailable.</span>

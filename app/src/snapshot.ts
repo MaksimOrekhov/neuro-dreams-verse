@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from 'vue'
+import { inject, type InjectionKey, type VNode, computed, ref, shallowRef } from 'vue'
 import { buildCatalog } from './catalog.ts'
 import { buildVolumes } from './collections.ts'
 import { live } from './content/live.ts'
@@ -23,6 +23,17 @@ export const staticProvider = () => prepare(live, 'static')
 export const publication = shallowRef<Snapshot>()
 export const snapshot = computed(() => publication.value ?? staticProvider())
 export const degraded = ref(false)
+export const mediaPending = ref(false)
 export const refreshing = ref(false)
 export const epoch = ref(0)
 export const retry = shallowRef<() => Promise<void>>()
+
+type MediaEvents = {
+  onLoad?: (event: Event) => void
+  onError?: (event: Event) => void
+  onVnodeBeforeUnmount?: (node: VNode) => void
+}
+// Direct listeners also receive lazy image failures that Firefox does not
+// propagate to a document-level capture handler.
+export const mediaEventsKey: InjectionKey<MediaEvents> = Symbol('mediaEvents')
+export const useMediaEvents = () => inject(mediaEventsKey, {})

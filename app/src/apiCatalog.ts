@@ -182,27 +182,30 @@ export function apiProvider(source: string, timeout = 5000) {
       epoch.value++
     }
   }
-  function unavailable(url: string) {
+  function unavailable(url: string, connected?: Set<string>) {
     if (disposed || !current || publication.value !== current.value) return
     const id = Number(url.split('/').at(-1)?.split('-')[0])
     const item = current.value.byId.get(id)
     if (!item || (item.src !== url && item.variants.thumb.url !== url)) return
     degraded.value = true
     if (item.variants.thumb.url === url) {
+      if (connected)
+        for (const failed of failures) if (!connected.has(failed)) failures.delete(failed)
       failures.add(url)
       if (failures.size >= 3) fallback()
     }
   }
   function publish(data: Verified) {
+    if (current?.record.body === data.record.body) data.value = current.value
     if (publication.value !== data.value) {
+      failures.clear()
       publication.value = data.value
       epoch.value++
     }
     current = data
-    failures.clear()
     mediaFailed = false
   }
-  async function refresh() {
+  async function refresh(onValidated?: () => void) {
     if (disposed) return
     operation?.abort()
     const job = (operation = new AbortController())
@@ -240,15 +243,9 @@ export function apiProvider(source: string, timeout = 5000) {
       }
       if (mediaFailed && !(await usableMedia(result, job.signal))) return
       if (!active()) return
-      if (
-        current?.record.etag === result.record.etag &&
-        current.record.body === result.record.body &&
-        !failures.size
-      )
-        result.value = current.value
-      if (failures.size && publication.value === result.value) epoch.value++
       publish(result)
       degraded.value = false
+      onValidated?.()
     } catch {
       if (!active()) return
       degraded.value = true

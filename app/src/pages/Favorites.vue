@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { ArrowUpRight, Heart, SearchX } from '@lucide/vue'
 import { useGallery } from '../composables/gallery'
-import { snapshot } from '../snapshot'
+import { snapshot, useMediaEvents } from '../snapshot'
+const mediaEvents = useMediaEvents()
 const byId = computed(() => snapshot.value.byId)
 import GalleryHeading from '../components/GalleryHeading.vue'
 import LibraryTools from '../components/LibraryTools.vue'
@@ -71,7 +72,7 @@ watch([view, query, filter, criteria], () => {
         :href="'#/collections/' + volume.slug"
         @click.exact.prevent="navigate('Collections', volume.id)"
       >
-        <img :src="volume.cover.variants.thumb.url" alt="" />{{ volume.name }}
+        <img :src="volume.cover.variants.thumb.url" alt="" v-bind="mediaEvents" />{{ volume.name }}
         <ArrowUpRight :size="16" />
       </a>
     </nav>
@@ -81,7 +82,7 @@ watch([view, query, filter, criteria], () => {
     <template v-else-if="downloads">
       <div class="request-log">
         <button v-for="(r, i) in log" :key="r.time + '-' + i" @click="open(byId.get(r.id)!)">
-          <img :src="byId.get(r.id)?.variants.thumb.url" alt="" />
+          <img :src="byId.get(r.id)?.variants.thumb.url" alt="" v-bind="mediaEvents" />
           <span
             >{{ byId.get(r.id)?.name
             }}<small>{{ r.format }} · {{ r.width }} × {{ r.height }}</small></span

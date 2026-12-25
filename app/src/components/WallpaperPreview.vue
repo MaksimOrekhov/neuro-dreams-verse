@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMediaEvents } from '../snapshot'
 import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
 import {
   ArrowLeft,
@@ -19,6 +20,7 @@ import { initialFrame, displaySize, gesture, move, type Point, type Frame } from
 import FavoriteButton from './FavoriteButton.vue'
 import ScreenOverlay from './ScreenOverlay.vue'
 
+const mediaEvents = useMediaEvents()
 const props = defineProps<{
   item: Wallpaper
   items: Wallpaper[]
@@ -371,6 +373,7 @@ onBeforeUnmount(() => {
               (attempt && !previewUrl.startsWith('/media/v1/') ? '?retry=' + attempt : '')
             "
             :alt="item.alt"
+            v-bind="mediaEvents"
             @load="loaded"
             @error="unavailable"
           />

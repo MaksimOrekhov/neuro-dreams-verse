@@ -7,10 +7,11 @@ import { useReducedMotion } from '../motion'
 import Fade from 'embla-carousel-fade'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, Sparkles } from '@lucide/vue'
 import { type Wallpaper } from '../catalog'
-import { snapshot } from '../snapshot'
+import { snapshot, useMediaEvents } from '../snapshot'
 const featured = computed(() => snapshot.value.featured)
 import FavoriteButton from './FavoriteButton.vue'
 
+const mediaEvents = useMediaEvents()
 const props = defineProps<{ saved: number[]; previewing: boolean }>()
 defineEmits<{ preview: [item: Wallpaper]; toggle: [id: number]; collection: [theme: string] }>()
 
@@ -144,6 +145,7 @@ watch(api, (instance) => {
               alt=""
               :fetchpriority="i === index ? 'high' : 'auto'"
               draggable="false"
+              v-bind="mediaEvents"
             />
           </div>
         </div>

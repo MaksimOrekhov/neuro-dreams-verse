@@ -709,3 +709,217 @@ test('NDV31 unknown collection on changed 200 replaces only current history entr
   await expect(page).toHaveURL(/collections\?q=winter$/)
   await expect(page.locator('main')).toContainText('Winter Watch')
 })
+
+async function failedRetry(page: Page) {
+  const request = page.waitForResponse('**/api/v1/catalog')
+  await note(page).getByRole('button').click()
+  expect((await request).status()).toBe(503)
+  await expect(note(page).locator('button')).toHaveAttribute('aria-disabled', 'false')
+}
+test('NDV31 repeated global Retry repairs Moonveil after a failed retry @critical', async ({
+  page,
+  browserName,
+}) => {
+  const state = await seed(page, false)
+  state.offline = true
+  await page.route('**/media/v1/0-thumb-*', (r) =>
+    state.offline ? r.fulfill({ status: 503 }) : r.fallback(),
+  )
+  await page.reload()
+  await button(page, 'Save Moonveil').scrollIntoViewIfNeeded()
+  await expect(page.locator('.tile.failed')).toHaveCount(1)
+  await failedRetry(page)
+  state.offline = false
+  const request = page.waitForResponse('**/api/v1/catalog')
+  await retry(page)
+  expect((await request).status()).toBe(browserName === 'webkit' ? 200 : 304)
+  await expect(page.locator('.catalog-announcement')).toHaveText('Gallery restored.')
+  await expect(page.locator('.tile.failed')).toHaveCount(0)
+  await expect(page.locator('img[src*="/0-thumb-"]')).toHaveJSProperty('complete', true)
+})
+
+async function outage(page: Page, ids: number[], path = 'wallpapers') {
+  const state = await seed(page, false)
+  if (path === 'favorites') {
+    for (const name of ['Moonveil', 'Crimson Rose']) await button(page, 'Save ' + name).click()
+  }
+  await page.goto(base + '#/' + path)
+  const broken = new Set(ids)
+  const images: string[] = []
+  state.offline = true
+  await page.route('**/media/v1/*-thumb-*', (route) => {
+    const url = new URL(route.request().url())
+    const id = Number(url.pathname.split('/').at(-1)!.split('-')[0])
+    if (route.request().resourceType() === 'image') images.push(url.pathname + url.search)
+    return broken.has(id) ? route.fulfill({ status: 503 }) : route.fallback()
+  })
+  await page.reload()
+  await expect(note(page)).toBeVisible()
+  await expect(page.locator('img[data-failed-src]')).toHaveCount(ids.length)
+  await failedRetry(page)
+  images.length = 0
+  return { state, broken, images }
+}
+test('NDV31 repeated global Retry handles two failures and partial media recovery', async ({
+  page,
+}) => {
+  const { state, broken, images } = await outage(page, [0, 1])
+  await failedRetry(page)
+  await failedRetry(page)
+  expect(images).toEqual([])
+  state.offline = false
+  broken.delete(0)
+  await note(page).getByRole('button').click()
+  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+  await expect(button(page, 'Retry Crimson Rose')).toBeVisible()
+  await expect(note(page)).toBeVisible()
+  await expect(page.locator('.catalog-announcement')).toBeEmpty()
+  expect(images.sort()).toEqual([0, 1].map((id) => state.data.catalog.works[id].variants.thumb.url))
+  images.length = 0
+  broken.clear()
+  await retry(page)
+  await expect(button(page, 'Gothic Crimson Rose')).toBeEnabled()
+  expect(images).toEqual([state.data.catalog.works[1].variants.thumb.url])
+})
+
+for (const [path, id, event] of [
+  ['home', 5, 'focus'],
+  ['collections', 0, 'online'],
+  ['favorites', 0, 'focus'],
+] as const) {
+  test('NDV31 repeated global Retry via ' + event + ' on ' + path, async ({ page }) => {
+    const { state, broken, images } = await outage(page, [id], path)
+    if (path === 'favorites') {
+      await button(page, 'Select').click()
+      await button(page, 'Select Gothic Crimson Rose').click()
+    }
+    broken.clear()
+    state.offline = false
+    await page.evaluate((name) => window.dispatchEvent(new Event(name)), event)
+    await expect(note(page)).toHaveCount(0)
+    await expect(page.locator('.catalog-announcement')).toHaveText('Gallery restored.')
+    const img = page.locator('img[src*="/' + id + '-thumb-"]').first()
+    await expect(img).toBeVisible()
+    expect(await img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    expect(images.filter((url) => url.includes('/' + id + '-thumb-'))).toHaveLength(1)
+    if (path === 'favorites')
+      await expect(button(page, 'Select Gothic Crimson Rose')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+  })
+}
+test('NDV31 repeated global Retry preserves filtered URL and scroll on same-body 200', async ({
+  page,
+}) => {
+  const { state, broken, images } = await outage(page, [0], 'wallpapers?q=e&sort=oldest')
+  const url = page.url()
+  await page.evaluate(() => window.scrollTo(0, 320))
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(320)
+  broken.clear()
+  await page.route('**/api/v1/catalog', (r) =>
+    r.fulfill({ json: state.data, headers: { etag: '"v1"' } }),
+  )
+  await retry(page)
+  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+  await expect(page).toHaveURL(url)
+  expect(await page.evaluate(() => scrollY)).toBe(320)
+  expect(images).toEqual([state.data.catalog.works[0].variants.thumb.url])
+})
+test('NDV31 repeated global Retry skips locally repaired images', async ({ page }) => {
+  const { state, broken, images } = await outage(page, [0])
+  broken.clear()
+  await button(page, 'Retry Moonveil').click()
+  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+  state.offline = false
+  await retry(page)
+  expect(images).toEqual([state.data.catalog.works[0].variants.thumb.url])
+})
+test('NDV31 repeated global Retry ignores cards removed during request', async ({ page }) => {
+  const { state, broken, images } = await outage(page, [0])
+  const gate = requestGate()
+  await page.route('**/api/v1/catalog', async (r) => {
+    await gate.promise
+    await r.fallback()
+  })
+  state.offline = false
+  broken.clear()
+  await note(page).getByRole('button').click()
+  await page.goto(base + '#/favorites')
+  await expect(page.locator('.empty')).toBeVisible()
+  gate.resolve()
+  await expect(note(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/favorites$/)
+  expect(images).toEqual([])
+})
+test('NDV31 repeated global Retry uses only the new versioned URL on revision change', async ({
+  page,
+}) => {
+  const { state, images } = await outage(page, [0])
+  state.offline = false
+  state.data = fixture(true)
+  const thumb = state.data.catalog.works[0].variants.thumb
+  const old = thumb.url
+  thumb.version++
+  thumb.url = old.replace('-thumb-1-', '-thumb-2-')
+  files.set(thumb.url, files.get(old)!)
+  await page.route('**/media/v1/0-thumb-2-*', (r) =>
+    r.fulfill({ path: files.get(old)!, contentType: 'image/webp' }),
+  )
+  await retry(page)
+  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+  await expect(page.locator('img[src*="/0-thumb-"]')).toHaveAttribute('src', thumb.url)
+  expect(images).not.toContain(old)
+})
+
+test('NDV31 repeated global Retry retains preview crop and zoom while recovering a different card', async ({
+  page,
+}) => {
+  const { state, broken } = await outage(page, [0])
+  await button(page, 'Myth Holly Archer').click()
+  const canvas = page.locator('dialog canvas')
+  await button(page, '9:16').click()
+  await expect(page.locator('dialog .primary')).toBeEnabled()
+  await expect(page.locator('dialog .primary')).toContainText('1224 × 2176')
+  await canvas.press('=')
+  await canvas.press('ArrowDown')
+  await expect(page.getByLabel('Zoom', { exact: true })).toHaveValue('1.1')
+  await expect(page.locator('dialog .primary')).toContainText('1113 × 1978')
+  const crop = () =>
+    canvas.evaluate(async (el) => {
+      await new Promise(requestAnimationFrame)
+      return (el as HTMLCanvasElement).toDataURL()
+    })
+  const before = await crop()
+  const url = page.url()
+  state.offline = false
+  broken.clear()
+  await refresh(page)
+  await expect(note(page)).toHaveCount(0)
+  await expect(page).toHaveURL(url)
+  await expect(page.locator('dialog .primary')).toContainText('1113 × 1978')
+  await expect(page.getByLabel('Zoom', { exact: true })).toHaveValue('1.1')
+  expect((await crop()) === before).toBe(true)
+  await button(page, 'Close preview').click()
+  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+})
+
+test('NDV31 repeated global Retry releases pending images on navigation', async ({ page }) => {
+  const { state, broken } = await outage(page, [0])
+  state.offline = false
+  broken.clear()
+  const gate = requestGate()
+  await page.route('**/media/v1/0-thumb-*', async (route) => {
+    await gate.promise
+    await route.fulfill({ status: 503 })
+  })
+  const pending = page.waitForRequest('**/media/v1/0-thumb-*')
+  await note(page).getByRole('button').click()
+  await pending
+  await expect(page.locator('.catalog-announcement')).toBeEmpty()
+  await page.goto(base + '#/favorites')
+  await expect(page.locator('.empty')).toBeVisible()
+  gate.resolve()
+  await expect(note(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/favorites$/)
+})

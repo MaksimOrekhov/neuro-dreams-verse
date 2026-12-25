@@ -5,7 +5,15 @@ import App from './App.vue'
 import './theme.css'
 
 import { useLibraryStore } from './stores/library'
-import { snapshot, retry, refreshing, degraded } from './snapshot'
+import {
+  snapshot,
+  retry,
+  refreshing,
+  degraded,
+  mediaPending,
+  epoch,
+  mediaEventsKey,
+} from './snapshot'
 const app = createApp(App)
 async function boot() {
   if (import.meta.env.DEV && import.meta.env.VITE_CATALOG_MODE === 'api') {
@@ -19,11 +27,33 @@ async function boot() {
     const provider = apiProvider(
       location.origin + '/api/v1/catalog/' + import.meta.env.VITE_CATALOG_SOURCE,
     )
-    retry.value = provider.refresh
-    await provider.refresh()
-    function refresh() {
-      if (!refreshing.value) void provider.refresh()
+    // Only connected elements with the original failing URL are eligible.
+    function failedImages() {
+      return Array.from(host.querySelectorAll<HTMLImageElement>('img[data-failed-src]')).filter(
+        (image) => image.dataset.failedSrc === image.getAttribute('src'),
+      )
     }
+    function releaseImage(image: HTMLImageElement) {
+      if (!image.dataset.failedSrc) return
+      delete image.dataset.failedSrc
+      if (mediaPending.value) mediaPending.value = failedImages().length > 0
+    }
+    async function refresh() {
+      if (refreshing.value) return
+      const generation = epoch.value
+      await provider.refresh(() => {
+        const images = generation === epoch.value ? failedImages() : []
+        mediaPending.value = images.length > 0
+        for (const image of images) {
+          // WebKit can ignore assigning the same failed URL without first removing it.
+          image.removeAttribute('src')
+          image.loading = 'eager'
+          image.src = image.dataset.failedSrc!
+        }
+      })
+    }
+    retry.value = refresh
+    await refresh()
     function mediaEvent(event: Event) {
       const image = event.target
       if (
@@ -35,20 +65,25 @@ async function boot() {
         if (event.type === 'load') {
           image.style.removeProperty('visibility')
           provider.available(url)
+          releaseImage(image)
         } else {
           image.style.visibility = 'hidden'
-          provider.unavailable(url)
+          image.dataset.failedSrc = url
+          provider.unavailable(url, new Set(failedImages().map((img) => img.dataset.failedSrc!)))
         }
       }
     }
-    window.addEventListener('error', mediaEvent, true)
-    window.addEventListener('load', mediaEvent, true)
+    app.provide(mediaEventsKey, {
+      onLoad: mediaEvent,
+      onError: mediaEvent,
+      onVnodeBeforeUnmount({ el }) {
+        if (el instanceof HTMLImageElement) releaseImage(el)
+      },
+    })
     window.addEventListener('focus', refresh)
     window.addEventListener('online', refresh)
     app.onUnmount(() => {
       provider.dispose()
-      window.removeEventListener('error', mediaEvent, true)
-      window.removeEventListener('load', mediaEvent, true)
       window.removeEventListener('focus', refresh)
       window.removeEventListener('online', refresh)
     })

@@ -203,3 +203,32 @@ test('immutable browser hits cannot conceal a stopped server', async (t) => {
   assert.equal(snapshot.value.mode, 'static')
   provider.dispose()
 })
+
+test('reapplying a cached publication retains outstanding failures until actual image loads', async (t) => {
+  let offline = false
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.startsWith('/media/'))
+      return new Response('thumb', { headers: { 'content-type': 'image/webp' } })
+    return offline ? new Response(null, { status: 503 }) : response()
+  })
+  const provider = apiProvider('local')
+  await provider.refresh()
+  const first = snapshot.value
+  const [a, b, c] = first.artworks.map((item) => item.variants.thumb.url)
+  provider.unavailable(a)
+  let recoveries = 0
+  const confirmed = () => recoveries++
+  offline = true
+  await provider.refresh(confirmed)
+  await provider.refresh(confirmed)
+  assert.equal(recoveries, 0)
+  assert.equal(snapshot.value, first)
+  offline = false
+  await provider.refresh(confirmed)
+  assert.equal(recoveries, 1)
+  assert.equal(snapshot.value, first)
+  provider.unavailable(b)
+  provider.unavailable(c)
+  assert.equal(snapshot.value.mode, 'static')
+  provider.dispose()
+})
