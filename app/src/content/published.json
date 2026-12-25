@@ -55,5 +55,185 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "steel-flame-and-sunlight",
+      "number": 6,
+      "title": "Steel, Flame and Sunlight",
+      "description": "Blue steel catches the light, a ruby floats in flame, and leaves and gold frame watchful eyes. Four fantasy portraits move from storm clouds to the quiet of a sunlit forest.",
+      "theme": "Myth",
+      "publishedAt": "2026-12-25",
+      "swatches": ["#ffcc76", "#e55164", "#d5deef"],
+      "cover": 10004,
+      "id": "steel-flame-and-sunlight",
+      "members": [10002, 10003, 10004, 10005]
+    },
+    "works": [
+      {
+        "id": 10002,
+        "slug": "the-crystal-blade",
+        "title": "The Crystal Blade",
+        "alt": "A blonde woman with a thick braid wears polished silver armor and holds an upright sword with blue crystals against storm clouds.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-25",
+        "portrait": "49% 32%",
+        "landscape": "55% 3%",
+        "tags": ["Sword", "Silver armor", "Braid", "Lightning"],
+        "palette": ["Blue", "Silver", "Rose"],
+        "hair": "Blonde",
+        "light": "Soft",
+        "tint": "#ffcc76",
+        "variants": {
+          "thumb": {
+            "url": "./releases/steel-flame-and-sunlight/the-crystal-blade-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 23514
+          },
+          "preview": {
+            "url": "./releases/steel-flame-and-sunlight/the-crystal-blade-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 229768
+          },
+          "download": {
+            "url": "./releases/steel-flame-and-sunlight/the-crystal-blade-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 547178
+          }
+        }
+      },
+      {
+        "id": 10003,
+        "slug": "a-ruby-in-the-flame",
+        "title": "A Ruby in the Flame",
+        "alt": "A smiling woman with dark hair and a red drop earring holds her palm beneath a floating red gem surrounded by a ring of fire.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-25",
+        "portrait": "45% 34%",
+        "landscape": "43% 14%",
+        "tags": ["Ruby", "Fire", "Magic", "Red silk"],
+        "palette": ["Rose", "Red", "Blue"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#ffcc76",
+        "variants": {
+          "thumb": {
+            "url": "./releases/steel-flame-and-sunlight/a-ruby-in-the-flame-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 25072
+          },
+          "preview": {
+            "url": "./releases/steel-flame-and-sunlight/a-ruby-in-the-flame-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 235586
+          },
+          "download": {
+            "url": "./releases/steel-flame-and-sunlight/a-ruby-in-the-flame-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 537604
+          }
+        }
+      },
+      {
+        "id": 10004,
+        "slug": "under-the-green-canopy",
+        "title": "Under the Green Canopy",
+        "alt": "An auburn-haired archer with a pointed ear looks over her shoulder in a sunlit forest. Green leaf armor and orange arrow feathers frame her back.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-25",
+        "portrait": "57% 35%",
+        "landscape": "55% 28%",
+        "tags": ["Archer", "Forest", "Leaf armor", "Ponytail"],
+        "palette": ["Gold", "Red", "Silver"],
+        "hair": "Auburn",
+        "light": "Soft",
+        "tint": "#ffcc76",
+        "variants": {
+          "thumb": {
+            "url": "./releases/steel-flame-and-sunlight/under-the-green-canopy-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 24168
+          },
+          "preview": {
+            "url": "./releases/steel-flame-and-sunlight/under-the-green-canopy-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 236144
+          },
+          "download": {
+            "url": "./releases/steel-flame-and-sunlight/under-the-green-canopy-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 567944
+          }
+        }
+      },
+      {
+        "id": 10005,
+        "slug": "crown-of-the-sun",
+        "title": "Crown of the Sun",
+        "alt": "A woman with black curls and a gold tiara faces forward in a white robe. She wears a sunburst pendant and holds a gold staff with a glowing amber star.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-25",
+        "portrait": "50% 40%",
+        "landscape": "46% 37%",
+        "tags": ["Sunburst", "Tiara", "Golden staff", "Pearls"],
+        "palette": ["Gold", "Silver"],
+        "hair": "Black",
+        "light": "Bright",
+        "tint": "#ffcc76",
+        "variants": {
+          "thumb": {
+            "url": "./releases/steel-flame-and-sunlight/crown-of-the-sun-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 23898
+          },
+          "preview": {
+            "url": "./releases/steel-flame-and-sunlight/crown-of-the-sun-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 242732
+          },
+          "download": {
+            "url": "./releases/steel-flame-and-sunlight/crown-of-the-sun-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 568706
+          }
+        }
+      }
+    ]
   }
 ]

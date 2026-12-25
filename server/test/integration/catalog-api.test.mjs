@@ -1,3 +1,4 @@
+import { baseline, baselineRoot } from '../catalog-v1.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, rename, unlink, mkdir } from 'node:fs/promises'
@@ -18,7 +19,7 @@ import { LocalStorage } from '../../src/media/local.ts'
 import { mediaUrl } from '../../src/media/url.ts'
 import { errorSchema } from '../../src/http/errors.ts'
 const apply = { apply: true }
-const run = (name, fn, data) => test(name, () => fixture(fn, data))
+const run = (name, fn, data, root) => test(name, () => fixture(fn, data, root))
 const api = '/api/v1/'
 async function failure(res, status) {
   assert.equal(res.status, status)
@@ -137,7 +138,7 @@ run(
   },
 )
 
-const repeated = structuredClone(live)
+const repeated = structuredClone(baseline)
 repeated.releases.push({
   ...repeated.releases[0],
   id: 'Case_Sensitive',
@@ -159,6 +160,7 @@ run(
     )
   },
   repeated,
+  baselineRoot,
 )
 
 run(

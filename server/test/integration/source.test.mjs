@@ -1,3 +1,4 @@
+import { baseline, baselineRoot } from '../catalog-v1.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, mkdtemp, writeFile, copyFile, mkdir, rm } from 'node:fs/promises'
@@ -8,12 +9,11 @@ import { buildCatalog } from '../../../app/src/catalog.ts'
 import { results, defaults } from '../../../app/src/filters.ts'
 
 test('pinned V1 baseline and deterministic key order, significant array order', async () => {
-  const baseline = JSON.parse(await readFile('test/manifest-v1.json', 'utf8'))
   assert.equal(baseline.works.length, 9)
   assert.equal(baseline.releases.length, 5)
   assert.equal(baseline.releases.at(-1).number, 5)
   assert.equal(baseline.works.at(-1).id, 10001)
-  assert.equal((await inspect(baseline)).media.size, 27)
+  assert.equal((await inspect(baseline, baselineRoot)).media.size, 27)
   assert.equal(hash({ a: 0, b: 1 }), hash({ b: 1, a: 0 }))
   assert.notEqual(hash(baseline), hash({ ...baseline, works: [...baseline.works].reverse() }))
 })
@@ -63,9 +63,9 @@ test('Home ties differ from the Newest filter and stable edition order', () => {
     latest.slice(0, 4).map((w) => w.id),
     [0, 1, 2, 3],
   )
-  assert.equal(results(artworks, 'All', defaults())[0].id, 10001)
+  assert.equal(results(artworks, 'All', defaults())[0].id, Math.max(...data.works.map((w) => w.id)))
   assert.deepEqual(
     releases.map((r) => r.number),
-    [1, 2, 3, 4, 5],
+    data.releases.map((r) => r.number).sort((a, b) => a - b),
   )
 })

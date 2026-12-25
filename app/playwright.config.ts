@@ -36,10 +36,11 @@ export default defineConfig({
       url: 'http://127.0.0.1:4188/',
       reuseExistingServer: false,
     },
+    { command: 'node scripts/fixtures.mjs combined', url: baseURL, reuseExistingServer: false },
     {
       command:
-        'npm run preview -- --base /neuro-dreams-verse/ --host 127.0.0.1 --port 4186 --strictPort',
-      url: baseURL,
+        'npm run preview -- --base /neuro-dreams-verse/ --host 127.0.0.1 --port 4189 --strictPort',
+      url: 'http://127.0.0.1:4189/neuro-dreams-verse/',
       reuseExistingServer: false,
     },
     { command: 'node scripts/fixtures.mjs', url: snapshots, reuseExistingServer: false },
