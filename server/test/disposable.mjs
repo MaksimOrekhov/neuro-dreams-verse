@@ -1,8 +1,9 @@
+import { fixtureLocale } from './fixture-locale.mjs'
 import { randomBytes } from 'node:crypto'
 import { database, settings } from '../src/bootstrap.ts'
 import { migrate, runtimeRole } from '../src/db/migrate.ts'
 
-export async function disposable(run) {
+export async function disposable(run, locale) {
   const config = settings()
   if (
     config.database.database !== 'ndv_test' ||
@@ -27,7 +28,9 @@ export async function disposable(run) {
     }
   }
   try {
-    await admin.query('CREATE DATABASE ' + name + ' TEMPLATE template0')
+    await admin.query(
+      'CREATE DATABASE ' + name + ' TEMPLATE template0' + (locale ? fixtureLocale(locale) : ''),
+    )
     created = true
     return await run({ pool, upgrade, runtime })
   } finally {

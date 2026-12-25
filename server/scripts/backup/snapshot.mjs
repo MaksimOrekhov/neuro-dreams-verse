@@ -7,7 +7,7 @@ import copy from 'pg-copy-streams'
 import { LocalStorage } from '../../src/media/local.ts'
 import { assertReady, database } from '../../src/bootstrap.ts'
 import { hashes } from '../../src/db/plan.ts'
-import { fingerprint, receipt, relations } from '../catalog/snapshot.mts'
+import { technicalOrder, fingerprint, receipt, relations } from '../catalog/snapshot.mts'
 import { project } from '../../src/catalog/service.ts'
 import { mediaUrl } from '../../src/media/url.ts'
 import { checkDump, digest, distinct, format, free, id, requireSafe, write } from './vault.mjs'
@@ -68,9 +68,26 @@ const order = {
   rehearsal: 'id',
 }
 export const local =
-  "set local timezone='UTC';set local search_path=public,pg_temp;set local datestyle='ISO, YMD';set local bytea_output='hex';set local statement_timeout='5min';set local lock_timeout='10s'"
+  "set local timezone='UTC';set local intervalstyle='postgres';set local extra_float_digits=3;set local client_encoding='UTF8';set local search_path=public,pg_temp;set local datestyle='ISO, YMD';set local bytea_output='hex';set local statement_timeout='5min';set local lock_timeout='10s'"
 export const adminPool = (config) =>
   database({ ...config, database: { ...config.database, query_timeout: 0, max: 2 } })
+export async function environment(client, db = null) {
+  const row = (
+    await client.query(
+      `select current_setting('server_encoding') as "serverEncoding",pg_encoding_to_char(encoding) as "databaseEncoding",
+ datcollate as "collate",datctype as ctype,case datlocprovider when 'c' then 'libc' when 'i' then 'icu' when 'b' then 'builtin' end as provider,
+ case when datlocprovider='i' then datlocale end as "icuLocale",datcollversion as "collationVersion",
+ pg_database_collation_actual_version(oid) as actual,
+ pg_collation_actual_version(to_regcollation('pg_catalog."und-x-icu"')) as "folderCollation" from pg_database where datname=coalesce($1::name,current_database())`,
+      [db],
+    )
+  ).rows[0]
+  requireSafe(row?.serverEncoding === 'UTF8' && row.databaseEncoding === 'UTF8', 'encoding')
+  requireSafe(row.folderCollation, 'folder_icu_missing')
+  requireSafe(!row.collationVersion || row.actual === row.collationVersion, 'collation_stale')
+  delete row.actual
+  return row
+}
 export async function plan(client) {
   const { rows } = await client.query(
     `select t.tablename as name,string_agg(quote_ident(a.attname),',' order by a.attnum) as cols from pg_tables t join pg_attribute a on a.attrelid=to_regclass('public.'||quote_ident(t.tablename)) where schemaname='public' and attnum>0 and not attisdropped and attgenerated='' group by t.tablename`,
@@ -85,11 +102,17 @@ export async function plan(client) {
   )
   return names.map((name) => ({ name, cols: cols[name] }))
 }
-export async function dump(client, table, path) {
+export async function dump(client, table, path, version = 2) {
   const { name, cols } = table
   const stream = client.query(
     copy.to(
-      'COPY (SELECT ' + cols + ' FROM public.' + name + ' ORDER BY ' + order[name] + ') TO STDOUT',
+      'COPY (SELECT ' +
+        cols +
+        ' FROM public.' +
+        name +
+        ' ORDER BY ' +
+        (version === 1 ? order[name] : technicalOrder(name, order[name])) +
+        ') TO STDOUT',
     ),
   )
   const hash = createHash('sha256')
@@ -115,16 +138,46 @@ export async function dump(client, table, path) {
     })
   return { bytes, rows, sha256: hash.digest('hex') }
 }
+export async function checkFolderLabels(client, dir) {
+  // Evaluate the NDV-033 owner-scoped key using the target ICU installation
+  // before provisioning credentials or writing media. Real constraints still
+  // run independently when COPY loads the migrated tables.
+  await client.query('begin')
+  try {
+    await client.query(local)
+    await client.query(
+      'set local log_min_error_statement=panic;set local log_error_verbosity=terse',
+    )
+    await client.query(`create temp table folder_probe(owner uuid,folder_id uuid,name text,rank numeric(23,0)) on commit drop;
+ create unique index folder_label on folder_probe(owner,lower(name collate "und-x-icu"))`)
+    await pipeline(
+      createReadStream(join(dir, 'library_folders.copy')),
+      client.query(copy.from('COPY pg_temp.folder_probe FROM STDIN')),
+    )
+  } finally {
+    await client.query('rollback')
+  }
+}
 export async function restoreTable(client, table, dir) {
   await pipeline(
     createReadStream(join(dir, table.name + '.copy')),
     client.query(copy.from('COPY public.' + table.name + ' (' + table.cols + ') FROM STDIN')),
   )
 }
-export async function inspect(client, storage, sandbox, created) {
+export async function inspect(client, storage, sandbox, created, manifest) {
   const q = client.query.bind(client)
   const active = await receipt(q)
-  requireSafe(active && active.state_hash === (await fingerprint(q)).state, 'catalog')
+  requireSafe(active, 'catalog')
+  const fp = await fingerprint(q, active.state_hash, manifest?.legacyOrder)
+  requireSafe(
+    active.state_hash === fp.state,
+    manifest?.version === 1 ? 'legacy_locale_or_catalog' : 'catalog',
+  )
+  if (manifest?.version === 2)
+    requireSafe(
+      fp.portable === manifest.portableState && !!fp.proof === !!manifest.legacyOrder,
+      'fingerprint',
+    )
   const row = (
     await q(
       'select manifest,storage_id,revision_id as revision from catalog_publication join media_binding using(storage_id,revision_id)',
@@ -159,7 +212,9 @@ export async function inspect(client, storage, sandbox, created) {
     ? `union all select a->>'sha256',(a->>'bytes')::bigint from rehearsal r cross join lateral jsonb_array_elements(candidate->'assets') a where not cancelled and result is null and expires>$1 and a->>'sha256'=any(staged)`
     : ''
   const files = await q(
-    'select sha256,bytes from media_files ' + staged + ' order by 1',
+    'select sha256,bytes from media_files ' +
+      staged +
+      (manifest?.version === 1 ? ' order by 1' : ''),
     sandbox ? [created] : [],
   )
   for (const { sha256, bytes } of files.rows) {
@@ -169,7 +224,16 @@ export async function inspect(client, storage, sandbox, created) {
     )
     objects.set(sha256, { bytes: Number(bytes), sha256 })
   }
-  return { objects: [...objects.values()], revision: active.revision }
+  return {
+    fingerprint: fp.proof ? 1 : 2,
+    portableState: fp.portable,
+    legacyOrder: fp.proof,
+    objects:
+      manifest?.version === 1
+        ? [...objects.values()]
+        : [...objects.keys()].sort().map((key) => objects.get(key)),
+    revision: active.revision,
+  }
 }
 export async function copyObjects(source, target, files) {
   for (const f of files) {
@@ -207,6 +271,7 @@ export async function capture(config, root, hooks = {}) {
       "select current_setting('server_version_num')::int as postgres, now() as created, pg_database_size(current_database()) as bytes",
     )
     requireSafe(Math.trunc(info.postgres / 10000) === 17, 'postgres_version')
+    const env = await environment(c)
     await assertReady(c, config.media)
     const layout = await plan(c)
     const created = info.created.toISOString()
@@ -227,7 +292,9 @@ export async function capture(config, root, hooks = {}) {
     await q('commit')
     await q('select pg_advisory_unlock_shared(25001)')
     const m = format.parse({
-      version: 1,
+      version: 2,
+      serialization: 2,
+      environment: env,
       id: key,
       created,
       postgres: info.postgres,

@@ -23,12 +23,12 @@ export function requireSafe(ok, code) {
   if (!ok) throw new Failure(code)
 }
 export const digest = (data) => createHash('sha256').update(data).digest('hex')
-export const idPattern = /^v1-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
-export const id = () => 'v1-' + randomUUID()
+export const idPattern = /^v[12]-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
+export const id = () => 'v2-' + randomUUID()
 const sha = z.string().regex(/^[a-f0-9]{64}$/)
 const integer = z.number().int().nonnegative()
 const record = z.strictObject({ bytes: integer, sha256: sha })
-export const format = z.strictObject({
+const legacy = z.strictObject({
   version: z.literal(1),
   id: z.string().regex(idPattern),
   created: z.iso.datetime(),
@@ -43,6 +43,33 @@ export const format = z.strictObject({
   objects: z.array(record.extend({ bytes: z.number().int().positive().max(maxBytes) })),
   databaseBytes: integer,
 })
+const locale = z.string().max(256)
+export const format = z
+  .discriminatedUnion('version', [
+    legacy,
+    legacy.extend({
+      version: z.literal(2),
+      serialization: z.literal(2),
+      fingerprint: z.union([z.literal(1), z.literal(2)]),
+      portableState: sha,
+      legacyOrder: z.record(z.string(), z.array(z.number().int().positive())).nullable(),
+      environment: z.strictObject({
+        serverEncoding: locale,
+        databaseEncoding: locale,
+        collate: locale,
+        ctype: locale,
+        provider: z.enum(['libc', 'icu', 'builtin']),
+        icuLocale: locale.nullable(),
+        collationVersion: locale.nullable(),
+        folderCollation: locale.nullable(),
+      }),
+    }),
+  ])
+  .refine(
+    (m) =>
+      m.id.startsWith('v' + m.version + '-') &&
+      (m.version === 1 || (m.fingerprint === 1) === !!m.legacyOrder),
+  )
 export async function exists(path) {
   try {
     return await lstat(path)
@@ -198,12 +225,20 @@ export async function list(root) {
       let drilled = null
       if (await exists(stamp)) {
         requireSafe((await regular(stamp)) < 128, 'stamp')
-        const [seal, time] = (await readFile(stamp, 'utf8')).split(' ')
+        const value = await readFile(stamp, 'utf8')
+        const [seal, time] =
+          m.version === 1 && !value.includes(' ')
+            ? [await readFile(join(root, key, 'COMPLETE'), 'utf8'), value]
+            : value.split(' ')
         requireSafe(seal === (await readFile(join(root, key, 'COMPLETE'), 'utf8')), 'stamp')
         drilled = z.iso.datetime().parse(time)
       }
       result.push({
         id: key,
+        version: m.version,
+        environment: m.environment ?? null,
+        serialization: m.serialization ?? 1,
+        fingerprint: m.fingerprint ?? 1,
         storage: m.storage,
         created: m.created,
         revision: m.revision,

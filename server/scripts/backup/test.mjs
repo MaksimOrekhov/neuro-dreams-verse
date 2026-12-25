@@ -54,6 +54,8 @@ test('reject corruption, missing media, incompatible versions and incomplete res
     for (const [changes, reason] of [
       [{ postgres: 160000 }, /postgres_version/],
       [{ schema: 0 }, /schema/],
+      [{ environment: { ...m.environment, databaseEncoding: 'LATIN1' } }, /encoding/],
+      [{ portableState: '0'.repeat(64) }, /fingerprint/],
       [{}, null],
     ]) {
       const raw = JSON.stringify({ ...m, ...changes })
@@ -234,74 +236,77 @@ test('recover after complete source loss, racing publication, cleanup, rollback,
   lab(async ({ root, config, target }) => {
     const viewers = []
     let job, result, sourcePath
-    const key = await fixture(async (ctx) => {
-      sourcePath = ctx.media
-      assert.ok((await ctx.sync({ apply: true })).ready)
-      return serveStack(
-        ctx,
-        async ({ key, sweep }) => {
-          const send = client(key)
-          job = await prepare(send, ctx.query, 0)
-          const src = source(ctx)
-          const prior = await capture(src, root, {
-            snapshot: async () => {
-              result = await send(job.id + '/commit', job.confirm)
-              await assert.rejects(ctx.sync({ apply: true }), /sandbox_managed/)
-            },
-          })
-          assert.equal(prior.m.tables.works.rows, 9)
-          await verify(root, prior.m.id, tables)
-          await identity({ ...ctx.runtime, media: ctx.media }, async (http) => {
-            for (const username of ['dawn', 'dusk']) {
-              const password = randomUUID()
-              const a = await account(http, username, undefined, password)
-              const mutation = op('0', {
-                type: 'save',
-                ids: username === 'dawn' ? [10002, 0, 10001] : [0, 10001],
-              })
-              const receipt = await a.execute(mutation)
-              await a.apply({ type: 'bookmark', releaseId: 'winter-watch' })
-              await a.apply({ type: 'createFolder', name: 'Garden', ids: [10001, 0] })
-              await a.undo(await a.apply({ type: 'unsave', ids: [0] }))
-              await a.undo(await a.apply({ type: 'save', ids: [1] }))
-              const pending = await a.apply({ type: 'save', ids: [2] })
-              viewers.push({
-                username,
-                password,
-                old: a.cookie,
-                library: await a.read(),
-                mutation,
-                receipt,
-                pending,
-              })
-            }
-          })
-          let clean
-          const final = await capture(src, root, {
-            snapshot: async (c) => {
-              const lock = await ctx.query('select pg_try_advisory_lock(25003) as ok')
-              assert.equal(lock.rows[0].ok, false)
-              await ctx.query('update libraries set revision=revision+1')
-              await send(job.id + '/rollback', {
-                confirm: job.confirm.confirm.replace('APPROVE', 'WITHDRAW'),
-              })
-              clean = sweep({ grace: 0 })
-              assert.equal((await c.query('select count(*) from works')).rows[0].count, '10')
-            },
-          })
-          await clean
-          assert.equal(final.m.revision, result.revision)
-          return final.m.id
-        },
-        enable,
-      )
-    })
+    const key = await fixture(
+      async (ctx) => {
+        sourcePath = ctx.media
+        assert.ok((await ctx.sync({ apply: true })).ready)
+        return serveStack(
+          ctx,
+          async ({ key, sweep }) => {
+            const send = client(key)
+            job = await prepare(send, ctx.query, 0)
+            const src = source(ctx)
+            const prior = await capture(src, root, {
+              snapshot: async () => {
+                result = await send(job.id + '/commit', job.confirm)
+                await assert.rejects(ctx.sync({ apply: true }), /sandbox_managed/)
+              },
+            })
+            assert.equal(prior.m.tables.works.rows, 9)
+            await verify(root, prior.m.id, tables)
+            await identity({ ...ctx.runtime, media: ctx.media }, async (http) => {
+              for (const username of ['dawn', 'dusk']) {
+                const password = randomUUID()
+                const a = await account(http, username, undefined, password)
+                const mutation = op('0', {
+                  type: 'save',
+                  ids: username === 'dawn' ? [10002, 0, 10001] : [0, 10001],
+                })
+                const receipt = await a.execute(mutation)
+                await a.apply({ type: 'bookmark', releaseId: 'winter-watch' })
+                await a.apply({ type: 'createFolder', name: 'Garden', ids: [10001, 0] })
+                await a.undo(await a.apply({ type: 'unsave', ids: [0] }))
+                await a.undo(await a.apply({ type: 'save', ids: [1] }))
+                const pending = await a.apply({ type: 'save', ids: [2] })
+                viewers.push({
+                  username,
+                  password,
+                  old: a.cookie,
+                  library: await a.read(),
+                  mutation,
+                  receipt,
+                  pending,
+                })
+              }
+            })
+            let clean
+            const final = await capture(src, root, {
+              snapshot: async (c) => {
+                const lock = await ctx.query('select pg_try_advisory_lock(25003) as ok')
+                assert.equal(lock.rows[0].ok, false)
+                await ctx.query('update libraries set revision=revision+1')
+                await send(job.id + '/rollback', {
+                  confirm: job.confirm.confirm.replace('APPROVE', 'WITHDRAW'),
+                })
+                clean = sweep({ grace: 0 })
+                assert.equal((await c.query('select count(*) from works')).rows[0].count, '10')
+              },
+            })
+            await clean
+            assert.equal(final.m.revision, result.revision)
+            return final.m.id
+          },
+          enable,
+        )
+      },
+      undefined,
+      undefined,
+      'C',
+    )
     assert.ok(!(await exists(sourcePath)))
-    await recover(
-      config,
-      root,
-      key,
-      target(async (ctx) => {
+    await recover(config, root, key, {
+      ...target(async (ctx) => {
+        assert.equal(ctx.result.compatibility, 'locale_difference_validated')
         await identity({ ...ctx.runtime, media: ctx.media }, async (http) => {
           for (const v of viewers) {
             await http.expect(401, 'me', undefined, v.old)
@@ -337,5 +342,6 @@ test('recover after complete source loss, racing publication, cleanup, rollback,
           (c) => sandbox(c, 'synthetic-only', true),
         )
       }),
-    )
+      locale: 'en-US',
+    })
   }))

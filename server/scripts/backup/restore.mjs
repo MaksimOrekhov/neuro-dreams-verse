@@ -5,6 +5,8 @@ import { LocalStorage } from '../../src/media/local.ts'
 import { migrate, runtimeRole } from '../../src/db/migrate.ts'
 import { assertReady } from '../../src/bootstrap.ts'
 import {
+  environment,
+  checkFolderLabels,
   adminPool,
   tables,
   plan,
@@ -15,6 +17,7 @@ import {
   dump,
 } from './snapshot.mjs'
 import {
+  Failure,
   verify,
   exists,
   free,
@@ -26,12 +29,13 @@ import {
   size,
 } from './vault.mjs'
 
+import { fixtureLocale } from '../../test/fixture-locale.mjs'
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 async function validate(c, m, media) {
   const store = new LocalStorage(media)
   const storage = await store.identity()
   await assertReady(c, media)
-  const refs = await inspect(c, storage, !!m.tables.rehearsal, m.created)
+  const refs = await inspect(c, storage, !!m.tables.rehearsal, m.created, m)
   requireSafe(refs.revision === m.revision && same(refs.objects, m.objects), 'references')
   for (const obj of refs.objects) await store.verify(obj)
   requireSafe(!(await c.query('select 1 from sessions limit 1')).rowCount, 'sessions')
@@ -58,11 +62,11 @@ async function validate(c, m, media) {
       )
       t.cols = t.cols.replace('storage_id', "'" + m.storage + "'::uuid as storage_id")
     }
-    const h = await dump(c, t)
+    const h = await dump(c, t, undefined, m.version)
     const expected = m.tables[t.name]
     requireSafe(
       h.sha256 === expected.sha256 && h.rows === expected.rows && h.bytes === expected.bytes,
-      'row_mismatch',
+      m.version === 1 ? 'legacy_locale_or_rows' : 'row_mismatch',
     )
   }
 }
@@ -116,6 +120,12 @@ export async function recover(config, root, key, opts = {}) {
       )
     ).rows[0]
     requireSafe(Math.trunc(server.v / 10000) === 17, 'postgres_version')
+    if (m.version === 2)
+      requireSafe(
+        m.environment.databaseEncoding === 'UTF8' && m.environment.serverEncoding === 'UTF8',
+        'encoding',
+      )
+    await environment(maintenance, 'template0')
     const available = opts.free ?? free
     const reserve = 32 * 1024 ** 2 + size(m) * 2 + m.databaseBytes * 2
     requireSafe(
@@ -127,16 +137,27 @@ export async function recover(config, root, key, opts = {}) {
       !(await maintenance.query('select from pg_roles where rolname=$1', [role])).rowCount,
       'role',
     )
+    const locale = drill && opts.locale ? fixtureLocale(opts.locale) : ''
+    await maintenance.query(
+      'create database ' + name + ' template template0 connection limit 0' + locale,
+    )
+    made = true
+    await maintenance.query('revoke connect on database ' + name + ' from public')
+    c = await pool.connect()
+    const destination = await environment(c)
+    const compatibility =
+      m.version === 1
+        ? 'legacy_unrecorded'
+        : same(m.environment, destination)
+          ? 'exact'
+          : 'locale_difference_validated'
+    if (m.tables.library_folders.rows) await checkFolderLabels(c, join(root, key))
     await privateRoot(media, true)
     owned = true
     const store = new LocalStorage(media)
     if (retain) await write(join(media, '.ndv-media'), 'ndv:1:' + m.storage + '\n')
     const storage = await store.initialize()
     await copyObjects(new LocalStorage(join(root, key, 'media')), store, m.objects)
-    await maintenance.query('create database ' + name + ' template template0 connection limit 0')
-    made = true
-    await maintenance.query('revoke connect on database ' + name + ' from public')
-    c = await pool.connect()
     const q = c.query.bind(c)
     await migrate(c, media, password)
     await q('begin')
@@ -177,6 +198,16 @@ export async function recover(config, root, key, opts = {}) {
         'alter table media_binding enable trigger invalidate_publication;alter table catalog_publication enable trigger immutable_publication',
       )
     }
+    if (m.legacyOrder) {
+      // Preserve the original immutable receipt. The witness only orders rows.
+      await q(
+        'create schema ndv_recovery; revoke all on schema ndv_recovery from public; create table ndv_recovery.legacy_order(receipt text primary key,proof jsonb not null)',
+      )
+      await q(
+        'insert into ndv_recovery.legacy_order select state_hash,$1 from catalog_imports where revision_id=$2',
+        [m.legacyOrder, m.revision],
+      )
+    }
     const before = performance.now()
     await validate(c, m, media)
     const verificationMs = performance.now() - before
@@ -184,6 +215,8 @@ export async function recover(config, root, key, opts = {}) {
     await maintenance.query('alter database ' + name + ' connection limit -1')
     const result = {
       database: name,
+      compatibility,
+      destination,
       revision: m.revision,
       objects: m.objects.length,
       verificationMs,
@@ -195,6 +228,13 @@ export async function recover(config, root, key, opts = {}) {
       await markDrill(root, key)
     }
     return result
+  } catch (error) {
+    if (error.code === '23505')
+      throw new Failure(
+        error.constraint === 'folder_label' ? 'folder_collision' : 'unique_conflict',
+      )
+    if (error.code === '23514') throw new Failure('constraint_conflict')
+    throw error
   } finally {
     c?.release(true)
     await pool.end()

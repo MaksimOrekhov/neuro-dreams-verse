@@ -11,7 +11,7 @@
     "backup:drill": "node --import tsx scripts/backup/cli.mjs drill",
     "backup:prune": "node --import tsx scripts/backup/cli.mjs prune",
     "backup:diagnostics": "node --import tsx scripts/backup/cli.mjs diagnostics",
-    "backup:test": "node --import tsx --test scripts/backup/test.mjs",
+    "backup:test": "node --import tsx --test --test-concurrency=1 scripts/backup/test.mjs scripts/backup/locale.test.mjs",
     "backup:benchmark": "node --import tsx scripts/backup/benchmark.mjs",
     "dev": "tsx watch --clear-screen=false src/main.ts",
     "media:init": "node --import tsx scripts/media.mjs init",

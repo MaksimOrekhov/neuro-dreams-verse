@@ -10,7 +10,7 @@ import { live } from '../../app/src/content/live.ts'
 import { publicRoot } from '../scripts/catalog/source.mts'
 import assert from 'node:assert/strict'
 
-export function fixture(fn, data = live, root = publicRoot) {
+export function fixture(fn, data = live, root = publicRoot, locale) {
   return disposable(async ({ pool, upgrade, runtime }) => {
     const media = await mkdtemp(resolve('node_modules/media-'))
     const store = new LocalStorage(media)
@@ -71,5 +71,5 @@ export function fixture(fn, data = live, root = publicRoot) {
       await app?.close()
       await rm(media, { recursive: true, force: true, maxRetries: 4 })
     }
-  })
+  }, locale)
 }

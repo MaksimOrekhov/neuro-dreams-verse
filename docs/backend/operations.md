@@ -52,22 +52,42 @@ In PowerShell use `Push-Location app`, `npx playwright install chromium` and `Po
 
 These tests close real connections and inject interruption at controlled boundaries. They do not simulate kernel power loss, fill a physical disk, deploy a second PostgreSQL major or transfer a real private archive.
 
+## Locale regression and compatibility
+
+At 507fa47 on PostgreSQL 17.12 the default order in libc C was `R-2,R2,R_2,r-2,r10`. ICU en-US returned `R_2,r-2,R-2,r10,R2`. In one C to ICU transfer the releases COPY SHA-256 changed from `3ff8a17224630ee4f296ca94d881cd2c5fd7054a5025a896d839f1da93d1cb82` to `f491ba892e0697d39c29c5ea81c86c5a740dd5583ca15b5e6b5eedccecaee0a2`. Identity and bookmark dumps changed too. Both directions failed at catalog verification before the final COPY comparison. Separate direct fingerprint calls also reflected the session time zone. The transaction paths already used UTC. V2 reproduces the first releases digest on both providers.
+
+| Exercise | Result |
+| --- | --- |
+| C to C | Exact match |
+| C to ICU en-US, ICU en-US to C | Successful independent restores and second-generation restores |
+| ICU en-US to ICU sv-SE | Verified, including Unicode folder labels and repeated import and sync |
+| Old ICU receipt captured to v2 and restored on C | Original receipt preserved and verified, next capture restored on sv-SE |
+| V1 matching or different order | Original ICU accepted, incompatible C refused, mixed rotation retains the drilled v1 |
+| Changed receipt, changed canonical fingerprint, incompatible encoding | Rejected even after recomputing the test archive seal |
+| Owner-scoped Garden and GARDEN conflict | Real target ICU expression rejected the injected duplicate before media transfer |
+
+Reproduce with `backup:test`. The collision uses a deliberately edited synthetic dump. These tests do not imply that different installed ICU versions necessarily collide. ICU en-US is the English US locale here. It does not require the operating system to install libc en_US. The independent GitHub jobs transfer only an in-memory generated five-work fixture with one synthetic WebP and zero users from Windows PostgreSQL to Linux PostgreSQL. No vault upload or retained archive is needed. See [migration steps](windows-to-linux.md).
+
 ## Measured baseline
 
-[Raw trials and column medians](backup-benchmark.csv) were recorded on local Windows, Node 22.22 and PostgreSQL 17.12. All times below are seconds. Recovery includes separate verify, a second integrity preflight, migration, restore, validation and a fresh Nest catalog response with matching ETag.
+[Raw trials and column medians](backup-benchmark.csv) were recorded on local Windows, Node 22.22 and PostgreSQL 17.12. Recovery includes separate verify, a second integrity preflight, migration, restore, validation and a fresh Nest catalog response with matching ETag.
 
-| Works | Unique files | Payload MiB | Create | Verify | Restore | Of which validation | Point age | Recovery |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 9 | 27 | 3.303 | .471 | .023 | .995 | .028 | .448 | 1.025 |
-| 100 | 1 | .149 | .114 | .011 | .578 | .018 | .096 | .587 |
-| 1,000 | 1 | 1.311 | .218 | .011 | .792 | .066 | .156 | .804 |
-| 10,000 | 1 | 13.165 | .600 | .019 | 2.293 | .404 | .582 | 2.313 |
-| 24 | 25 | 32.453 | .943 | .050 | 1.253 | .050 | .921 | 1.305 |
+Thirty trials compare v1 (507fa47) and portable v2 in separate runs. Each cell below shows the two medians in that order. The shared workloads have no accounts or folders, so they exclude the additional nonempty folder preflight. Backup payload sizes were unchanged.
 
-Each scenario runs three times. The current catalog uses real public files. Scaling fixtures share one small WebP across references to isolate row growth. The separate textured fixture uses 24 unique deterministic 1440 × 2176 quality-82 downloads and one common image. The latter delivered 42.647 decimal MB/s median during verified object transfer. Do not extrapolate the shared-image throughput to a unique library.
+| Works | Create s | Verify s | Restore s | Cleanup hold ms | Peak RSS MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 9 | 0.576 / 0.618 | 0.027 / 0.032 | 1.05 / 1.095 | 530.618 / 567.982 | 267.398 / 276.273 |
+| 100 | 0.115 / 0.136 | 0.011 / 0.012 | 0.662 / 0.792 | 82.307 / 98.733 | 271.992 / 276.273 |
+| 1000 | 0.224 / 0.225 | 0.012 / 0.014 | 0.887 / 0.923 | 184.49 / 184.757 | 271.992 / 276.273 |
+| 10000 | 0.712 / 0.729 | 0.021 / 0.019 | 2.705 / 2.635 | 662.43 / 675.971 | 547.676 / 537.961 |
+| 24 | 1.668 / 1.047 | 0.065 / 0.047 | 1.866 / 1.208 | 1597.582 / 975.421 | 575.391 / 562.047 |
 
-Payload sums COPY and object bytes, excluding metadata and filesystem blocks. Cleanup lock time measures the shared hold during snapshot and media copy, excluding initial lock acquisition. Median was 431 ms on the current catalog and 874 ms on textured media. It delays exclusive cleanup. HTTP measurements are 20 sequential warm conditional catalog reads before capture and continuous sequential 304 reads during capture. Current p50/p95 changed from 6.920/11.035 to 7.520/13.294 ms. The CSV includes sample counts. CPU measures process user plus system time divided by wall time through drill teardown. 100% is one logical core. RSS covers the combined Node fixture, Nest and driver, excluding PostgreSQL and browser. Idle is sampled after warmup. Peak is cumulative process high-water including earlier trials and image generation.
+For the current catalog v2 point age was 0.593 s and local recovery 1.129 s. Load, disk caches and CPU scheduling varied between runs. In particular the 24-image baseline already had much slower idle HTTP responses. The observed drop in transfer time cannot be attributed to the change in sorting alone.
+
+Each scenario runs three times. The current catalog uses real public files. Scaling fixtures share one small WebP across references to isolate row growth. The separate textured fixture uses 24 unique deterministic 1440 × 2176 quality-82 downloads and one common image. The latter delivered 38.864 decimal MB/s median during verified object transfer. Do not extrapolate the shared-image throughput to a unique library.
+
+Payload sums COPY and object bytes, excluding metadata and filesystem blocks. Cleanup lock time measures the shared hold during snapshot and media copy, excluding initial lock acquisition. Median was 568 ms on the current catalog and 975 ms on textured media. It delays exclusive cleanup. HTTP measurements are 20 sequential warm conditional catalog reads before capture and continuous sequential 304 reads during capture. Current p50/p95 changed from 8.608/12.699 to 9.579/14.624 ms. The CSV includes sample counts. CPU measures process user plus system time divided by wall time through drill teardown. 100% is one logical core. RSS covers the combined Node fixture, Nest and driver, excluding PostgreSQL and browser. Idle is sampled after warmup. Peak is cumulative process high-water including earlier trials and image generation.
 
 Observed recovery point age (RPO proxy) assumes loss immediately when create returns and measures from the database snapshot start. Measured local RTO runs from that simulated loss through validated API availability. Independent column medians need not sum. Daily scheduling can lose up to a day plus job and transfer time when successful. Missed backups increase exposure. Provisioning, archive transfer, decryption, human review and routing add to host-loss RTO. There is no continuous WAL recovery.
 
-**Planning estimate, no VPS measurement.** At 10,000 shared-image works the combined process measured 382 MiB idle and 502 MiB peak. The textured run reached 528 MiB and 113% CPU. A 1 GiB machine leaves roughly 496 MiB for PostgreSQL, OS, filesystem cache and other services at that peak. Keep one job at a time, avoid local builds and browser tests and drill elsewhere if memory is tight. Prefer 2 GiB for about 1.48 GiB remaining at that peak. Measure RSS, swapping, disk latency, free space and pool queues on the intended host before accepting either size. Budget disk from actual unique bytes and [retention](backup.md), independently of RAM.
+**Planning estimate, no VPS measurement.** At 10,000 shared-image works the combined process measured 417 MiB idle and 538 MiB peak. The textured run reached 562 MiB and 92% CPU. A 1 GiB machine leaves roughly 462 MiB for PostgreSQL, OS, filesystem cache and other services at that peak. Keep one job at a time, avoid local builds and browser tests and drill elsewhere if memory is tight. Prefer 2 GiB for about 1.45 GiB remaining at that peak. Measure RSS, swapping, disk latency, free space and pool queues on the intended host before accepting either size. Budget disk from actual unique bytes and [retention](backup.md), independently of RAM.

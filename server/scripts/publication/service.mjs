@@ -249,7 +249,9 @@ where current_database()=${dbName} and storage_id=${storage}::uuid`)
           const plan = await build(q, r.candidate, withdraw)
           // NDV-030 triggers revoke this generation on every catalog write.
           // Compare it again under the writer lock instead of hashing twice there.
-          requireState((await fingerprint(q)).state === plan.active.state_hash)
+          requireState(
+            (await fingerprint(q, plan.active.state_hash)).state === plan.active.state_hash,
+          )
           return plan
         },
         true,
