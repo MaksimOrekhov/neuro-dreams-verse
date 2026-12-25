@@ -18,6 +18,7 @@ async function exercise(engine, query, role) {
   const browser = await engine.launch()
   try {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 } })
+    context.setDefaultTimeout(15000)
     const page = await context.newPage()
     const peer = await context.newPage()
     const password = randomBytes(20).toString('hex')
@@ -85,13 +86,19 @@ async function exercise(engine, query, role) {
     await submit('register', name + '2', 202)
     await submit('login', name + '2', 200)
     await status(peer, signed + '2')
+    // Hold a copy only inside an isolated disposable browser context.
+    // Prove server-side revocation independently of the cookie jar cleanup.
+    const replay = await browser.newContext()
+    const me = origin + '/api/v1/me'
+    await replay.addCookies([await cookie()])
+    assert.equal((await replay.request.get(me)).status(), 200)
     const gate = Promise.withResolvers(),
       received = Promise.withResolvers()
     await page.route(
       '**/api/v1/me',
       async (route) => {
         const real = await route.fetch()
-        received.resolve()
+        received.resolve(real.status())
         await gate.promise
         await route.fulfill({ response: real })
       },
@@ -100,10 +107,11 @@ async function exercise(engine, query, role) {
     await click(page, 'Retry')
     const timer = setTimeout(() => received.reject(Error('Missing delayed /me')), 15000)
     try {
-      await received.promise
+      assert.equal(await received.promise, 200)
     } finally {
       clearTimeout(timer)
     }
+    const late = page.waitForResponse((r) => r.url() === me && r.status() === 200)
     try {
       await click(peer, 'Log out')
       await status(peer, 'Signed out')
@@ -111,13 +119,32 @@ async function exercise(engine, query, role) {
     } finally {
       gate.resolve()
     }
+    await late
     await page.waitForLoadState('networkidle')
     await status(page, 'Signed out')
-    assert.ok(!(await cookie()))
+    // Ignore any focus revalidation that started on the previous document.
+    let navigated = false
+    page.once('framenavigated', () => {
+      navigated = true
+    })
+    const fresh = page.waitForRequest((r) => navigated && r.url() === me)
+    await page.reload()
+    const response = await (await fresh).response()
+    assert.ok(response)
+    assert.equal(response.status(), 401)
+    assert.ok(response.headers()['x-request-id'])
+    assert.match(response.headers()['cache-control'], /no-store/)
+    await status(page, 'Signed out')
+    assert.equal((await replay.request.get(me)).status(), 401)
+    await replay.close()
+    console.log(name, 'after delayed 200: reload 401, previous cookie 401')
+    // Cross-process cookie stores can lag the response. Never print cookie values.
+    await expect.poll(async () => Boolean(await cookie())).toBe(false)
     await submit('login', name, 200)
     await status(peer, signed)
     await click(peer, 'Log out everywhere')
     await status(page, 'Signed out')
+    await expect.poll(async () => Boolean(await cookie())).toBe(false)
     await submit('login', name, 200)
     await query(
       "update sessions set created_at=now()-interval '2 hours',expires_at=now()-interval '1 hour'",

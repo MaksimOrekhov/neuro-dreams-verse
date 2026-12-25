@@ -49,7 +49,8 @@ export function setSession(res: Response, secure: boolean, token?: string) {
     sameSite: 'strict',
     secure,
     path: secure ? '/' : '/api/v1',
-    maxAge: token ? lifetime * 1000 : 0,
+    // Use an unambiguous date in the past even with client/server clock skew.
+    ...(token ? { maxAge: lifetime * 1000 } : { expires: new Date(1) }),
   })
 }
 

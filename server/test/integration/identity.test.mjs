@@ -93,7 +93,10 @@ test('switch and revoke independently across accounts and devices', () =>
     await expect(204, all, {}, a2)
     for (const key of [a2, a3]) await expect(401, 'me', undefined, key)
     assert.deepEqual(JSON.parse((await expect(200, 'me', undefined, b)).data), { username: 'bob' })
-    assert.match((await expect(204, logout, {}, b)).set, /Max-Age=0/)
+    assert.match(
+      (await expect(204, logout, {}, b)).set,
+      /^ndv_viewer=; Path=\/api\/v1; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Strict$/,
+    )
     await expect(401, 'me', undefined, b)
   }))
 test('revocation beats a login already verifying credentials', () =>

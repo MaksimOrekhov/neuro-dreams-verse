@@ -54,7 +54,7 @@ test('HTTPS uses strict host-only secure cookies on issue and clear', () => {
             sameSite: 'strict',
             secure: true,
             path: '/',
-            maxAge: value ? 43200000 : 0,
+            ...(value ? { maxAge: 43200000 } : { expires: new Date(1) }),
           })
         },
       },
