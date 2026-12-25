@@ -2,6 +2,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { fixture } from '../../test/media-fixture.mjs'
+import { live } from '../../../app/src/content/live.ts'
+import template from '../../test/manifest-v1.json' with { type: 'json' }
 import { synthetic } from '../../test/synthetic.mjs'
 import { createApplication } from '../../src/application.ts'
 import { capture, tables } from './snapshot.mjs'
@@ -37,11 +39,18 @@ async function request(url, tag) {
   requireSafe(res.status === (tag ? 304 : 200), 'api')
   return { ms: now() - start, tag: res.headers.get('etag') }
 }
-for (const n of [9, 100, 1000, 10000, 24]) {
-  const dir = n === 9 ? undefined : await mkdtemp(resolve('node_modules/synth-'))
+for (const [scenario, scale] of [
+  ['internal'],
+  ['shared', 100],
+  ['shared', 1000],
+  ['shared', 10000],
+  ['textured', 24],
+]) {
+  const dir = scenario === 'internal' ? undefined : await mkdtemp(resolve('node_modules/synth-'))
   try {
-    const data = dir ? await synthetic(n, dir) : undefined
-    if (n === 24) await textured(data, dir)
+    const data = dir ? await synthetic(scale, dir, template) : live
+    if (scenario === 'textured') await textured(data, dir)
+    const n = data.works.length
     await lab(async ({ root, config, target }) =>
       fixture(
         async (ctx) => {
@@ -66,6 +75,10 @@ for (const n of [9, 100, 1000, 10000, 24]) {
               background(),
             ])
             const created = now()
+            requireSafe(
+              out.m.tables.works.rows === n && out.m.tables.releases.rows === data.releases.length,
+              'benchmark_catalog',
+            )
             const loss = Date.now() - Date.parse(out.m.created)
             await verify(root, out.m.id, tables)
             const checked = now()
@@ -110,7 +123,7 @@ for (const n of [9, 100, 1000, 10000, 24]) {
               busy.length,
               out.m.objects.length,
             ]
-            console.log('BENCH ' + values.map((v) => +v.toFixed(3)).join(','))
+            console.log('BENCH ' + scenario + ',' + values.map((v) => +v.toFixed(3)).join(','))
           }
         },
         data,

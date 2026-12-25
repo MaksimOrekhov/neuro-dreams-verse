@@ -48,9 +48,18 @@ In PowerShell use `Push-Location app`, `npx playwright install chromium` and `Po
 | Restore twice, preserve identity and clone | Separate databases, validated rows, expected UUIDs |
 | CLI JSON round trip and rotation | Fresh permanent target checked before writes, explicit confirmation, unknown file and drilled survivor protected |
 | Source destroyed before restore | Two old cookies rejected, both accounts reauthenticated, ordered libraries, receipt replay and Undo checked via HTTP |
-| Restored Vue with Nest and synthetic publication | Chromium login, reload, Moonveil 0, Holly Archer 10001, Winter Watch 5, WebP and JPG, repeat commit and next work 10003 |
+| Restored Vue with Nest and synthetic publication | Chromium login, reload, Moonveil 0, Holly Archer 10001, Winter Watch 5, WebP and JPG, repeat commit and allocator checked against all source and staged IDs |
+| Current catalog and static visibility | Full ordered internal manifest, Steel edition, all historical identities and byte hashes restored. Public selection excludes the demos and Winter Watch. |
+| Second publication and selective withdrawal | Both generations restored. The later edition remains visible, the withdrawn edition stays reserved and a third publication advances the allocator. |
+| Sparse keys and shared bytes | Five nonconsecutive IDs, fifteen variant references, one physical WebP and a preserved high-water mark |
 
 These tests close real connections and inject interruption at controlled boundaries. They do not simulate kernel power loss, fill a physical disk, deploy a second PostgreSQL major or transfer a real private archive.
+
+## Catalog growth regression
+
+On e469dca (PR #61 synchronized with main 4be01f2), `backup:test` passed six groups and failed three. The interrupted restore and racing publication expected nine works but read thirteen. CLI verification expected 27 objects but read 39. Those failures masked the later checks for ten rows and the obsolete Blue Finch allocation. Work 10002 already belonged to The Crystal Blade.
+
+Fault injection uses generated files with fixed counts. The real-catalog tests separately derive expectations from `live`, published history, the original identity fixture, staged bytes and direct SHA-256 reads of the source variants. They compare ordered work and edition metadata, membership, physical objects, API projection, identity ledger and allocator. The isolated development API retains historical works. The static gallery applies the published-edition policy separately. At catalog revision 4be01f2 the two scopes contain 13 works across six releases and four works in one release respectively. The first sandbox allocation is 10006 for this revision only.
 
 ## Locale regression and compatibility
 
@@ -72,6 +81,22 @@ Reproduce with `backup:test`. The collision uses a deliberately edited synthetic
 
 [Raw trials and column medians](backup-benchmark.csv) were recorded on local Windows, Node 22.22 and PostgreSQL 17.12. Recovery includes separate verify, a second integrity preflight, migration, restore, validation and a fresh Nest catalog response with matching ETag.
 
+### Current internal catalog and scaling runs
+
+The CSV labels the Git revision of the catalog inputs separately from the format and scenario. The internal scenario counts the manifest supplied to the importer. Scaling scenarios use the frozen historical template so a new release cannot silently change the sample image. Fifteen trials at 4be01f2 produced these v2 medians.
+
+| Scenario | Works | Objects | Payload MiB | Create s | Verify s | Restore s | Cleanup hold ms | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| internal | 13 | 39 | 6.424 | 0.865 | 0.049 | 1.412 | 814.355 | 271.773 |
+| shared | 100 | 1 | 0.149 | 0.169 | 0.018 | 0.838 | 126.101 | 271.773 |
+| shared | 1000 | 1 | 1.311 | 0.265 | 0.013 | 1.076 | 213.067 | 271.773 |
+| shared | 10000 | 1 | 13.165 | 0.833 | 0.025 | 3.021 | 776.338 | 543.301 |
+| textured | 24 | 25 | 32.453 | 1.053 | 0.054 | 1.325 | 988.707 | 576.402 |
+
+Internal recovery point age was 0.839 s and local recovery took 1.453 s. The current snapshot includes all 39 WebPs. No real account data is used.
+
+### Historical catalog at 1756eac
+
 Thirty trials compare v1 (507fa47) and portable v2 in separate runs. Each cell below shows the two medians in that order. The shared workloads have no accounts or folders, so they exclude the additional nonempty folder preflight. Backup payload sizes were unchanged.
 
 | Works | Create s | Verify s | Restore s | Cleanup hold ms | Peak RSS MiB |
@@ -82,12 +107,14 @@ Thirty trials compare v1 (507fa47) and portable v2 in separate runs. Each cell b
 | 10000 | 0.712 / 0.729 | 0.021 / 0.019 | 2.705 / 2.635 | 662.43 / 675.971 | 547.676 / 537.961 |
 | 24 | 1.668 / 1.047 | 0.065 / 0.047 | 1.866 / 1.208 | 1597.582 / 975.421 | 575.391 / 562.047 |
 
-For the current catalog v2 point age was 0.593 s and local recovery 1.129 s. Load, disk caches and CPU scheduling varied between runs. In particular the 24-image baseline already had much slower idle HTTP responses. The observed drop in transfer time cannot be attributed to the change in sorting alone.
+For the historical nine-work catalog (27 objects, 3.303 MiB) v2 point age was 0.593 s and local recovery 1.129 s. Load, disk caches and CPU scheduling varied between runs. In particular the 24-image baseline already had much slower idle HTTP responses. The observed drop in transfer time cannot be attributed to the change in sorting alone.
 
-Each scenario runs three times. The current catalog uses real public files. Scaling fixtures share one small WebP across references to isolate row growth. The separate textured fixture uses 24 unique deterministic 1440 × 2176 quality-82 downloads and one common image. The latter delivered 38.864 decimal MB/s median during verified object transfer. Do not extrapolate the shared-image throughput to a unique library.
+### Measurement method
 
-Payload sums COPY and object bytes, excluding metadata and filesystem blocks. Cleanup lock time measures the shared hold during snapshot and media copy, excluding initial lock acquisition. Median was 568 ms on the current catalog and 975 ms on textured media. It delays exclusive cleanup. HTTP measurements are 20 sequential warm conditional catalog reads before capture and continuous sequential 304 reads during capture. Current p50/p95 changed from 8.608/12.699 to 9.579/14.624 ms. The CSV includes sample counts. CPU measures process user plus system time divided by wall time through drill teardown. 100% is one logical core. RSS covers the combined Node fixture, Nest and driver, excluding PostgreSQL and browser. Idle is sampled after warmup. Peak is cumulative process high-water including earlier trials and image generation.
+Each scenario runs three times. The current catalog uses real public files. Scaling fixtures share one small WebP across references to isolate row growth. The separate textured fixture uses 24 unique deterministic 1440 × 2176 quality-82 downloads and one common image. The latter delivered 37.925 decimal MB/s median during verified object transfer. Do not extrapolate the shared-image throughput to a unique library.
+
+Payload sums COPY and object bytes, excluding metadata and filesystem blocks. Cleanup lock time measures the shared hold during snapshot and media copy, excluding initial lock acquisition. Median was 814 ms on the current catalog and 989 ms on textured media. It delays exclusive cleanup. HTTP measurements are 20 sequential warm conditional catalog reads before capture and continuous sequential 304 reads during capture. Current p50/p95 changed from 13.268/15.207 to 15.647/20.342 ms. The CSV includes sample counts. CPU measures process user plus system time divided by wall time through drill teardown. 100% is one logical core. RSS covers the combined Node fixture, Nest and driver, excluding PostgreSQL and browser. Idle is sampled after warmup. Peak is cumulative process high-water including earlier trials and image generation.
 
 Observed recovery point age (RPO proxy) assumes loss immediately when create returns and measures from the database snapshot start. Measured local RTO runs from that simulated loss through validated API availability. Independent column medians need not sum. Daily scheduling can lose up to a day plus job and transfer time when successful. Missed backups increase exposure. Provisioning, archive transfer, decryption, human review and routing add to host-loss RTO. There is no continuous WAL recovery.
 
-**Planning estimate, no VPS measurement.** At 10,000 shared-image works the combined process measured 417 MiB idle and 538 MiB peak. The textured run reached 562 MiB and 92% CPU. A 1 GiB machine leaves roughly 462 MiB for PostgreSQL, OS, filesystem cache and other services at that peak. Keep one job at a time, avoid local builds and browser tests and drill elsewhere if memory is tight. Prefer 2 GiB for about 1.45 GiB remaining at that peak. Measure RSS, swapping, disk latency, free space and pool queues on the intended host before accepting either size. Budget disk from actual unique bytes and [retention](backup.md), independently of RAM.
+**Planning estimate, no VPS measurement.** At 10,000 shared-image works the combined process measured 424 MiB idle and 543 MiB peak. The textured run reached 576 MiB and 82% CPU. A 1 GiB machine leaves roughly 448 MiB for PostgreSQL, OS, filesystem cache and other services at that peak. Keep one job at a time, avoid local builds and browser tests and drill elsewhere if memory is tight. Prefer 2 GiB for about 1.44 GiB remaining at that peak. Measure RSS, swapping, disk latency, free space and pool queues on the intended host before accepting either size. Budget disk from actual unique bytes and [retention](backup.md), independently of RAM.

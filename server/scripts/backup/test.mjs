@@ -6,6 +6,13 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { readFile, writeFile, unlink, rm, rename, truncate, stat } from 'node:fs/promises'
+import { faultFixture, portableFixture } from './portable-fixture.mjs'
+import { expected, nextId, assertArchive, assertRestored } from './expectations.mjs'
+import { roles } from '../../../app/src/content/schema.ts'
+import { live } from '../../../app/src/content/live.ts'
+import history from '../../../app/src/content/published.json' with { type: 'json' }
+import baseline from '../../test/manifest-v1.json' with { type: 'json' }
+import { publicCatalog } from '../../../app/src/content/publicCatalog.ts'
 import { fixture } from '../../test/media-fixture.mjs'
 import { account, op, post, path } from '../../test/library-http.mjs'
 import { identity } from '../../test/identity-http.mjs'
@@ -21,16 +28,19 @@ import { digest, verify, list, exclusive, exists, privateRoot } from './vault.mj
 const noop = async () => {}
 const fresh = (fn) =>
   lab((env) =>
-    fixture(async (ctx) => {
+    faultFixture(async (ctx, data, dir) => {
       assert.ok((await ctx.sync({ apply: true })).ready)
-      await fn({ ...env, ctx, src: source(ctx) })
+      const reference = await expected(data, dir)
+      assert.equal(reference.objects.length, data.works.length * roles.length)
+      await fn({ ...env, ctx, src: source(ctx), reference })
     }),
   )
 test('reject corruption, missing media, incompatible versions and incomplete restores', () =>
-  fresh(async ({ root, src, config, ctx, target }) => {
+  fresh(async ({ root, src, config, ctx, target, reference }) => {
     const { m } = await capture(src, root, {
       snapshot: async () => assert.ok((await ctx.sync({ apply: true })).ready),
     })
+    assertArchive(m, reference)
     const dir = join(root, m.id)
     const check = () => verify(root, m.id, tables)
     const restore = (opts) => recover(config, root, m.id, { ...target(noop), ...opts })
@@ -75,7 +85,10 @@ test('reject corruption, missing media, incompatible versions and incomplete res
       }),
       /interrupted/,
     )
-    assert.equal((await ctx.query('select count(*) from works')).rows[0].count, '9')
+    assert.equal(
+      (await ctx.query('select count(*) from works')).rows[0].count,
+      String(reference.internal.works.length),
+    )
     const a = await restore({
       retain: true,
       drill: async (r) => assert.equal(await r.store.identity(), m.storage),
@@ -130,64 +143,160 @@ test('lost connection, interrupted backup, diagnostics, vault mutex, rotation an
     await log(root, { code: 'ok' })
     assert.equal((await stat(logfile + '.1')).size, 1024 ** 2)
   }))
-test('JSON CLI round trip into a fresh recovery database and independent media', () =>
-  fresh(async ({ root, src, config, target }) => {
-    const opts = target()
-    async function cli(op, db, ...flags) {
-      const { stdout } = await promisify(execFile)(
-        process.execPath,
-        ['--import', 'tsx', 'scripts/backup/cli.mjs', op, ...flags, '--json'],
-        {
-          env: {
-            ...process.env,
-            PGDATABASE: db.database.database,
-            NDV_MEDIA_ROOT: db.media,
-            NDV_BACKUP_ROOT: root,
-            NDV_RESTORE_ROOT: opts.media,
-            NDV_RESTORE_PASSWORD: opts.password,
+// Exercise both object inventories through the actual CLI.
+const current = (run) =>
+  lab((env) =>
+    fixture(async (ctx) => {
+      assert.ok((await ctx.sync({ apply: true })).ready)
+      await run({ ...env, src: source(ctx), reference: await expected(live) })
+    }, live),
+  )
+for (const [name, setup] of [
+  ['fixed', fresh],
+  ['internal', current],
+]) {
+  test('JSON CLI round trip into a fresh recovery database and independent media: ' + name, () =>
+    setup(async ({ root, src, config, target, reference }) => {
+      const opts = target()
+      async function cli(op, db, ...flags) {
+        const { stdout } = await promisify(execFile)(
+          process.execPath,
+          ['--import', 'tsx', 'scripts/backup/cli.mjs', op, ...flags, '--json'],
+          {
+            env: {
+              ...process.env,
+              PGDATABASE: db.database.database,
+              NDV_MEDIA_ROOT: db.media,
+              NDV_BACKUP_ROOT: root,
+              NDV_RESTORE_ROOT: opts.media,
+              NDV_RESTORE_PASSWORD: opts.password,
+            },
           },
-        },
-      )
-      for (const sensitive of [root, db.media, opts.password, config.database.password])
-        assert.ok(!stdout.includes(sensitive))
-      const { result, code } = JSON.parse(stdout)
-      assert.equal(code, 'ok')
-      return result
-    }
-    const { id } = await cli('create', src)
-    assert.equal((await cli('list', src))[0].id, id)
-    assert.equal((await cli('verify', src, '--id', id)).objects, 27)
-    await cli('drill', config, '--id', id)
-    assert.ok((await cli('diagnostics', src)).lastDrill)
-    assert.equal((await cli('prune', src, '--dry-run')).confirmedCopy, id)
-    const { database } = await cli('restore', config, '--id', id)
-    assert.match(database, /^recovery_[0-9a-f]{20}$/)
-    const pool = adminPool(config)
-    try {
-      assert.equal(
-        (await cli('check', { media: opts.media, database: { database } }, '--id', id)).objects,
-        27,
-      )
-    } finally {
-      try {
-        await pool.query('drop database ' + database)
-        await pool.query('drop role ' + database + '_runtime')
-        await rm(opts.media, { recursive: true })
-      } finally {
-        await pool.end()
+        )
+        for (const sensitive of [root, db.media, opts.password, config.database.password])
+          assert.ok(!stdout.includes(sensitive))
+        const { result, code } = JSON.parse(stdout)
+        assert.equal(code, 'ok')
+        return result
       }
+      const { id } = await cli('create', src)
+      assert.equal((await cli('list', src))[0].id, id)
+      assert.equal((await cli('verify', src, '--id', id)).objects, reference.objects.length)
+      await cli('drill', config, '--id', id)
+      assert.ok((await cli('diagnostics', src)).lastDrill)
+      assert.equal((await cli('prune', src, '--dry-run')).confirmedCopy, id)
+      const { database } = await cli('restore', config, '--id', id)
+      assert.match(database, /^recovery_[0-9a-f]{20}$/)
+      const pool = adminPool(config)
+      try {
+        assert.equal(
+          (await cli('check', { media: opts.media, database: { database } }, '--id', id)).objects,
+          reference.objects.length,
+        )
+      } finally {
+        try {
+          await pool.query('drop database ' + database)
+          await pool.query('drop role ' + database + '_runtime')
+          await rm(opts.media, { recursive: true })
+        } finally {
+          await pool.end()
+        }
+      }
+    }),
+  )
+}
+function assertGallery(restored, entries) {
+  const editions = entries.map(({ release }) => {
+    const r = restored.releases.find((entry) => entry.id === release.id)
+    return {
+      release: r,
+      works: r.members.map((id) => restored.works.find((w) => w.id === id)),
     }
+  })
+  assert.deepEqual(editions, entries)
+  const steel = editions.find((e) => e.release.id === 'steel-flame-and-sunlight')
+  assert.equal(steel.release.title, 'Steel, Flame and Sunlight')
+  assert.deepEqual(
+    steel.works.map((w) => w.slug),
+    ['the-crystal-blade', 'a-ruby-in-the-flame', 'under-the-green-canopy', 'crown-of-the-sun'],
+  )
+  const gallery = publicCatalog(editions)
+  const visible = entries.filter((e) => e.release.id !== 'winter-watch')
+  assert.deepEqual(
+    gallery.releases,
+    visible.map((e) => e.release),
+  )
+  assert.deepEqual(
+    gallery.works,
+    visible.flatMap((e) => e.works),
+  )
+  const retired = new Set(baseline.works.map((w) => w.id))
+  assert.ok(gallery.works.every((w) => !retired.has(w.id)))
+  assert.deepEqual(
+    gallery.home.collections,
+    visible
+      .slice(-2)
+      .reverse()
+      .map((e) => e.release.id),
+  )
+}
+test('internal catalog survives independently of the static gallery and retired IDs', () =>
+  lab(async ({ root, config, target }) => {
+    const reference = await expected(live)
+    const key = await fixture(async (ctx) => {
+      assert.ok((await ctx.sync({ apply: true })).ready)
+      const { m } = await capture(source(ctx), root)
+      assertArchive(m, reference)
+      return m.id
+    }, live)
+    await recover(
+      config,
+      root,
+      key,
+      target(async (ctx) => {
+        const restored = await assertRestored(ctx, reference)
+        for (const kind of ['works', 'releases']) {
+          for (const item of baseline[kind]) {
+            const original = restored[kind].find((entry) => entry.id === item.id)
+            assert.equal(original.slug, item.slug)
+            if (kind === 'releases') assert.equal(original.number, item.number)
+          }
+        }
+        assertGallery(restored, history)
+      }),
+    )
   }))
-async function prepare(send, query, serial) {
+test('sparse IDs with shared WebP aliases keep all variants and the allocator', () =>
+  lab(({ root, config, target }) =>
+    portableFixture('C', async (ctx, dir, data) => {
+      const reference = await expected(data, dir)
+      assert.equal(reference.objects.length, 1)
+      assert.ok(nextId(data) > data.works.length)
+      assert.ok((await ctx.sync({ apply: true })).ready)
+      const { m } = await capture(source(ctx), root)
+      assertArchive(m, reference)
+      await recover(
+        config,
+        root,
+        m.id,
+        target((r) => assertRestored(r, reference)),
+      )
+    }),
+  ))
+async function prepare(send, query, serial, base) {
   const draft = await produce(query, 'one', serial)
+  const { entry } = draft.input
+  assert.equal(entry.works[0].id, nextId(base))
+  assert.equal(entry.release.number, Math.max(...base.releases.map((r) => r.number)) + 1)
+  assert.ok(!base.releases.some((r) => r.id === entry.release.id))
   const { id } = await send('prepare', draft.input)
   await stage(send, draft)
   const { reviewId } = await send(id + '/inspect')
   const confirm = { confirm: 'APPROVE-TEST-' + reviewId }
   await send(id + '/approve', confirm)
-  return { id, confirm, work: draft.input.entry.works[0].id }
+  return { id, confirm, entry, objects: draft.objects, work: entry.works[0].id }
 }
-async function browserCheck(viewer) {
+async function browserCheck(viewer, reference, job) {
   const { chromium, expect } = fromApp('@playwright/test')
   const browser = await chromium.launch()
   try {
@@ -209,11 +318,12 @@ async function browserCheck(viewer) {
       ),
     )
     assert.deepEqual(snapshot[1], viewer.library)
+    assert.deepEqual(snapshot[0].catalog, reference.visible)
     const { works, releases } = snapshot[0].catalog
     for (const [id, title] of [
       [0, 'Moonveil'],
       [10001, 'Holly Archer'],
-      [10002, 'Blue Finch'],
+      [job.work, 'Blue Finch'],
     ])
       assert.equal(works.find((w) => w.id === id).title, title)
     assert.equal(releases.find((r) => r.id === 'winter-watch').number, 5)
@@ -235,7 +345,10 @@ async function browserCheck(viewer) {
 test('recover after complete source loss, racing publication, cleanup, rollback, users, receipts and Vue downloads', () =>
   lab(async ({ root, config, target }) => {
     const viewers = []
-    let job, result, sourcePath
+    const [moon, undone, pendingWork] = baseline.works
+    const winter = baseline.releases.find((r) => r.id === 'winter-watch')
+    const holly = baseline.works.find((w) => w.slug === 'holly-archer')
+    let job, result, sourcePath, published, withdrawnKey, withdrawn
     const key = await fixture(
       async (ctx) => {
         sourcePath = ctx.media
@@ -244,7 +357,8 @@ test('recover after complete source loss, racing publication, cleanup, rollback,
           ctx,
           async ({ key, sweep }) => {
             const send = client(key)
-            job = await prepare(send, ctx.query, 0)
+            job = await prepare(send, ctx.query, 0, live)
+            published = await expected(live, undefined, [job])
             const src = source(ctx)
             const prior = await capture(src, root, {
               snapshot: async () => {
@@ -252,7 +366,8 @@ test('recover after complete source loss, racing publication, cleanup, rollback,
                 await assert.rejects(ctx.sync({ apply: true }), /sandbox_managed/)
               },
             })
-            assert.equal(prior.m.tables.works.rows, 9)
+            assert.equal(prior.m.tables.works.rows, live.works.length)
+            assert.equal(prior.m.tables.releases.rows, live.releases.length)
             await verify(root, prior.m.id, tables)
             await identity({ ...ctx.runtime, media: ctx.media }, async (http) => {
               for (const username of ['dawn', 'dusk']) {
@@ -260,14 +375,14 @@ test('recover after complete source loss, racing publication, cleanup, rollback,
                 const a = await account(http, username, undefined, password)
                 const mutation = op('0', {
                   type: 'save',
-                  ids: username === 'dawn' ? [10002, 0, 10001] : [0, 10001],
+                  ids: username === 'dawn' ? [job.work, moon.id, holly.id] : [moon.id, holly.id],
                 })
                 const receipt = await a.execute(mutation)
-                await a.apply({ type: 'bookmark', releaseId: 'winter-watch' })
-                await a.apply({ type: 'createFolder', name: 'Garden', ids: [10001, 0] })
-                await a.undo(await a.apply({ type: 'unsave', ids: [0] }))
-                await a.undo(await a.apply({ type: 'save', ids: [1] }))
-                const pending = await a.apply({ type: 'save', ids: [2] })
+                await a.apply({ type: 'bookmark', releaseId: winter.id })
+                await a.apply({ type: 'createFolder', name: 'Garden', ids: [holly.id, moon.id] })
+                await a.undo(await a.apply({ type: 'unsave', ids: [moon.id] }))
+                await a.undo(await a.apply({ type: 'save', ids: [undone.id] }))
+                const pending = await a.apply({ type: 'save', ids: [pendingWork.id] })
                 viewers.push({
                   username,
                   password,
@@ -289,17 +404,21 @@ test('recover after complete source loss, racing publication, cleanup, rollback,
                   confirm: job.confirm.confirm.replace('APPROVE', 'WITHDRAW'),
                 })
                 clean = sweep({ grace: 0 })
-                assert.equal((await c.query('select count(*) from works')).rows[0].count, '10')
+                assert.equal(
+                  (await c.query('select count(*) from works')).rows[0].count,
+                  String(published.internal.works.length),
+                )
               },
             })
             await clean
+            assertArchive(final.m, published)
             assert.equal(final.m.revision, result.revision)
             return final.m.id
           },
           enable,
         )
       },
-      undefined,
+      live,
       undefined,
       'C',
     )
@@ -307,6 +426,7 @@ test('recover after complete source loss, racing publication, cleanup, rollback,
     await recover(config, root, key, {
       ...target(async (ctx) => {
         assert.equal(ctx.result.compatibility, 'locale_difference_validated')
+        await assertRestored(ctx, published)
         await identity({ ...ctx.runtime, media: ctx.media }, async (http) => {
           for (const v of viewers) {
             await http.expect(401, 'me', undefined, v.old)
@@ -325,7 +445,7 @@ test('recover after complete source loss, racing publication, cleanup, rollback,
             const undo = op(v.library.revision, { type: 'undo', target: v.pending.operationId })
             await http.expect(200, post, undo, cookie)
             v.library = await read()
-            assert.ok(!v.library.saved.includes(2))
+            assert.ok(!v.library.saved.includes(pendingWork.id))
           }
         })
         await serveStack(
@@ -333,15 +453,53 @@ test('recover after complete source loss, racing publication, cleanup, rollback,
           async ({ key }) => {
             const send = client(key)
             assert.deepEqual(await send(job.id + '/commit', job.confirm), result)
-            await browserCheck(viewers[0])
-            const next = await prepare(send, ctx.query, 1)
-            assert.equal(next.work, 10003)
+            await browserCheck(viewers[0], published, job)
+            const next = await prepare(send, ctx.query, 1, published.internal)
             const publication = await send(next.id + '/commit', next.confirm)
             assert.ok(BigInt(publication.revision) > BigInt(result.revision))
+            const both = await expected(live, undefined, [job, next])
+            const second = await capture(source(ctx), root)
+            assertArchive(second.m, both)
+            await recover(
+              config,
+              root,
+              second.m.id,
+              target(async (r) => {
+                const restored = await assertRestored(r, both)
+                assertGallery(restored, [...history, job.entry, next.entry])
+              }),
+            )
+            const rollback = await send(job.id + '/rollback', {
+              confirm: job.confirm.confirm.replace('APPROVE', 'WITHDRAW'),
+            })
+            assert.equal(rollback.state, 'Withdrawn')
+            withdrawn = await expected(live, undefined, [job, next], [job])
+            const after = await capture(source(ctx), root)
+            assert.equal(after.m.revision, rollback.revision)
+            assertArchive(after.m, withdrawn)
+            withdrawnKey = after.m.id
           },
           (c) => sandbox(c, 'synthetic-only', true),
         )
       }),
       locale: 'en-US',
     })
+    await recover(
+      config,
+      root,
+      withdrawnKey,
+      target(async (ctx) => {
+        await assertRestored(ctx, withdrawn)
+        await serveStack(
+          ctx,
+          async ({ key }) => {
+            const send = client(key)
+            const third = await prepare(send, ctx.query, 2, withdrawn.internal)
+            assert.ok(third.work > job.work)
+            assert.equal((await send(third.id + '/commit', third.confirm)).state, 'Published')
+          },
+          (c) => sandbox(c, 'synthetic-only', true),
+        )
+      }),
+    )
   }))
