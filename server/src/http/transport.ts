@@ -10,7 +10,11 @@ export type AccessLog = (event: {
   durationMs: number
 }) => void
 
-export function transport(origin: string, log: AccessLog): RequestHandler {
+export function transport(
+  origin: string,
+  log: AccessLog,
+  publicationSandbox = false,
+): RequestHandler {
   const parser = json({ limit: maxJsonBytes, strict: true, inflate: false })
   const identityParser = json({ limit: 2048, strict: true, inflate: false })
   return (req, res, next) => {
@@ -31,6 +35,16 @@ export function transport(origin: string, log: AccessLog): RequestHandler {
     if (!safe && req.headers.origin !== origin) return fail(res, 403)
     if (!hasBody) return next()
     if (safe) return fail(res, 400)
+    // The sandbox controller consumes one bounded binary upload after authentication.
+    if (
+      publicationSandbox &&
+      req.method === 'POST' &&
+      /^\/api\/v1\/author\/publications\/[0-9a-f-]{36}\/stage\/[0-9a-f]{64}$/.test(
+        req.originalUrl,
+      ) &&
+      req.is('image/webp')
+    )
+      return next()
     if (!req.is('application/json')) return fail(res, 415)
     const parse = /^\/api\/v1\/(auth\/|me(?:\?|$))/i.test(req.originalUrl) ? identityParser : parser
     parse(req, res, (error?: { status?: number }) => {

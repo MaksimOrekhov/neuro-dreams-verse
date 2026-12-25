@@ -19,7 +19,7 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17-bookworm
@@ -73,3 +73,5 @@ jobs:
           npm run test:integration
           npm run identity:browser
           npm run account:browser
+          npm run publication:test
+          npm run publication:browser

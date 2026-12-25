@@ -5,6 +5,9 @@ type Publication = { generation: string; revision: string; storage_id: string; m
 
 export class CatalogRepository {
   constructor(@Inject(Storage) private readonly storage: Storage) {}
+  get atomicPublication() {
+    return this.storage.config.publicationSandbox === true
+  }
   async current(cached?: string) {
     // One MVCC statement. Don't fetch or detoast the JSON on a cache hit.
     const result = await this.storage.pool.query<Publication>(
