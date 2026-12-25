@@ -81,8 +81,7 @@ export async function localDocker(
   };
   const id = await info();
   if (
-    (await cli(["buildx", "inspect", "default", "--format", "{{.Driver}}"])) !==
-    "docker"
+    !/^Driver:\s+docker\s*$/m.test(await cli(["buildx", "inspect", "default"]))
   )
     throw Error("Require the built-in Docker builder");
   return async (args, lines) => {
