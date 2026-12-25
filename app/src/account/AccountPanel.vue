@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { affected } from './journal'
+import { refusals } from './outcome'
+import { syncTime } from './time'
+import { computed, ref, watch, nextTick } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   UserRound,
@@ -18,18 +21,18 @@ import {
 } from '@lucide/vue'
 import MoonOverlay from '../ui/MoonOverlay.vue'
 import { snapshot } from '../snapshot'
-import { describe, explanation } from './model'
+import { describe, explanation, reserved } from './model'
 import type { Account } from './session'
 const props = defineProps<{ account: Account; compact: boolean }>()
 const a = props.account
 const sheet = useMediaQuery('(max-width:799px)')
 const screens = {
   login: ['Sign in', 'Access your favorites and folders on this local gallery.'],
-  register: ['Create account', 'Use a unique password. Local accounts have no password recovery.'],
+  register: ['Create account', 'Use a unique password. There’s no password recovery here.'],
   menu: ['Your account', 'Manage your library and signed-in devices.'],
   settings: ['Account settings', 'This account is available only on your local server.'],
   merge: ['Your library', 'Compare both libraries before sharing anything.'],
-  conflict: ['Review changes', 'Sync paused to protect newer changes.'],
+  conflict: ['Review changes', 'Sync is paused until you decide.'],
   logout: ['Sign out?', 'Your guest library will be available again.'],
   all: ['Sign out everywhere?', 'This ends every session for this account, including this device.'],
   check: ['Checking session', 'Private changes wait until we can confirm your account.'],
@@ -51,6 +54,46 @@ const label = computed(() =>
 const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's')
 const pending = computed(() => sync.value?.queue.length ?? 0)
 const head = computed(() => sync.value?.queue[0])
+const reasons = { ...explanation, ...refusals }
+const rejected = computed(
+  () => !!sync.value?.blocked && Object.hasOwn(refusals, sync.value.blocked),
+)
+const dependencies = computed(() => affected(sync.value?.journal.queue ?? []).slice(1))
+const correction = ref('')
+const now = ref(Date.now())
+const time = computed(() => syncTime(sync.value?.journal.last, now.value))
+watch(
+  () => open.value && ['menu', 'settings'].includes(screen.value) && sync.value?.journal.last,
+  (last, _, cleanup) => {
+    if (!last) return
+    let timer = 0
+    function update() {
+      clearTimeout(timer)
+      now.value = Date.now()
+      if (!document.hidden) timer = window.setTimeout(update, 30000)
+    }
+    update()
+    window.addEventListener('focus', update)
+    document.addEventListener('visibilitychange', update)
+    cleanup(() => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', update)
+      document.removeEventListener('visibilitychange', update)
+    })
+  },
+)
+watch(
+  () => head.value?.operationId,
+  () => {
+    if (screen.value === 'conflict') home()
+  },
+)
+function edit() {
+  void sync.value?.resolve(true, correction.value.trim())
+  home()
+}
+const folderName = (id: string) =>
+  sync.value?.base.folders.find((f) => f.id === id)?.name ?? 'Unavailable folder'
 const details = computed(() => {
   const c = head.value?.command
   if (!c) return ''
@@ -94,9 +137,22 @@ function reset() {
 function show(view: Screen) {
   reset()
   a.error = ''
+  correction.value = ''
   screen.value = view
   open.value = true
 }
+watch(screen, async () => {
+  if (!open.value) return
+  await nextTick()
+  const panel = document
+    .querySelector<HTMLElement>('.account')
+    ?.closest<HTMLElement>('[role=dialog]')
+  if (panel) {
+    panel.scrollTop = 0
+    const target = panel.querySelector<HTMLElement>('input') ?? panel
+    target.focus({ preventScroll: true })
+  }
+})
 function home() {
   show(a.offer ? 'merge' : sync.value ? 'menu' : a.guestMode ? 'login' : 'check')
 }
@@ -132,6 +188,11 @@ watch(
     if (open.value && screen.value === 'check' && a.guestMode) screen.value = 'login'
   },
 )
+watch(validation, async (value) => {
+  if (!value) return
+  await nextTick()
+  document.querySelector('.account form .primary')?.scrollIntoView({ block: 'nearest' })
+})
 async function submit() {
   if (a.working) return
   if (!/^[a-zA-Z0-9_]{3,32}$/.test(username.value)) {
@@ -174,6 +235,7 @@ async function logout() {
     :title="screens[screen][0]"
     :description="screens[screen][1]"
     :sheet="sheet"
+    branded
   >
     <template #trigger>
       <button
@@ -196,7 +258,7 @@ async function logout() {
         <ChevronRight v-if="!compact && !sheet" :size="16" />
       </button>
     </template>
-    <div class="account">
+    <div :key="screen" class="account" :aria-busy="a.working">
       <form v-if="screen === 'login' || registering" novalidate @submit.prevent="submit">
         <label
           >Username<input
@@ -330,10 +392,15 @@ async function logout() {
           <button class="text" @click="home">Cancel</button>
         </template>
         <template v-else-if="screen === 'conflict' && sync.blocked && head">
-          <strong>{{ describe[head.command.type] }}</strong>
+          <strong
+            >{{ describe[head.command.type] }} · {{ count(pending, 'pending change') }}</strong
+          >
+          <p v-if="head.command.type === 'move'">
+            {{ folderName(head.command.from) }} → {{ folderName(head.command.to) }}
+          </p>
           <p v-if="details">{{ details }}</p>
           <p v-if="'name' in head.command">Proposed name · {{ head.command.name }}</p>
-          <p v-if="'folderId' in head.command">
+          <p v-if="'folderId' in head.command && head.command.type !== 'createFolder'">
             Account folder ·
             {{
               sync.base.folders.find(
@@ -341,7 +408,43 @@ async function logout() {
               )?.name ?? 'Unavailable'
             }}
           </p>
-          <p>{{ explanation[sync.blocked] }}</p>
+          <p role="status">{{ reasons[sync.blocked] }}</p>
+          <template v-if="dependencies.length">
+            <strong
+              >Discarding this also removes
+              {{ count(dependencies.length, 'dependent change') }}</strong
+            >
+            <ul>
+              <li v-for="e in dependencies" :key="e.operationId">
+                {{ describe[e.command.type] }} {{ 'name' in e.command ? e.command.name : '' }}
+                {{
+                  'ids' in e.command
+                    ? e.command.ids
+                        ?.slice(0, 3)
+                        .map((id) => snapshot.byId.get(id)?.name ?? 'Unavailable wallpaper')
+                        .join(', ')
+                    : ''
+                }}
+              </li>
+            </ul>
+          </template>
+          <form
+            v-if="'name' in head.command && ['NAME_TAKEN', 'INVALID'].includes(sync.blocked)"
+            @submit.prevent="edit"
+          >
+            <label>New folder name<input v-model="correction" maxlength="32" required /></label>
+            <button
+              class="row"
+              :disabled="
+                !sync.confirmed ||
+                !correction.trim() ||
+                reserved(correction) ||
+                correction.trim() === head.command.name
+              "
+            >
+              Edit and retry
+            </button>
+          </form>
           <button
             class="primary"
             :disabled="!sync.confirmed"
@@ -352,7 +455,13 @@ async function logout() {
               }
             "
           >
-            Keep account version
+            {{
+              dependencies.length
+                ? 'Discard ' + (dependencies.length + 1) + ' changes'
+                : rejected
+                  ? 'Discard change'
+                  : 'Keep account version'
+            }}
           </button>
           <button
             v-if="sync.blocked === 'STALE_REVISION'"
@@ -376,20 +485,32 @@ async function logout() {
             >
           </div>
           <div class="summary">
-            <strong role="status"
-              ><CloudCheck v-if="online" /><CloudOff
+            <strong :key="a.status" role="status"
+              ><CloudCheck v-if="online" /><RefreshCw v-else-if="sync.busy" /><CloudOff
                 v-else-if="a.status === 'Offline'"
               /><CloudAlert v-else />{{ a.status }}</strong
             >
             <span>{{ count(pending, 'pending change') }}</span>
-            <small v-if="sync.journal.last"
-              >Last synced {{ new Date(sync.journal.last).toLocaleString('en') }}</small
-            >
+            <details v-if="time">
+              <summary>
+                {{ online ? 'Last synced' : 'Last complete sync' }} · {{ time.label }}
+              </summary>
+              <time :datetime="time.iso">{{ time.full }}</time>
+            </details>
+            <p v-if="sync.blocked && head">
+              {{ describe[head.command.type] }} · {{ reasons[sync.blocked] }}
+            </p>
             <p v-if="sync.problem">{{ sync.problem }}</p>
             <button v-if="sync.blocked" class="primary" @click="show('conflict')">
               Review changes
             </button>
-            <button v-if="!online && !sync.busy" class="text" @click="a.retry">Retry</button>
+            <button
+              v-if="!online && !sync.busy && (!sync.blocked || !sync.confirmed || sync.problem)"
+              class="text"
+              @click="a.retry"
+            >
+              Retry
+            </button>
           </div>
           <template v-if="screen === 'settings'">
             <p>
@@ -612,6 +733,64 @@ button:disabled {
 @media (max-width: 360px) {
   .compare > div {
     padding: 10px;
+  }
+}
+details {
+  font-size: 13px;
+  color: var(--muted);
+}
+summary {
+  cursor: pointer;
+  padding: 6px 0;
+  color: var(--accent);
+}
+ul {
+  padding-left: 20px;
+  margin: 0;
+}
+.account,
+.account [role='alert'],
+.summary strong,
+.secret svg {
+  animation: appear var(--fast) var(--ease);
+}
+@keyframes appear {
+  from {
+    opacity: 0.35;
+  }
+}
+.account .primary {
+  transition: opacity var(--fast);
+}
+.secret button {
+  height: 44px;
+  width: 44px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.account input {
+  scroll-margin-block: 50px 90px;
+}
+.account form small {
+  margin-top: -7px;
+}
+@media (max-height: 700px), (max-width: 375px) {
+  .account,
+  .account form {
+    gap: 8px;
+  }
+  .account label {
+    gap: 3px;
+  }
+  .account input {
+    height: 44px;
+  }
+  .account form small {
+    margin-top: -4px;
+    line-height: 1.25;
+  }
+  .account .primary {
+    margin-top: 0;
   }
 }
 </style>

@@ -1,10 +1,12 @@
 import type { Command, Conflict, Guest, Library, Operation } from './model'
+import type { Refusal } from './outcome'
 export type Entry = Operation & {
   owner: string
   after?: string
+  retryAt?: number
   attempts: number
   state: 'queued' | 'sending' | 'blocked'
-  reason?: Conflict['reason']
+  reason?: Conflict['reason'] | Refusal
   importId?: string
 }
 export type Journal = {
@@ -65,6 +67,28 @@ export function replaceHead(d: Journal, revision: string, command: Command) {
     if (d.aliases[key] === old.operationId) d.aliases[key] = operationId
   d.aliases[old.operationId] = operationId
 }
+// 'after' orders writes, but does not imply a semantic dependency.
+export function affected(queue: Entry[]) {
+  const folders = new Set<string>(),
+    works = new Set<number>(),
+    releases = new Set<string>(),
+    operations = new Set<string>()
+  return queue.filter(({ command: c, operationId }, index) => {
+    const related =
+      index === 0 ||
+      ('folderId' in c && c.folderId && folders.has(c.folderId)) ||
+      (c.type === 'move' && (folders.has(c.from) || folders.has(c.to))) ||
+      ('ids' in c && c.ids?.some((id) => works.has(id))) ||
+      ('releaseId' in c && releases.has(c.releaseId)) ||
+      (c.type === 'undo' && operations.has(c.target))
+    if (!related) return false
+    operations.add(operationId)
+    if (c.type === 'createFolder' && c.folderId) folders.add(c.folderId)
+    if (c.type === 'save' || c.type === 'unsave') for (const id of c.ids) works.add(id)
+    if ('releaseId' in c) releases.add(c.releaseId)
+    return true
+  })
+}
 export async function fingerprint(input: unknown) {
   const hash = await crypto.subtle.digest(
     'SHA-256',
@@ -99,10 +123,13 @@ export function openJournal(): Promise<IDBDatabase> {
 type Data = { log: Journal; cache: Library; backup: Guest }
 export function records(db: IDBDatabase, owner: string) {
   const key = (kind: keyof Data) => owner + ':' + kind
-  async function read<K extends keyof Data>(kind: K): Promise<Data[K] | undefined> {
+  async function read<K extends keyof Data>(
+    kind: K,
+    tx = db.transaction('records'),
+  ): Promise<Data[K] | undefined> {
     const raw = await new Promise<{ value: Data[K]; checksum: string } | undefined>(
       (resolve, reject) => {
-        const req = db.transaction('records').objectStore('records').get(key(kind))
+        const req = tx.objectStore('records').get(key(kind))
         req.onsuccess = () => resolve(req.result)
         req.onerror = () => reject(Error(storageError))
       },
@@ -135,8 +162,8 @@ export function records(db: IDBDatabase, owner: string) {
       }
     })
   }
-  async function log(): Promise<Journal> {
-    const data = (await read('log')) ?? { owner, queue: [], aliases: {} }
+  async function log(tx?: IDBTransaction): Promise<Journal> {
+    const data = (await read('log', tx)) ?? { owner, queue: [], aliases: {} }
     if (
       data.owner !== owner ||
       !Array.isArray(data.queue) ||
@@ -146,5 +173,9 @@ export function records(db: IDBDatabase, owner: string) {
     checkSize(data)
     return data
   }
-  return { read, write, log }
+  function snapshot() {
+    const tx = db.transaction('records')
+    return Promise.all([log(tx), read('cache', tx)])
+  }
+  return { read, write, log, snapshot }
 }

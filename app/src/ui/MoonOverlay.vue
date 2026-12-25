@@ -10,7 +10,7 @@ import {
   DialogTrigger,
 } from 'reka-ui'
 import { X } from '@lucide/vue'
-defineProps<{ title: string; description: string; sheet?: boolean }>()
+defineProps<{ title: string; description: string; sheet?: boolean; branded?: boolean }>()
 const open = defineModel<boolean>({ default: false })
 </script>
 <template>
@@ -18,8 +18,12 @@ const open = defineModel<boolean>({ default: false })
     <DialogTrigger as-child><slot name="trigger" /></DialogTrigger>
     <DialogPortal>
       <DialogOverlay class="veil" />
-      <DialogContent class="panel" :class="{ sheet }">
-        <DialogTitle class="title">{{ title }}</DialogTitle>
+      <DialogContent class="panel" :class="{ sheet, branded }">
+        <DialogTitle class="title"
+          ><img v-if="branded" src="/logo.svg" width="36" height="36" alt="" />{{
+            title
+          }}</DialogTitle
+        >
         <DialogDescription class="description">{{ description }}</DialogDescription>
         <slot />
         <DialogClose class="icon close" aria-label="Close"><X /></DialogClose>
@@ -83,6 +87,59 @@ const open = defineModel<boolean>({ default: false })
 @keyframes up {
   from {
     transform: translate(-50%, 100%);
+  }
+}
+.branded {
+  background: radial-gradient(ellipse at 0 0, #ac81ff22, transparent 58%), var(--surface);
+  overscroll-behavior: contain;
+}
+.branded:focus-visible {
+  outline: 1px solid #cfb8ff70;
+  outline-offset: -1px;
+}
+.branded .close {
+  width: 44px;
+  height: 44px;
+}
+.branded .title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: 40px;
+}
+.branded img {
+  filter: drop-shadow(0 2px 10px #be95ff44);
+}
+.branded[data-state='closed'] {
+  animation: fade var(--fast) ease-in;
+}
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+@media (max-height: 700px), (max-width: 375px) {
+  .branded {
+    padding: 14px 16px calc(10px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - env(safe-area-inset-top) - 8px);
+  }
+  .branded .title {
+    font-size: 26px;
+    gap: 8px;
+    margin-bottom: 8px;
+    min-height: 36px;
+  }
+  .branded img {
+    width: 28px;
+    height: 28px;
+  }
+  .branded .description {
+    font-size: 14px;
+    margin-bottom: 12px;
+  }
+  .branded .close {
+    top: 9px;
+    right: 9px;
   }
 }
 </style>

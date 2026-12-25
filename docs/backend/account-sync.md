@@ -60,6 +60,7 @@ flowchart LR
   Confirmed -->|yes| POST
   POST -->|receipt| Commit
   POST -->|unknown result| Pause
+  POST -->|permanent refusal| Review
   POST -->|409| GET
   GET -->|independent| Rebase
   Rebase --> POST
@@ -68,13 +69,24 @@ flowchart LR
   Commit -->|next| Journal
 ```
 
-[IndexedDB](../../app/src/account/journal.ts) database `ndv-account-v1` stores a per-owner journal, last full server read and import backup separately. Checksums detect accidental corruption. Browser storage is unencrypted, accessible to the browser profile and subject to eviction. It is not a security boundary. Records persist after logout for recovery. Use a dedicated profile. Never clear site data while changes are pending. Once reconciled, remove the disposable profile to erase all local copies.
+[IndexedDB](../../app/src/account/journal.ts) database `ndv-account-v1` stores a per-owner journal, latest confirmed library and import backup separately. Checksums detect accidental corruption. Browser storage is unencrypted, accessible to the browser profile and subject to eviction. It is not a security boundary. Records persist after logout for recovery. Use a dedicated profile. Never clear site data while changes are pending. Once reconciled, remove the disposable profile to erase all local copies.
 
 The journal is bounded to 256 operations and 2 MiB of UTF-8 JSON, including metadata. Each entry has a UUID, owner, decimal base revision, typed command, predecessor, status, attempts and optional import ID. A short lock coordinates durable edits. A separate sender lock serializes HTTP across tabs. Queue order determines execution. The optimistic overlay can be lost before the IndexedDB transaction completes. The sender never sends an unrecorded command. Overflow rejects the new action. Quota or open failure blocks further edits and exposes Retry. Free space or re-enable storage before retrying. Preserve damaged records for inspection. Use a different profile for server-only access. A backup can contain more data than the journal.
 
 [Sync](../../app/src/account/sync.ts) reads on sign-in, focus, online, peer commits, Retry, conflicts, historical receipts and server Undo. Ordinary successful saves project their own delta. There is no timer polling. Transport failures pause writes with bounded retry delays of 1.5, 4 and 10 seconds pending a new /me. A failed session read waits for another lifecycle signal or manual Retry. The same envelope is retried after uncertain commit. Never derive current state from a historical receipt.
 
-On 409 the current server version is shown. Only stale saves and bookmarks whose version markers have not changed, plus operation-specific Undo, may automatically rebase. Tombstones detect intervening remove/re-add cycles. Rebase allocates a fresh UUID and adjusts queued Undo references. Other changes pause for explicit Keep account version or Apply my change where allowed. A missing folder, unavailable item, duplicate label or invalid dependency requires keeping the server version and reissuing a valid action. No deleted folder is automatically recreated. Client-created folders can supply a UUID for offline dependencies. A permanent lifetime marker forbids reusing it. All changes use existing tables. No migration is required.
+### Durable acknowledgement
+
+Under the per-owner Web Lock, read the checksummed log and cache together. Verify the head ID and compare revisions as integers. A first, contiguous receipt applies only its command to the confirmed base, including any allocated folder ID. Keep a newer disk snapshot. For Undo, retries and divergent bases, require a fresh GET at least as recent as the receipt and the current base. Never serialize the optimistic overlay. Write the confirmed snapshot and revision together with the shifted queue, next expected revision, aliases, import completion and last complete sync in one readwrite transaction. Publish in memory only after completion. An abort, quota failure or tab closure leaves either the previous durable envelope or the completed pair. Retry an uncertain operation with the same ID. A reload with successful identity and failed library GET uses the validated owner cache with a warning. A successful read with pending work does not advance the completion time.
+
+### Recovery policy
+
+- Library 401 invalidates the viewer and triggers a new identity check. A different owner gets a separate connection. A signed-out response hides private data. If the same owner is still authenticated, pause for explicit Retry.
+- A POST refused with 400, 403, 404, 413, 415 or 422 persists as blocked. GET failure alone cannot reject an edit. Network loss, timeout, malformed responses, 5xx and rate limiting preserve the envelope. Respect Retry-After seconds or dates, recording the write deadline on the queued item across reloads. Automatic retries are bounded per connection.
+- Open Review changes to see the action, affected items and pending count. Decide later keeps the block across sessions. A corrected invalid or duplicate folder name gets a fresh operation ID and updates predecessor and Undo links. Discard change or Keep account version removes only the reviewed group. The client follows created folder references, affected save and bookmark keys and targeted Undo transitively. A mixed batch stays together. The sender checks the group again under lock and retains independent commands for revision checks. A discarded import is never marked fully merged. The guest copy remains available.
+- Run `npm run account:browser` in server for the existing three engines plus the Chromium regression harness. It compares PostgreSQL rows, HTTP state, Pinia, IndexedDB and a reload with only the Library API unavailable. It also exercises transaction abort, competing writes, replay, throttling and blocked queue recovery.
+
+On 409 the current server version is shown. Only stale saves and bookmarks whose version markers have not changed, plus operation-specific Undo, may automatically rebase. Tombstones detect intervening remove/re-add cycles. Rebase allocates a fresh UUID and adjusts queued Undo references. Other changes pause for explicit Keep account version or Apply my change where allowed. A missing folder, unavailable item or invalid dependency requires keeping the server version and reissuing a valid action. No deleted folder is automatically recreated. Client-created folders can supply a UUID for offline dependencies. A permanent lifetime marker forbids reusing it. All changes use existing tables. No migration is required.
 
 Undo cancels an unsent tail under the journal lock. For in-flight and confirmed changes it queues a targeted server Undo. The server restores eligible references and reports skipped newer changes. Bulk commands split at 1,000 works. Each chunk commits independently. The gallery does not restore an old snapshot.
 
@@ -106,25 +118,27 @@ Set `NDV_ACCOUNT_SHOTS` to an absolute empty output directory to capture the Chr
 
 ## Local measurements
 
-Windows, Node 22.22, PostgreSQL 17.12 and headless Chromium. One synthetic sample per size in milliseconds. These are exploratory timings, not percentiles or production promises. The harness loads the real client modules in Vite, uses real cookies and measures through durable completion. It excludes human input and gallery rendering. The importer receives a synthetic available-ID set. Bulk removes up to 1,000 items. Recovery reopens a journal with one pending save. Conflict uses an independent peer change.
+Windows, Node 22.22, PostgreSQL 17.12 and headless Chromium. One synthetic sample per size in milliseconds. These are exploratory timings, not percentiles or production promises. The harness loads the real client modules in Vite, uses real cookies and measures through durable completion. It excludes human input and gallery rendering. The importer receives a synthetic available-ID set. Bulk removes and saves up to 1,000 items. Recovery reopens a journal with one pending save. Conflict uses an independent peer change. Same harness on f9c9f14 and R2. Slash separates small libraries from the 10,000-item case. Unchanged counts appear once.
 
-| Operation | 10 | 100 | 1,000 | 10,000 | HTTP calls |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Initial login, empty account | 61.4 | 44.3 | 43.9 | 43.1 | 3 |
-| Guest import | 27.6 | 22.6 | 50.6 | 558.7 | 1 / 1 / 1 / 10 |
-| Login with data | 50.0 | 47.3 | 47.2 | 54.3 | 3 |
-| Session restore | 16.4 | 14.3 | 18.4 | 25.3 | 2 |
-| Cache read | 0.2 | 0.2 | 0.2 | 0.6 | 0 |
-| GET | 8.4 | 7.5 | 9.0 | 16.5 | 1 |
-| Save | 16.9 | 14.5 | 17.1 | 14.6 | 1 |
-| Bulk | 14.7 | 17.9 | 37.8 | 46.7 | 1 |
-| Recovery | 28.1 | 25.0 | 25.2 | 38.1 | 3 |
-| Conflict | 32.0 | 33.6 | 27.6 | 40.8 | 3 |
-| JS heap bytes | 4164790 | 4780792 | 5868827 | 12925588 | — |
-| Owner records as JSON bytes | 763 | 1303 | 6703 | 114704 | — |
-| Origin IndexedDB estimate, bytes | 73728 | 73728 | 77824 | 159744 | — |
+| Before → after, ms unless marked | 10 | 100 | 1,000 | 10,000 | HTTP | IDB transactions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Empty login | 42 → 36.1 | 35.7 → 31.1 | 38.4 → 28.6 | 31.9 → 32.4 | 3 | 4 → 3 |
+| Guest import | 20.6 → 17.1 | 17.5 → 15.6 | 41.5 → 36.9 | 318.7 → 356.5 | 1 / 10 | 6 / 42 |
+| Populated login | 36.5 → 32.5 | 37.6 → 31 | 36.7 → 31.5 | 40.9 → 45.2 | 3 | 4 → 3 |
+| Session restore | 10 → 9.7 | 12.4 → 8.9 | 10.2 → 8.9 | 19.6 | 2 | 4 → 3 |
+| Cache read | 0.2 | 0.1 → 0.2 | 0.1 → 0.2 | 0.4 → 0.5 | 0 | 1 |
+| Standalone cache write | 0.3 | 0.5 → 0.3 | 0.3 | 0.8 → 0.5 | 0 | 1 |
+| GET | 5 → 5.3 | 6.6 → 5.2 | 5.8 → 5.4 | 15.7 → 14.7 | 1 | 0 |
+| Save | 14.5 → 11 | 11.6 → 9.6 | 8.6 → 10.9 | 14.2 → 16.9 | 1 | 6 |
+| Bulk remove | 14 → 11.7 | 17 → 14 | 23.6 → 29.9 | 39.1 → 38 | 1 | 6 |
+| Bulk save | 15 → 14.6 | 22 → 13.5 | 35.9 → 36.6 | 35 → 40.4 | 1 | 6 |
+| Replay pending save | 19.7 → 16.6 | 28 → 16.4 | 18.9 → 18.6 | 26.9 → 34.3 | 3 | 8 → 7 |
+| Conflict | 25.9 → 24.2 | 30.1 → 20.8 | 22.7 → 26.2 | 34 | 3 | 12 |
+| JS heap bytes | 4222963 → 4357416 | 4923838 → 5239580 | 5153234 → 6322633 | 12714343 → 16317869 | — | — |
+| Owner JSON bytes | 823 → 829 | 1903 → 1909 | 12703 → 12709 | 120704 → 120710 | — | — |
+| Origin IDB bytes | 73728 | 73728 | 90112 | 172032 | — | — |
 
-Heap is a point sample using precise Chromium memory reporting. Origin usage accumulates across accounts and includes storage overhead. Owner bytes are measured after bulk removal and recovery. No estimate represents peak RSS.
+The largest import now persists ten intermediate snapshots. A single save still uses one POST and six IDB transactions. Sharing a read transaction for the journal and cache reduces restore by one transaction. Validation, hashing and cloning a full snapshot increase work with library size. At 10,000, save rose 2.7 ms and pending recovery rose 7.4 ms. Heap is a point sample subject to GC, not peak RSS. Origin usage accumulates across accounts. Repeat with `npm run account:benchmark` in server. Each timing tuple reports milliseconds, HTTP calls and transactions.
 
 ## Rollback
 

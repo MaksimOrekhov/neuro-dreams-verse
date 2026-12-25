@@ -26,7 +26,9 @@ export function account(guest: () => Guest, reset: () => void, reload: () => voi
     hidden = ''
     reset()
   }
+  let deniedOwner = ''
   function invalidate() {
+    deniedOwner = current.value?.owner ?? ''
     client.invalidate()
     void client.refresh()
   }
@@ -58,7 +60,13 @@ export function account(guest: () => Guest, reset: () => void, reload: () => voi
         changes.postMessage(kind),
       )
     }
-    if (!leaving) current.value?.resume()
+    const repeated = deniedOwner === viewer.owner
+    deniedOwner = ''
+    if (repeated && current.value) {
+      current.value.pause()
+      current.value.problem.value =
+        'Could not verify access to this library. Retry or sign in again.'
+    } else if (!leaving) current.value?.resume()
   })
   function retry() {
     if (!working.value) void client.refresh()

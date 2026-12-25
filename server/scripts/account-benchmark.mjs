@@ -1,4 +1,4 @@
-/* global window, IDBKeyRange */
+/* global window, IDBKeyRange, IDBDatabase */
 import { fromApp, stack, origin } from './account-stack.mjs'
 import { randomBytes } from 'node:crypto'
 const { chromium } = fromApp('@playwright/test')
@@ -25,16 +25,27 @@ await stack(async ({ query }) => {
           const { identity } = await import('/src/identity.ts')
           const results = { n }
           const real = window.fetch
-          let calls = 0
+          let calls = 0,
+            transactions = 0
+          const original = IDBDatabase.prototype.transaction
+          IDBDatabase.prototype.transaction = function (...args) {
+            transactions++
+            return original.apply(this, args)
+          }
           window.fetch = (...args) => {
             calls++
             return real(...args)
           }
           const measure = async (label, work) => {
             const before = calls,
+              tx = transactions,
               t = performance.now()
             const value = await work()
-            results[label] = [+(performance.now() - t).toFixed(2), calls - before]
+            results[label] = [
+              +(performance.now() - t).toFixed(2),
+              calls - before,
+              transactions - tx,
+            ]
             return value
           }
           let owner
@@ -97,6 +108,11 @@ await stack(async ({ query }) => {
             s.submit([{ type: 'unsave', ids: saved.slice(0, 1000) }])
             await wait()
           })
+          await measure('bulkSave', async () => {
+            s.submit([{ type: 'save', ids: saved.slice(0, 1000) }])
+            await wait()
+          })
+          await measure('cacheWrite', () => records(db, owner).write({ cache: s.base.value }))
           s.pause()
           s.submit([{ type: 'save', ids: [30002] }])
           while (!s.journal.value.queue.length)
@@ -140,6 +156,7 @@ await stack(async ({ query }) => {
           results.disk = (await navigator.storage.estimate()).usageDetails?.indexedDB
           db.close()
           s.close()
+          IDBDatabase.prototype.transaction = original
           window.fetch = real
           return results
         },

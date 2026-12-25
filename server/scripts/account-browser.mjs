@@ -20,10 +20,21 @@ const check = async (p) => {
   )
 }
 async function capture(p, label) {
-  if (!shots && !['signin', 'import', 'conflict'].includes(label)) return
+  if (!shots && !['signin', 'register', 'import', 'conflict'].includes(label)) return
   const size = p.viewportSize()
-  for (const width of [320, 390, 768, 1440, 1920]) {
-    await p.setViewportSize({ width, height: width === 320 ? 680 : width < 800 ? 844 : 920 })
+  for (const [width, height] of [
+    [320, 568],
+    [320, 680],
+    [360, 640],
+    [375, 667],
+    [390, 844],
+    [430, 932],
+    [768, 1024],
+    [1440, 900],
+    [1920, 1080],
+    [844, 390],
+  ]) {
+    await p.setViewportSize({ width, height })
     await p.evaluate(() => document.fonts.ready)
     await p.waitForTimeout(100)
     const overflow = await p.evaluate(() =>
@@ -35,7 +46,7 @@ async function capture(p, label) {
     if ([390, 1440].includes(width) && (await p.getByRole('dialog').count())) await check(p)
     if (shots)
       await p.screenshot({
-        path: resolve(shots, label + '-' + width + '.png'),
+        path: resolve(shots, label + '-' + width + '-' + height + '.png'),
         animations: 'disabled',
       })
   }
@@ -95,6 +106,23 @@ async function exercise(engine, { start, stop }) {
     await shot('signin')
     await click(p, 'Create account')
     await shot('register')
+    if (engine === chromium) {
+      const size = p.viewportSize()
+      await p.setViewportSize({ width: 320, height: 300 })
+      const form = p.locator('.account form')
+      const confirm = form.locator('input').last()
+      await form.getByLabel('Username').fill('x'.repeat(32))
+      await form.locator('input').nth(1).fill(password)
+      await confirm.focus()
+      await confirm.press('Enter')
+      await expect(form.getByRole('alert')).toBeInViewport()
+      await expect(confirm).toBeInViewport()
+      await expect(form.locator('.primary')).toBeInViewport()
+      if (shots)
+        await p.screenshot({ path: resolve(shots, 'keyboard.png'), animations: 'disabled' })
+      await form.getByLabel('Username').fill('')
+      await p.setViewportSize(size)
+    }
     await p.keyboard.press('Escape')
     await expect(p.locator('.viewer')).toBeFocused()
     await click(p, 'Save Moonveil')
@@ -138,6 +166,10 @@ async function exercise(engine, { start, stop }) {
     await shot('signed')
     await p.locator('.viewer').click()
     await shot('menu')
+    await p.locator('.account summary').click()
+    await expect(p.locator('.account time')).toBeVisible()
+    await shot('exact')
+    await p.locator('.account summary').click()
     await click(p, 'Account settings')
     await shot('settings')
     await click(p, 'Review device library')
