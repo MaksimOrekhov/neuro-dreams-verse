@@ -1,9 +1,6 @@
-import { roles, type Manifest } from '../../../app/src/content/schema.ts'
+import { indexedBytes, roles, type Manifest } from '../../../app/src/content/schema.ts'
 
 const intMax = 2_147_483_647
-// PostgreSQL 17 with 8 KiB pages allows a 2704-byte B-tree item. Leave
-// room for the tuple header, alignment and the other composite key column.
-const indexedBytes = 2600
 
 export class FieldError extends Error {
   constructor(
@@ -43,7 +40,7 @@ function indexed(field: string, value: string) {
     throw new FieldError(
       field,
       'INDEX_KEY_TOO_LONG',
-      'Indexed key exceeds the 2600-byte local storage budget.',
+      `Indexed key exceeds the ${indexedBytes}-byte local storage budget.`,
     )
 }
 function list(field: string, values: unknown[]) {

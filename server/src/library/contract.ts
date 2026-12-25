@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { releaseId, workId as work } from '../catalog/identifiers'
 import { errorSchema } from '../http/errors'
 export const libraryPath = '/api/v1/me/library'
 export const operationsPath = libraryPath + '/operations'
@@ -10,11 +11,6 @@ const revision = z
   .string()
   .regex(/^(0|[1-9][0-9]{0,18})$/)
   .refine((v) => v.length < 19 || v <= '9223372036854775807')
-const work = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
-const releaseId = z
-  .string()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)
-  .max(256)
 export const validName = (value: string) => {
   const trimmed = value.trim()
   return (
