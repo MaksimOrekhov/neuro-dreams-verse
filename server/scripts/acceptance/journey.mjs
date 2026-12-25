@@ -178,10 +178,15 @@ async function exercise(ctx) {
           const next = await prepare(3)
           const work = next.draft.input.entry.works[0]
           assert.ok(work.id > state.reserved)
-          await commit(await approve(next))
+          const nextJob = await approve(next)
+          await commit(nextJob)
           const after = await catalog()
           assert.deepEqual(after.works.slice(0, -1), state.catalog.works)
           assert.equal(after.works.at(-1).id, work.id)
+          await send(nextJob.id + '/rollback', {
+            confirm: nextJob.confirm.confirm.replace('APPROVE', 'WITHDRAW'),
+          })
+          await check()
           await libraries()
         }
         console.log('Verified ' + phase)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { monitorEventLoopDelay } from 'node:perf_hooks'
+import { mkdtemp, rm, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createApplication } from '../../src/application.ts'
@@ -21,21 +21,35 @@ const percentile = (a, p) =>
   a.length ? [...a].sort((a, b) => a - b)[Math.ceil(a.length * p) - 1] : null
 const times = (a) => [0.5, 0.95, 0.99].map((p) => percentile(a, p))
 const scenario = process.argv[2]
-assert.ok(['internal', '100', '1000', '10000', 'unique', 'soak'].includes(scenario))
+assert.ok(['internal', '100', '1000', '10000', 'unique', 'unique100', 'soak'].includes(scenario))
 const dir = ['internal', 'soak'].includes(scenario)
   ? null
   : await mkdtemp(resolve('node_modules/pressure-'))
 const url = origin + '/api/v1/catalog'
-async function auth(path, body) {
-  const start = now()
-  const res = await fetch(origin + '/api/v1/auth/' + path, {
+async function driver(action, users, offset) {
+  const res = await fetch('http://127.0.0.1:4199', {
     method: 'POST',
-    headers: { origin, 'content-type': 'application/json', 'x-ndv-request': '1' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ action, users, offset }),
+    signal: AbortSignal.timeout(90000),
   })
-  await res.arrayBuffer()
-  assert.equal(res.status, path === 'register' ? 202 : 200)
-  return now() - start
+  assert.equal(res.status, 200, 'load driver')
+  return res.json()
+}
+function summarize(metrics) {
+  const out = {}
+  for (const [name, m] of Object.entries(metrics)) {
+    const { times: lat, headers, ...totals } = m
+    out[name] = {
+      ...totals,
+      n: lat.length,
+      p: times(lat),
+      ttfb: times(headers),
+      mibps: ((m.bytes / mib) * 1000) / lat.reduce((x, v) => x + v, 0),
+    }
+    assert.ok(lat.length || m.limited, name + ' failed')
+    assert.equal(m.errors + m.timeouts, 0, name)
+  }
+  return out
 }
 async function run(ctx, env, data) {
   const q = ctx.query
@@ -51,10 +65,15 @@ async function run(ctx, env, data) {
   const size = async () => {
     const r = (
       await q(
-        'select pg_database_size(current_database()) as db,sum(bytes) as media from media_files',
+        'select pg_database_size(current_database()) as db,sum(bytes) as media,count(*) as objects,(select count(*) from pg_stat_activity where datname=current_database()) as connections from media_files',
       )
     ).rows[0]
-    return [Number(r.db) / mib, Number(r.media) / mib]
+    return {
+      db: Number(r.db) / mib,
+      media: Number(r.media) / mib,
+      objects: Number(r.objects),
+      connections: Number(r.connections),
+    }
   }
   assert.ok((await ctx.sync({ apply: true })).ready)
   const baseline = await size()
@@ -64,125 +83,99 @@ async function run(ctx, env, data) {
     () => {},
     extension?.modules,
   )
+  const lag = monitorEventLoopDelay({ resolution: 20 })
   try {
     await api.listen(4198, '127.0.0.1')
-    const body = { username: 'reader', password: randomUUID() }
-    await auth('register', body)
-    const logins = []
-    for (let i = 0; i < 5; i++) logins.push(await auth('login', body))
-    const first = await fetch(url)
-    assert.equal(first.status, 200)
-    const tag = first.headers.get('etag')
-    const { catalog } = await first.json()
-    assert.equal(catalog.works.length, data.works.length)
-    const load = async (users, rounds) => {
-      const http = [],
-        ttfb = []
-      let errors = 0,
-        timeouts = 0
-      const start = await calls()
-      await Promise.all(
-        Array.from({ length: users }, async (_, i) => {
-          for (let j = 0; j < rounds; j++) {
-            const w = catalog.works[(i + j) % catalog.works.length]
-            for (const media of [false, true]) {
-              const t = now()
-              try {
-                const res = await fetch(media ? origin + w.variants.download.url : url, {
-                  signal: AbortSignal.timeout(15000),
-                  headers: media ? {} : { 'if-none-match': tag },
-                })
-                const ready = now()
-                let bytes = 0
-                if (res.body) for await (const chunk of res.body) bytes += chunk.length
-                if (
-                  media
-                    ? res.status !== 200 || bytes !== w.variants.download.bytes
-                    : res.status !== 304
-                )
-                  errors++
-                else if (media) ttfb.push(ready - t)
-                else http.push(now() - t)
-              } catch (e) {
-                if (e.name === 'TimeoutError') timeouts++
-                else errors++
-              }
-            }
-          }
-        }),
-      )
-      return {
-        users,
-        requests: users * rounds * 2,
-        http: times(http),
-        ttfb: times(ttfb),
-        queries: (await calls()) - start - 1,
-        errors,
-        timeouts,
-      }
-    }
+    assert.equal((await driver('init')).count, data.works.length)
+    const works = data.works.length
     if (scenario === 'soak') {
+      lag.enable()
       const start = now()
-      let requests = 0,
-        errors = 0,
-        timeouts = 0,
-        queries = 0,
-        next = 0
-      const latencies = []
+      let offset = 0,
+        backup = null,
+        stamp = start,
+        next = 60000,
+        total = 0
+      const metrics = []
       do {
-        const r = await load(10, 1)
-        requests += r.requests
-        errors += r.errors
-        timeouts += r.timeouts
-        queries += r.queries
-        latencies.push(r.http[1])
-        if (now() - start >= next) {
-          console.log(
-            'STABILITY',
-            Math.round((now() - start) / 1000),
-            requests,
-            errors,
-            timeouts,
-            process.memoryUsage().rss,
-          )
-          next += 60000
+        const before = await calls()
+        const action = driver('read', 10, offset++)
+        if (!backup && now() - start >= 900000) {
+          const t = now()
+          await capture(source(ctx), env.root)
+          backup = now() - t
         }
-        await delay(5000)
-      } while (now() - start < 1800000)
-      assert.equal((await fetch(url)).headers.get('etag'), tag)
-      console.log(
-        'RESULT37 ' +
-          JSON.stringify({
-            scenario,
+        const row = await action
+        const queries = (await calls()) - before - 1
+        const measured = summarize(row)
+        metrics.push({ queries, row, measured })
+        if (now() - start >= next || now() - start >= 1800000) {
+          const memory = process.memoryUsage()
+          const m = metrics.flatMap((r) => Object.values(r.row))
+          const lat = m.flatMap((v) => v.times)
+          const sum = (k) => m.reduce((n, r) => n + r[k], 0)
+          const requests = lat.length + sum('limited') + sum('errors') + sum('timeouts')
+          total += requests
+          const tick = {
             elapsed: (now() - start) / 1000,
+            seconds: (now() - stamp) / 1000,
+            works,
+            ...(await size()),
+            rss: memory.rss / mib,
+            heap: memory.heapUsed / mib,
+            fd: (await readdir('/proc/self/fd')).length,
+            lag: lag.percentile(99) / 1e6,
             requests,
-            errors,
-            timeouts,
-            queries,
-            maxBatchP95: Math.max(...latencies),
-            rss: process.resourceUsage().maxRSS / 1024,
-          }),
+            errors: sum('errors'),
+            timeouts: sum('timeouts'),
+            limited: sum('limited'),
+            queries: metrics.reduce((n, r) => n + r.queries, 0),
+            p: times(lat),
+            backup,
+          }
+          console.log('TICK37 ' + JSON.stringify(tick))
+          metrics.length = 0
+          stamp = now()
+          lag.reset()
+          next += 60000
+          if (tick.elapsed >= 1800) break
+        }
+        await delay(6000)
+      } while (next <= 1860000)
+      assert.ok(backup)
+      console.log(
+        'RESULT37 ' + JSON.stringify({ works, total, backup, elapsed: (now() - start) / 1000 }),
       )
-      assert.equal(errors + timeouts, 0)
       return
     }
     const samples = []
-    for (const n of [1, 10, 25, 50]) samples.push(await load(n, n === 1 ? 20 : 3))
-    let start = now(),
-      backup
-    const [copy, during] = await Promise.all([
-      capture(source(ctx), env.root).then((r) => {
-        backup = now() - start
-        return r
-      }),
-      load(10, 1),
-    ])
+    for (const users of [1, 10, 25, 50]) {
+      const start = await calls()
+      const stats = await driver('read', users)
+      samples.push({ users, queries: (await calls()) - start - 1, metrics: summarize(stats) })
+    }
+    const startCalls = await calls()
+    await driver('begin', 10)
+    let start = now()
+    const copy = await capture(source(ctx), env.root)
+    const backup = now() - start
+    const during = summarize(await driver('finish'))
+    const duringQueries = (await calls()) - startCalls - 1
     start = now()
     await recover(
       env.config,
       env.root,
       copy.m.id,
-      env.target(async () => {}),
+      env.target(async ({ query }) => {
+        const r = (
+          await query(
+            'select (select count(*) from works) as works,(select count(*) from media_files) as objects,(select count(*) from library_receipts) as receipts',
+          )
+        ).rows[0]
+        assert.equal(Number(r.works), works)
+        assert.equal(Number(r.objects), baseline.objects)
+        assert.equal(Number(r.receipts), 16)
+      }),
     )
     const restore = now() - start
     let publication = null
@@ -197,19 +190,20 @@ async function run(ctx, env, data) {
       const confirm = { confirm: 'APPROVE-TEST-' + reviewId }
       await send(id + '/approve', confirm)
       await send(id + '/commit', confirm)
+      const visible = await (await fetch(url)).json()
+      assert.ok(visible.catalog.releases.some((r) => r.id === draft.input.entry.release.id))
       publication = now() - start
     }
     console.log(
       'RESULT37 ' +
         JSON.stringify(
           {
-            scenario,
-            works: data.works.length,
+            works,
             baseline,
             after: await size(),
-            login: times(logins),
             samples,
             during,
+            duringQueries,
             backup,
             restore,
             publication,
@@ -218,16 +212,20 @@ async function run(ctx, env, data) {
           (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v),
         ),
     )
-    for (const s of [...samples, during]) assert.equal(s.errors + s.timeouts, 0)
   } finally {
+    lag.disable()
     await api.close()
   }
 }
 try {
   const data = dir
-    ? await synthetic(scenario === 'unique' ? 24 : Number(scenario), dir, template)
+    ? await synthetic(
+        scenario === 'unique' ? 24 : scenario === 'unique100' ? 100 : Number(scenario),
+        dir,
+        template,
+      )
     : live
-  if (scenario === 'unique') await textured(data, dir)
+  if (scenario.startsWith('unique')) await textured(data, dir)
   await lab((env) => fixture((ctx) => run(ctx, env, data), data, dir ?? undefined))
 } finally {
   if (dir) await rm(dir, { recursive: true, force: true })

@@ -15,11 +15,11 @@ permissions:
 jobs:
   measurements:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
-        profile: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["1x1","1x2","2x2","2x4","soak"]' || '["1x1"]') }}
+        profile: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["1x1","1x2","2x2","2x4","soak","soak2"]' || '["1x1"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,4 +38,5 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22.22.0'
+      - run: node --test scripts/acceptance-docker.test.mjs
       - run: node scripts/acceptance.mjs functional

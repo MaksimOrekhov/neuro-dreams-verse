@@ -1,3 +1,4 @@
+import { localDocker, owned } from "./acceptance-docker.mjs";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -14,7 +15,9 @@ const profiles = {
 };
 const mode = process.argv[2] ?? "full";
 assert.ok(
-  ["functional", "soak", "full", ...Object.keys(profiles)].includes(mode),
+  ["functional", "soak", "soak2", "full", ...Object.keys(profiles)].includes(
+    mode,
+  ),
 );
 
 async function project(profile, kind) {
@@ -33,15 +36,20 @@ async function project(profile, kind) {
     DB_RAM: dbMiB + "m",
     LAB_RAM: mb - dbMiB + "m",
   };
-  for (const key of Object.keys(env))
-    if (key.startsWith("COMPOSE_")) delete env[key];
-  function docker(args, lines) {
+  let active,
+    interrupted = false;
+  const stop = () => {
+    interrupted = true;
+    active?.kill();
+  };
+  function execute(args, env, lines) {
     return new Promise((ok, fail) => {
       const child = spawn("docker", args, {
         cwd: root,
         env,
         stdio: ["ignore", "pipe", "inherit"],
       });
+      if (lines) active = child;
       let output = "",
         pending = Promise.resolve();
       createInterface({ input: child.stdout }).on("line", (line) => {
@@ -64,10 +72,12 @@ async function project(profile, kind) {
       );
     });
   }
+  const docker = await localDocker(env, execute);
   const compose = (args, lines) =>
     docker(
       [
         "compose",
+        ...(kind === "functional" ? [] : ["--profile", "pressure"]),
         "--env-file",
         "scripts/acceptance.env",
         "-p",
@@ -81,8 +91,13 @@ async function project(profile, kind) {
   const log = (line) => console.log(line);
   const up = () =>
     compose(["up", "-d", "--wait", "--wait-timeout", "150"], log);
-  const down = () =>
-    compose(["down", "-v", "--timeout", "15", "--rmi", "local"], log);
+  const down = async (final = true) => {
+    await owned(docker, id);
+    await compose(
+      ["down", "-v", "--timeout", "15", ...(final ? ["--rmi", "local"] : [])],
+      log,
+    );
+  };
   const run = (file, args, lines = log) =>
     compose(
       [
@@ -121,14 +136,23 @@ async function project(profile, kind) {
           Math.abs(quota / period - cpu * (service === "db" ? 0.3 : 0.7)) <
             0.001,
         );
-        return [memory / 1024 ** 2, anon / 1024 ** 2, micros, oom];
+        return [
+          memory / 1024 ** 2,
+          anon / 1024 ** 2,
+          micros,
+          oom,
+          service === "db" ? memory / 1024 ** 2 : 0,
+        ];
       }),
     );
     return sample[0].map((x, i) => x + sample[1][i]);
   }
-  async function measure(scenario) {
+  async function measure(scenario, repeat) {
+    let previous,
+      stamp = performance.now();
     const start = performance.now(),
       first = await usage();
+    previous = first;
     let done = false,
       peak = 0,
       anon = 0,
@@ -146,7 +170,23 @@ async function project(profile, kind) {
     try {
       await run("load", [scenario], (line) => {
         if (line.startsWith("RESULT37 ")) result = JSON.parse(line.slice(9));
-        else log(line);
+        else if (line.startsWith("TICK37 ")) {
+          const t = performance.now();
+          console.log(
+            "INTERVAL37 " +
+              JSON.stringify({
+                ...JSON.parse(line.slice(7)),
+                profile,
+                repeat,
+                ram: last[0],
+                pg: last[4],
+                cpu: (last[2] - previous[2]) / (t - stamp) / 10,
+                oom: last[3] - first[3],
+              }),
+          );
+          previous = last;
+          stamp = t;
+        } else log(line);
       });
       assert.ok(result);
     } finally {
@@ -159,6 +199,7 @@ async function project(profile, kind) {
           JSON.stringify({
             profile,
             scenario,
+            repeat,
             cpuPercent: +cpuPercent.toFixed(2),
             peakMiB: Math.round(Math.max(peak, end[0])),
             anonMiB: Math.round(Math.max(anon, end[1])),
@@ -169,16 +210,6 @@ async function project(profile, kind) {
       assert.equal(end[3], first[3]);
     }
   }
-  const endpoint =
-    env.DOCKER_HOST ||
-    (await docker([
-      "context",
-      "inspect",
-      "--format",
-      "{{.Endpoints.docker.Host}}",
-    ]));
-  assert.ok(/^(unix|npipe):\/\//.test(endpoint), "Use a local Docker socket");
-  assert.equal(await docker(["info", "--format", "{{.OSType}}"]), "linux");
   assert.equal(
     await docker([
       "ps",
@@ -194,7 +225,10 @@ async function project(profile, kind) {
   );
   await docker(["volume", "create", "--label", "ndv.acceptance=" + id, vault]);
   try {
-    await compose(["build", "lab"], log);
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    await compose(["build", "--builder", "default", "lab"], log);
+    if (interrupted) throw Error("Interrupted");
     await up();
     if (kind === "functional") {
       async function journey(phase) {
@@ -224,7 +258,7 @@ async function project(profile, kind) {
       await up();
       await journey("resume");
       const loss = performance.now();
-      await compose(["down", "-v"], log);
+      await down(false);
       await up();
       await journey("recover");
       console.log(
@@ -232,12 +266,18 @@ async function project(profile, kind) {
         ((performance.now() - loss) / 1000).toFixed(2),
       );
       await run("checks", []);
-    } else
-      for (const scenario of kind === "soak"
-        ? ["soak"]
-        : ["internal", "100", "1000", "unique", "10000"])
-        await measure(scenario);
+    } else {
+      for (let repeat = 1; repeat <= (kind === "soak" ? 1 : 3); repeat++)
+        for (const scenario of kind === "soak"
+          ? ["soak"]
+          : ["internal", "100", "1000", "unique", "10000", "unique100"]) {
+          if (interrupted) throw Error("Interrupted");
+          await measure(scenario, repeat);
+        }
+    }
   } finally {
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
     await down();
     assert.equal(
       await docker([
@@ -256,3 +296,4 @@ if (["functional", "full"].includes(mode)) await project("2x4", "functional");
 for (const profile of Object.keys(profiles))
   if ([profile, "full"].includes(mode)) await project(profile, "load");
 if (["soak", "full"].includes(mode)) await project("1x2", "soak");
+if (["soak2", "full"].includes(mode)) await project("2x2", "soak");
