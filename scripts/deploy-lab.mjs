@@ -115,7 +115,7 @@ const library = async (action) =>
     action,
     String(gallery.selected.work.id),
   );
-const localAPI = ["95", "96"].includes(process.argv[2])
+const localAPI = ["94", "95", "96"].includes(process.argv[2])
   ? "\n    command: " +
     JSON.stringify([
       "node",
@@ -1046,7 +1046,7 @@ async function bench(n) {
   await sample("migration", await variant(await active(), "migration"));
 }
 async function privateFixture() {
-  assert.ok(["95", "96"].includes(process.argv[2]));
+  assert.ok(["94", "95", "96"].includes(process.argv[2]));
   await owned(docker, id);
   assert.equal(
     await sql(
@@ -1158,8 +1158,12 @@ async function reproduce() {
 try {
   await setup();
   const n = Number(process.argv[2]);
-  if (n === 95)
-    await concurrent({
+  if (n === 94 || n === 95)
+    await (
+      n === 94
+        ? (await import("./deploy-folders.mjs")).folderChecks
+        : concurrent
+    )({
       op,
       initial,
       variant,

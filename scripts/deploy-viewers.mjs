@@ -472,5 +472,5 @@ export async function viewers({
       });
     return total;
   }
-  return { seed, marker, account, dispatch, audit, start, close };
+  return { seed, marker, account, dispatch, audit, start, close, users, write };
 }

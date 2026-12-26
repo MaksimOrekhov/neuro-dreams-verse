@@ -127,6 +127,13 @@ jobs:
           cd app
           npm ci --no-fund --ignore-scripts
           npm exec -- playwright install --only-shell chromium
+      - name: Reproduce missing folder on the original R3 guard
+        if: matrix.clients == 1 && matrix.trial == 1
+        run: |
+          test "$(git rev-parse HEAD:scripts/deploy-integrity.mjs)" = 048a0a47b112d34240093148b5280322b28c53a6
+          test "$(git rev-parse HEAD:scripts/deploy-state.mjs)" = 5c248d3452a0c0703522656a2234e5cacb1e6cf7
+          test "$(git rev-parse HEAD:server)" = 86978accc5479368e936d4a9f97f79eed3c23a90
+          node --experimental-strip-types scripts/deploy-lab.mjs 94
       - run: node --experimental-strip-types scripts/deploy-lab.mjs ${{ matrix.clients }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always() && matrix.clients != 0
