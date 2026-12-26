@@ -1,0 +1,217 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { open, readFile, rename } from "node:fs/promises";
+import { fingerprint, validSHA } from "./deploy-release.mjs";
+
+// A host lock independent of Actions concurrency. The pipe releases flock on process death.
+export async function locked(dir, work) {
+  const holder = spawn(
+    "flock",
+    ["-n", dir + "/lock", "sh", "-c", "echo ready; cat >/dev/null"],
+    { stdio: ["pipe", "pipe", "ignore"] },
+  );
+  const exit = once(holder, "close");
+  try {
+    if ((await holder.stdout[Symbol.asyncIterator]().next()).done)
+      throw Error("Concurrent operation");
+    return await work();
+  } finally {
+    holder.stdin.end();
+    await exit;
+  }
+}
+export async function persist(dir, name, value) {
+  const path = dir + "/" + name;
+  const tmp = await open(path + ".new", "w", 0o600);
+  try {
+    await tmp.writeFile(JSON.stringify(value) + "\n");
+    await tmp.sync();
+  } finally {
+    await tmp.close();
+  }
+  await rename(path + ".new", path);
+  const parent = await open(dir, "r");
+  try {
+    await parent.sync();
+  } finally {
+    await parent.close();
+  }
+}
+export async function readState(dir) {
+  try {
+    return JSON.parse(await readFile(dir + "/state.json", "utf8"));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    return { active: null, previous: null, pending: null, history: [] };
+  }
+}
+export const schema = (m) =>
+  m.migrations.map(({ version, hash }) => [version, hash]);
+export function plan(active, m, rollback = false) {
+  assert.ok(validSHA(m.sha) && m.format === 1 && m.migrations.length);
+  assert.deepEqual(m.schema, {
+    postgres: 17,
+    minimum: m.migrations.length,
+    maximum: m.migrations.length,
+  });
+  if (!active)
+    return { first: true, change: ["api", "web", "caddy"], migration: true };
+  assert.equal(m.config, active.config, "Layout change requires operator");
+  assert.equal(m.publication, active.publication, "Publication recovery gate");
+  const old = schema(active),
+    next = schema(m);
+  assert.deepEqual(next.slice(0, old.length), old, "Incompatible schema");
+  const migration = next.length !== old.length;
+  if (rollback)
+    assert.ok(
+      !migration && active.mediaUUID === m.mediaUUID,
+      "Unsafe rollback",
+    );
+  const change = [];
+  if (migration || m.api !== active.api) change.push("api");
+  // The HTML release stamp and revision.json also change on API-only builds.
+  if (m.sha !== active.sha) change.push("web");
+  if (m.images.edge.digest !== active.images.edge.digest) change.push("caddy");
+  return { first: false, change, migration };
+}
+export function effective(active, m, change) {
+  const result = structuredClone(m);
+  if (active) {
+    result.images.db = active.images.db;
+    if (!change.includes("api")) result.images.api = active.images.api;
+    result.mediaUUID = active.mediaUUID;
+  }
+  result.previous = active?.sha ?? null;
+  return result;
+}
+export class Interrupted extends Error {}
+export async function transition(host, request) {
+  return locked(host.dir, async () => {
+    const state = await readState(host.dir);
+    const { active, pending, previous } = state;
+    const { mode, expected, target, metrics = {} } = request;
+    const started = performance.now();
+    const save = async (phase, sha) => {
+      state.history.push({
+        phase,
+        sha,
+        at: new Date().toISOString(),
+        from: active?.sha ?? null,
+      });
+      await persist(host.dir, "state.json", state);
+      await host.event?.(phase);
+    };
+    if (mode === "status") {
+      if (active && !pending) await host.verify(active);
+      return {
+        active: active?.sha,
+        previous: previous?.sha,
+        pending: pending?.phase,
+      };
+    }
+    assert.ok(["deploy", "rollback"].includes(mode));
+    const rollback = mode === "rollback";
+    assert.equal(expected, active?.sha ?? null, "Unexpected active revision");
+    if (pending) {
+      // Recover the recorded operation before accepting another release.
+      const { candidate, change, phase } = pending;
+      if (
+        phase === "restore" ||
+        (phase === "switch" && active && !pending.migration)
+      ) {
+        await restore();
+        return "recovered";
+      }
+      // Never replay initialization. Inspect the actual journal and resume a committed migration.
+      if (!active) throw Error("Inspect incomplete first start");
+      assert.equal(target, candidate.sha, "Resume original candidate");
+      assert.equal(mode, pending.mode);
+      await host.resume(active, candidate);
+      await host.stage(candidate, active, change);
+      return publish();
+    }
+    async function restore() {
+      const p = state.pending;
+      assert.ok(active && !p.migration, "Operator recovery required");
+      p.phase = "restore";
+      await save("restore", active.sha);
+      await host.canRestore(active);
+      await host.switchTo(active, p.candidate, p.change);
+      await host.verify(active);
+      state.pending = null;
+      await save("restored", active.sha);
+    }
+    async function publish() {
+      const p = state.pending;
+      const candidate = p.candidate;
+      p.phase = "switch";
+      await save("switch", candidate.sha);
+      try {
+        const start = performance.now();
+        await host.switchTo(candidate, active, p.change);
+        metrics.switchMs = Math.round(performance.now() - start);
+        await host.event?.("switched");
+        await host.verify(candidate);
+      } catch (error) {
+        if (error instanceof Interrupted) throw error;
+        await save("failed", candidate.sha);
+        if (active && !p.migration) await restore();
+        throw error;
+      }
+      state.active = candidate;
+      state.previous = active;
+      state.pending = null;
+      await persist(host.dir, candidate.sha + ".json", candidate);
+      await save("committed", candidate.sha);
+      return "committed";
+    }
+    const m = rollback ? previous : request.release;
+    assert.ok(
+      m && m.sha === target && validSHA(target),
+      "Missing or stale target",
+    );
+    if (!rollback) await host.current(target);
+    const { change, first, migration } = plan(active, m, rollback);
+    if (!change.length) {
+      assert.equal(m.archive.sha256, active.archive.sha256, "Rebuilt revision");
+      await host.verify(active);
+      metrics.preflightMs = Math.round(performance.now() - started);
+      await save("unchanged", target);
+      return "unchanged";
+    }
+    // Production has no initialization/migration capability until NDV-045.
+    if (migration && !host.rehearsal) throw Error("NDV-045 required");
+    const candidate = effective(active, m, change);
+    await host.preflight(active, candidate);
+    metrics.preflightMs = Math.round(performance.now() - started);
+    if (!rollback) {
+      const t = performance.now();
+      await host.load(m, request.path);
+      metrics.loadMs = Math.round(performance.now() - t);
+    } else await host.canRestore(candidate);
+    await save("prepared", target);
+    if (!rollback) await host.current(target);
+    const intent = { mode, candidate, change, migration, phase: "migrate" };
+    if (migration) {
+      if (!first) await host.drill(active);
+      state.pending = intent;
+      await save("migrate", target);
+      try {
+        candidate.mediaUUID = await host.migrate(candidate, first);
+      } catch (error) {
+        if (!first && !(error instanceof Interrupted)) {
+          await host.canRestore(active);
+          state.pending = null;
+          await save("migration-aborted", target);
+        }
+        throw error;
+      }
+      await save("migrated", target);
+    }
+    await host.stage(candidate, active, change);
+    if (!rollback) await host.current(target);
+    state.pending = intent;
+    return publish();
+  });
+}

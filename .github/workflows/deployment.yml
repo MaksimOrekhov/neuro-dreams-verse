@@ -1,0 +1,66 @@
+name: Deployment verification
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: verify-vps-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.22.0'
+      - run: node --experimental-strip-types scripts/deploy-build.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ github.sha }}
+          path: .local/release/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+  rehearsal:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        clients: [1]
+        trial: [1]
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/browsers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.22.0'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-${{ github.sha }}
+          path: .local/release
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libnss3-tools
+          cd app
+          npm ci --no-fund --ignore-scripts
+          npm exec -- playwright install --only-shell chromium
+      - run: node --experimental-strip-types scripts/deploy-lab.mjs ${{ matrix.clients }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: metrics-${{ matrix.clients }}-${{ matrix.trial }}
+          path: .local/metrics/
+          if-no-files-found: ignore
+          retention-days: 14
