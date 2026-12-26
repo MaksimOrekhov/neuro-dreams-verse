@@ -245,7 +245,7 @@ section {
   .releases {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .releases :deep(.tile span) {
+  .releases :deep(.tile-caption) {
     font-size: clamp(21px, 2.1vw, 30px);
     padding-inline: 14px;
   }
