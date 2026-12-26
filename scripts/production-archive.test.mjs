@@ -143,6 +143,27 @@ test("only the JS exclusion comparison can mention the exact pilot ID", async ()
   );
 });
 
+test("internal 64 KiB windows preserve both boundaries and reset at file end", async () => {
+  const start = " ".repeat(65536 - "winter-watch".length);
+  const valid = entry("revision.json", start + "winter-watchers");
+  const invalid = entry("revision.json", start + "winter-watch/");
+  await assert.rejects(scanSite([invalid, end]), /Forbidden marker/);
+  await Promise.all(
+    [1, 13, 65536].map(async (n) => {
+      const stream = chunks(Buffer.concat([valid, entry(asset, "ok"), end]), n);
+      assert.equal(await scanSite(stream), 2);
+    }),
+  );
+  await assert.rejects(
+    scanSite([
+      entry(asset, "prefix-"),
+      entry("revision.json", "holly-archer"),
+      end,
+    ]),
+    /Forbidden marker/,
+  );
+});
+
 test("real child stdout above 16 MiB and mixed binary/text", async () => {
   const source = fileURLToPath(
     new URL("./production-archive-fixture.mjs", import.meta.url),

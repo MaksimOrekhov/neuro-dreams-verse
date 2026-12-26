@@ -1,4 +1,7 @@
-import { forbiddenReference, textScanner } from "./production-exclusions.mjs";
+import {
+  forbiddenReference,
+  createTextScanner,
+} from "./production-exclusions.mjs";
 
 // Keep only enough bytes to detect matches spanning any number of chunks.
 export function rejectMatches(strings) {
@@ -93,6 +96,7 @@ export async function scanSite(stream, { required = [], tokens = [] } = {}) {
   const block = Buffer.alloc(512);
   const credentials = [...tokens, "NDV_PRIVATE_CANARY"];
   const scanRaw = rejectMatches(credentials);
+  const startText = createTextScanner();
   let filled = 0,
     remaining = 0,
     padding = 0,
@@ -149,7 +153,7 @@ export async function scanSite(stream, { required = [], tokens = [] } = {}) {
           if (files.has(path.replace(/^\.\//, ""))) valid(size > 0);
         }
         scanText =
-          directory || binary ? undefined : textScanner(path.endsWith(".js"));
+          directory || binary ? undefined : startText(path.endsWith(".js"));
       }
     }
   }
