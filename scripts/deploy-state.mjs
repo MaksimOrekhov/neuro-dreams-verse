@@ -222,7 +222,7 @@ export async function transition(host, request) {
       await host.stage(active, p.candidate, p.change);
       metrics.preflightMs = Math.round(performance.now() - started);
       const switchStart = performance.now();
-      await host.switchTo(active, p.candidate, p.change);
+      await host.switchTo(active, p.candidate, p.change, [], true);
       metrics.switchMs = Math.round(performance.now() - switchStart);
       await host.verify(active);
       state.pending = null;
@@ -235,10 +235,18 @@ export async function transition(host, request) {
       await save("switch", candidate.sha);
       try {
         const start = performance.now();
-        await host.switchTo(candidate, active, p.change, p.force);
+        await host.switchTo(
+          candidate,
+          active,
+          p.change,
+          p.force,
+          p.mode === "rollback",
+        );
         metrics.switchMs = Math.round(performance.now() - start);
         await host.event?.("switched");
-        await host.verify(candidate);
+        await host.verify(candidate, () => {
+          metrics.readyMs = Math.round(performance.now() - started);
+        });
         if (p.users)
           assert.equal(
             await host.userData(),
@@ -278,9 +286,22 @@ export async function transition(host, request) {
     }
     // Production has no initialization/migration capability until NDV-045.
     if (migration && !host.rehearsal) throw Error("NDV-045 required");
-    const candidate = effective(active, m, change);
+    const candidate = rollback
+      ? { ...m, previous: active.sha }
+      : effective(active, m, change);
     const force = await host.preflight(active, candidate, rollback);
-    if (force.length) {
+    if (rollback)
+      for (const [role, key] of [
+        ["api", "api"],
+        ["caddy", "edge"],
+      ]) {
+        if (
+          active.images[key].ref !== candidate.images[key].ref &&
+          !change.includes(role)
+        )
+          change.push(role);
+      }
+    if (rollback || force.length) {
       for (const role of force) if (!change.includes(role)) change.push(role);
       change.sort(
         (a, b) =>

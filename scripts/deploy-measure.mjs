@@ -28,9 +28,7 @@ export async function measure(
     requests = 0;
   await mkdir(".local/metrics", { recursive: true });
   const trace = createWriteStream(".local/metrics/" + scenario + ".trace.csv");
-  trace.write(
-    "client,endpoint,startMs,endMs,code,valid\\n".replace("\\n", "\n"),
-  );
+  trace.write("client,endpoint,startMs,endMs,code,valid\n");
   const start = performance.now();
   const clock = () => performance.now() - start;
   const samples = [],

@@ -10,6 +10,11 @@ const names = [
   "combined",
   "rollback",
   "recovery",
+  "emergency-web",
+  "emergency-api",
+  "emergency-caddy",
+  "emergency-auto",
+  "emergency-interrupted",
 ];
 const counts = [1, 10, 25, 50];
 const out = ".local/deployment/";
@@ -35,6 +40,13 @@ for (const scenario of names)
       );
       if (scenario !== "first")
         assert.ok(r.requests > 0 && r.failed < r.requests);
+      for (const key of [
+        "faultAtMs",
+        "detectMs",
+        "repairStartMs",
+        "rollbackMs",
+      ])
+        r[key] ??= null;
       columns ??= Object.keys(r).filter(
         (k) => !["n", "scenario", "codes", "details", "resources"].includes(k),
       );
@@ -65,14 +77,14 @@ for (const [file, data] of [
 const colors = ["#9bd4cd", "#239d98", "#24559d", "#382b69"];
 for (const [metric, label] of [
   ["elapsedMs", "Operation time · ms"],
-  ["downtimeMs", "Observed HTTPS downtime · ms"],
+  ["downtimeMs", "Single-client downtime · ms"],
   ["failed", "Failed requests"],
   ["peakMiB", "Sampled peak RAM · MiB"],
 ]) {
   const max = Math.max(1, ...ranges.map((r) => r[metric + "Max"]));
   const x = (v) => 170 + (660 * v) / max;
   let svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="920" viewBox="0 0 1020 920"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" fill="#162f42"><text x="20" y="35" font-size="21">Linux CI · ' +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="1390" viewBox="0 0 1020 1390"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" fill="#162f42"><text x="20" y="35" font-size="21">Linux CI · ' +
     label +
     "</text>";
   svg +=
@@ -122,7 +134,7 @@ for (const [metric, label] of [
 }
 const summary = [
   "## Linux CI · 2 vCPU / 4 GiB · 3 trials",
-  "| Operation | Clients | Median ms | HTTPS downtime ms (min–max) | Failed (median) | Peak MiB (max) |",
+  "| Operation | Clients | Median ms | Client 0 downtime ms (min–max) | Failed (median) | Peak MiB (max) |",
   "|---|---:|---:|---:|---:|---:|",
 ];
 for (const r of ranges)

@@ -1,3 +1,7 @@
+import { scale } from "./deploy-scale.mjs";
+import { setTimeout as delay } from "node:timers/promises";
+import { stat, statfs, readdir } from "node:fs/promises";
+import { locked, persist } from "./deploy-state.mjs";
 import { hydrate, readIndex } from "./deploy-index.mjs";
 import { createReadStream } from "node:fs";
 // Linux CI only. No path, daemon or project can be supplied by a caller.
@@ -491,6 +495,408 @@ async function faults() {
   console.log("NDV42_PASS undo");
 }
 
+async function emergencyMatrix(sample) {
+  const r = await variant(await active(), "rescue");
+  const deploy = () => op(r);
+  const rollback = () => ({
+    mode: "rollback",
+    expected: r.target,
+    target: r.expected,
+  });
+  for (const service of ["web", "api", "caddy", "interrupted", "auto"]) {
+    if (service !== "auto") await deploy();
+    const req = service === "auto" ? { ...r } : rollback();
+    const label = "emergency-" + service;
+    await sample(label, req, async () => {
+      const start = performance.now();
+      const ms = () => Math.round(performance.now() - start);
+      let outage, detected, repair;
+      if (service === "auto") {
+        await assert.rejects(
+          op(req, {
+            event: async (phase) => {
+              if (phase === "switched") {
+                outage = ms();
+                await compose(["stop", "web"]);
+              } else if (phase === "failed") detected = ms();
+              else if (phase === "restore") repair = ms();
+            },
+          }),
+        );
+      } else {
+        outage = ms();
+        await compose(["stop", service === "interrupted" ? "web" : service]);
+        const status = await diagnostic();
+        assert.ok(status.rollback && status.operator);
+        detected = ms();
+        if (service === "interrupted") {
+          await assert.rejects(
+            op(req, {
+              event: async (phase) => {
+                if (phase === "switch") throw new Interrupted();
+              },
+            }),
+            Interrupted,
+          );
+          assert.equal((await readState(dir)).pending.mode, "rollback");
+        }
+        repair = ms();
+        assert.equal(
+          await op(req),
+          service === "interrupted" ? "recovered" : "committed",
+        );
+      }
+      assert.ok(Number.isFinite(repair));
+      Object.assign(req.metrics, {
+        faultAtMs: outage,
+        detectMs: detected - outage,
+        repairStartMs: repair - outage,
+        rollbackMs: ms() - repair,
+      });
+      assert.equal((await active()).sha, r.expected);
+      assert.equal((await readState(dir)).pending, null);
+    });
+  }
+}
+async function diagnostic() {
+  const status = await transition(host, { mode: "status" });
+  await writeFile(dir + "/status.json", JSON.stringify(status));
+  const filtered = await command(
+    "jq",
+    ["-ce", "-f", "production/deploy-reply.jq", dir + "/status.json"],
+    { env: { ...process.env, MODE: "status" } },
+  );
+  assert.deepEqual(JSON.parse(filtered), status);
+  return status;
+}
+// Ordered cases and expected outcomes are recorded before injecting the faults.
+async function regressions() {
+  const rows = [];
+  const record = async (id, expected) => {
+    await confirm("R" + id);
+    rows.push({ id, expected, outcome: "pass" });
+    await writeFile(".local/metrics/checkpoints.json", JSON.stringify(rows));
+  };
+  await mkdir(".local/metrics", { recursive: true });
+  await op(initial);
+  await confirm("seed");
+  const b = await variant(base, "committed");
+  const back = { mode: "rollback", expected: b.target, target: base.sha };
+  const ensureB = async () => {
+    if ((await active()).sha !== b.target) await op(b);
+    assert.equal((await readState(dir)).pending, null);
+  };
+  const original = await options();
+  async function damage(role, kind) {
+    if (kind === "missing") return compose(["rm", "-s", "-f", role]);
+    if (kind === "stopped") return compose(["stop", role]);
+    await host.configure(await active());
+    const images = dir + "/probe.json";
+    const cfg = JSON.parse(await readFile(images));
+    if (kind === "unhealthy") {
+      cfg.services[role].healthcheck = {
+        test: ["CMD", "false"],
+        interval: "1s",
+        timeout: "1s",
+        retries: 1,
+        start_period: "0s",
+      };
+    } else {
+      const file = dir + "/override-" + kind;
+      const data =
+        kind === "revision"
+          ? "{}"
+          : kind === "asset"
+            ? "throw new Error()"
+            : "events {} http { server { listen 8080; location / { return " +
+              kind +
+              "; } } }";
+      await writeFile(file, data, { mode: 0o644 });
+      const asset = Object.keys(b.release.site.files).find((s) =>
+        s.endsWith(".js"),
+      );
+      const target =
+        kind === "revision"
+          ? "/srv/revision.json"
+          : kind === "asset"
+            ? "/srv/" + asset
+            : "/etc/nginx/nginx.conf";
+      cfg.services.web.volumes = [file + ":" + target + ":ro"];
+      if (["502", "503"].includes(kind)) {
+        await writeFile(
+          file,
+          "pid /tmp/nginx.pid; error_log /dev/null; events {} http { access_log off; client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy; fastcgi_temp_path /tmp/fastcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi; server { listen 8080; location / { return " +
+            kind +
+            "; } } }",
+        );
+        cfg.services.web.healthcheck = { test: ["CMD", "true"] };
+      }
+    }
+    await writeFile(images, JSON.stringify(cfg));
+    await compose([
+      "up",
+      "--no-deps",
+      "--no-build",
+      "--pull",
+      "never",
+      "-d",
+      "--force-recreate",
+      role,
+    ]);
+    await delay(7000);
+  }
+  const faults = [
+    ["web", "unhealthy"],
+    ["web", "stopped"],
+    ["web", "missing"],
+    ["api", "unhealthy"],
+    ["api", "stopped"],
+    ["caddy", "unhealthy"],
+    ["caddy", "stopped"],
+    ["web", "502"],
+    ["web", "503"],
+    ["web", "revision"],
+    ["web", "asset"],
+    ["caddy", "missing"],
+    ["web", "image"],
+  ];
+  for (const [i, [role, kind]] of faults.entries()) {
+    await ensureB();
+    console.log("Fault", i + 1, role, kind);
+    if (kind === "image") {
+      await damage("web", "missing");
+      await docker(["image", "rm", b.release.images.web.ref]);
+    } else await damage(role, kind);
+    const status = await diagnostic();
+    console.log("Diagnostic", JSON.stringify(status));
+    assert.ok(status.rollback && status.operator);
+    assert.equal(status.active, b.target);
+    assert.equal(status.previous, base.sha);
+    if (["stopped", "missing", "unhealthy"].includes(kind))
+      assert.equal(status.services[role], kind);
+    if (["502", "503"].includes(kind))
+      assert.equal((await client(original)("/")).status, +kind);
+    if (["revision", "asset"].includes(kind)) assert.equal(status.site, false);
+    if (i === 0) await assert.rejects(op(await variant(b.release, "strict")));
+    assert.equal(await op(back), "committed");
+    await record(i + 1, "recover");
+  }
+  await ensureB();
+  const oldWeb = base.images.web;
+  // Remove only the previous tag, preserving the verified CI archive.
+  await docker(["image", "tag", oldWeb.ref, id + "-held:fixture"]);
+  await docker(["image", "rm", oldWeb.ref]);
+  await assert.rejects(op(back));
+  assert.equal((await diagnostic()).rollback, false);
+  await host.load(base, initial.path);
+  await record(14, "block");
+  const originalState = await readState(dir);
+  async function block(id, alter) {
+    const copy = structuredClone(originalState);
+    alter(copy);
+    await persist(dir, "state.json", copy);
+    try {
+      assert.equal((await diagnostic()).rollback, false);
+      await assert.rejects(op(back));
+    } finally {
+      await persist(dir, "state.json", originalState);
+    }
+    await record(id, "block");
+  }
+  await block(15, (s) => (s.previous.migrations[0].hash = sha("foreign")));
+  await compose(["stop", "db"]);
+  assert.equal((await diagnostic()).postgres, false);
+  await assert.rejects(op(back));
+  await host.up("db");
+  await record(16, "block");
+  await block(
+    17,
+    (s) => (s.previous.mediaUUID = s.active.mediaUUID = "1".repeat(36)),
+  );
+  await block(
+    18,
+    (s) => (s.previous.generation = s.active.generation = "different"),
+  );
+  await writeFile(dir + "/state.json", "{}");
+  await assert.rejects(op(back));
+  await assert.rejects(diagnostic());
+  await persist(dir, "state.json", originalState);
+  await record(19, "block");
+  await op(back);
+  assert.equal(await op(back), "unchanged");
+  await record(20, "idempotent");
+  await ensureB();
+  await op(back, {
+    event: async (phase) => {
+      if (phase === "prepared") await assert.rejects(op(back), /Concurrent/);
+    },
+  });
+  await record(21, "serialize");
+  await ensureB();
+  await damage("web", "stopped");
+  await disconnect(dir, await freePort(), back, async (intent, cut) => {
+    await assert.rejects(
+      op(intent, {
+        event: async (phase) => {
+          if (phase === "switch") {
+            await cut();
+            throw new Interrupted();
+          }
+        },
+      }),
+      Interrupted,
+    );
+  });
+  assert.equal((await diagnostic()).pending.phase, "switch");
+  await record(22, "pending");
+  await assert.rejects(
+    op(back, {
+      event: (phase) => {
+        if (phase === "switched") throw new Interrupted();
+      },
+    }),
+    Interrupted,
+  );
+  assert.equal(await op(back), "recovered");
+  await record(23, "resume");
+  await ensureB();
+  await damage("web", "stopped");
+  await assert.rejects(
+    op(back, {
+      event: async (phase) => {
+        if (phase === "switched") await compose(["stop", "web"]);
+      },
+    }),
+  );
+  assert.equal((await diagnostic()).pending.phase, "repair");
+  await record(24, "stop without bouncing");
+  assert.equal(await op(back), "recovered");
+  await record(25, "retry target");
+  assert.equal(rows.length, 25);
+}
+async function soak() {
+  await op(initial);
+  await confirm("seed");
+  const web = await variant(base, "soak");
+  const bad = await variant(base, "bad-edge");
+  const back = { mode: "rollback", expected: web.target, target: base.sha };
+  const ca = (await options()).ca;
+  const keys = Object.keys(base.site.files);
+  const extra = {
+    keys: [
+      "index.html",
+      "revision.json",
+      ...["collections/", "wallpapers/"].map((s) =>
+        keys.find((k) => k.startsWith(s) && k.endsWith("index.html")),
+      ),
+      ...[".js", ".css", "-preview.webp", "-download.webp"].map((ext) =>
+        keys.find((k) => k.endsWith(ext)),
+      ),
+      "api",
+    ],
+    api: async () => {
+      const ip = await docker([
+        "inspect",
+        "--format",
+        '{{(index .NetworkSettings.Networks "' + id + '_origin").IPAddress}}',
+        id + "-api-1",
+      ]);
+      assert.match(ip, /^\d+\.\d+\.\d+\.\d+$/);
+      const res = await fetch("http://" + ip + ":3000/health/ready", {
+        signal: AbortSignal.timeout(3000),
+      });
+      return (await res.json()).status === "ready" ? res.status : 503;
+    },
+  };
+  assert.ok(extra.keys.every(Boolean));
+  const steps = [];
+  let phase = "steady";
+  const resource = async (t) => {
+    const counters = JSON.parse(
+      await sudo("python3", "scripts/deploy-counters.py", slice),
+    );
+    const entries = await readdir(dir);
+    const v = await docker([
+      "volume",
+      "ls",
+      "-q",
+      "--filter",
+      "label=com.docker.compose.project=" + id,
+    ]);
+    const { blocks, bfree, bsize } = await statfs("/");
+    return {
+      t: Math.round(t),
+      phase,
+      ...counters,
+      driverRSS: Math.round(process.memoryUsage().rss / 1048576),
+      volumes: v.split("\n").length,
+      diskMiB: Math.round(((blocks - bfree) * bsize) / 1048576),
+      stateBytes: (await stat(dir + "/state.json")).size,
+      adjacent: entries.filter((x) => x.startsWith("adjacent-")).length,
+      incoming: entries.filter((x) => x.startsWith("incoming-")).length,
+    };
+  };
+  const stats = await measure(
+    {
+      slice,
+      n: 25,
+      ca,
+      port,
+      scenario: "soak",
+      versions: [base, web.release],
+      extra,
+      resource,
+    },
+    async () => {
+      const start = performance.now();
+      const wait = async (ms) =>
+        delay(Math.max(0, start + ms - performance.now()));
+      for (let i = 0; i < 10; i++) {
+        await wait(60000 + i * 170000);
+        if (i === 4) {
+          phase = "rejected";
+          const t = performance.now() - start;
+          await assert.rejects(op(bad), Failed);
+          steps.push({ phase, start: t, end: performance.now() - start });
+          await confirm("rejected");
+        }
+        phase = i % 2 ? "rollback" : "deploy";
+        const t = performance.now() - start;
+        await op(i % 2 ? back : web);
+        steps.push({ phase, start: t, end: performance.now() - start });
+        phase = "steady";
+        await confirm("soak " + i);
+        await locked(dir, async () =>
+          assert.equal((await readState(dir)).pending, null),
+        );
+      }
+      await wait(1800000);
+    },
+  );
+  await confirm("final");
+  const status = await diagnostic();
+  assert.ok(status.api && status.site && status.media && status.rollback);
+  const rows = stats.resources;
+  assert.ok(stats.elapsedMs >= 1800000 && rows.length >= 340);
+  assert.ok(
+    rows.every((r) => r.volumes === 4 && r.adjacent <= 2 && !r.incoming),
+  );
+  assert.ok(rows.at(-1).adjacent <= 1 && rows.at(-1).stateBytes < 1024 ** 2);
+  assert.ok(
+    stats.details.length === 9 && stats.details.every((r) => r.success > 0),
+  );
+  await writeFile(
+    ".local/metrics/soak.json",
+    JSON.stringify({ ...stats, steps }),
+  );
+  console.log(
+    "SOAK",
+    stats.elapsedMs,
+    stats.requests,
+    stats.failed,
+    rows.length,
+  );
+}
 async function bench(n) {
   let ca;
   const sample = async (scenario, r, action = () => op(r)) => {
@@ -498,7 +904,11 @@ async function bench(n) {
     r.metrics = {};
     const state = await readState(dir);
     const versions = await Promise.all(
-      [state.active, state.previous, state.pending?.candidate]
+      [
+        state.active,
+        r.mode === "rollback" ? state.previous : null,
+        state.pending?.candidate,
+      ]
         .filter(Boolean)
         .map((m) => hydrate(dir, m)),
     );
@@ -507,9 +917,11 @@ async function bench(n) {
       { slice, n, dir, ca, port, scenario, versions },
       action,
     );
-    const transfer = ["rollback", "repeat", "recovery"].includes(scenario)
-      ? null
-      : r.release;
+    const transfer =
+      (scenario.startsWith("emergency-") && scenario !== "emergency-auto") ||
+      ["rollback", "repeat", "recovery"].includes(scenario)
+        ? null
+        : r.release;
     const row = {
       n,
       scenario,
@@ -519,6 +931,7 @@ async function bench(n) {
       loadMs: 0,
       preflightMs: 0,
       switchMs: 0,
+      readyMs: null,
       ...r.metrics,
       ...stats,
     };
@@ -593,12 +1006,28 @@ async function bench(n) {
   await sample("recovery", combined, async () =>
     assert.equal(await op(combined), "recovered"),
   );
+  await emergencyMatrix(sample);
   await sample("migration", await variant(await active(), "migration"));
 }
 try {
   await setup();
   const n = Number(process.argv[2]);
-  if (n === 0) await faults();
+  if (n === 97)
+    await scale({
+      dir,
+      id,
+      docker,
+      base,
+      gallery,
+      initial,
+      op,
+      active,
+      diagnostic,
+      confirm,
+    });
+  else if (n === 99) await soak();
+  else if (n === 98) await regressions();
+  else if (n === 0) await faults();
   else {
     assert.ok([1, 10, 25, 50].includes(n));
     await bench(n);

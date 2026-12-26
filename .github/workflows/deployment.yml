@@ -2,6 +2,7 @@ name: Deployment verification
 on:
   pull_request:
     branches: [main]
+  workflow_dispatch:
   push:
     branches: [main]
 permissions:
@@ -21,7 +22,7 @@ jobs:
         with:
           node-version: '22.22.0'
       - run: |
-          node --test scripts/deploy.test.mjs scripts/acceptance-docker.test.mjs
+          node --test scripts/deploy*.test.mjs scripts/acceptance-docker.test.mjs
           for script in production/deploy-*.sh; do bash -n "$script"; done
           node --experimental-strip-types scripts/deploy-build.mjs
           jq -r '"## Release " + .sha, "Static SHA-256 `" + .site.sha256 + "`", "Archive SHA-256 `" + .archive.sha256 + "`"' .local/release/release.json >> "$GITHUB_STEP_SUMMARY"
@@ -35,15 +36,13 @@ jobs:
   rehearsal:
     needs: package
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         clients: [1, 10, 25, 50]
         trial: [1, 2, 3]
-        include:
-          - clients: 0
-            trial: 1
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/ndv-042-vps-deployment') && '[{"clients":0,"trial":1},{"clients":98,"trial":1},{"clients":99,"trial":1},{"clients":97,"trial":1}]' || '[{"clients":0,"trial":1},{"clients":98,"trial":1}]') }}
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/browsers
     steps:

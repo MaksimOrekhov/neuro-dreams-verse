@@ -111,8 +111,10 @@ export async function staticTree(docker, image, required) {
   return site;
 }
 export async function pack(docker, dir, m, changes) {
+  const indexStart = performance.now();
   await writeIndex(dir + "/site.index", m.site);
   const path = dir + "/images.tar.gz";
+  m.serializeMs = +(performance.now() - indexStart).toFixed(2);
   const started = performance.now();
   await docker(
     ["image", "save", ...changes.map((r) => m.images[r].ref)],

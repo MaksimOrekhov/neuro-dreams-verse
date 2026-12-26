@@ -71,18 +71,46 @@ export async function unpack(zip, tmp, target, build) {
 async function main() {
   assert.ok(process.getuid() === 0 && process.cwd() === "/opt/ndv/control");
   process.umask(0o077);
-  const docker = await engine({
-    NDV_TAG: "controlled",
-    NDV_SECRET_DIR: secrets,
-  });
-  const identity = sha(
-    (await readFile("/etc/machine-id", "utf8")).trim() +
-      ":" +
-      (await docker(["info", "--format", "{{.ID}}"])),
-  );
-  assert.equal(identity, await read("host.sha256"));
+  const machineID = (await readFile("/etc/machine-id", "utf8")).trim();
   assert.equal(await read("enabled"), "approved-stateless-only");
-  const get = github(await read("actions.token"));
+  let docker, daemon;
+  try {
+    docker = await engine({ NDV_TAG: "controlled", NDV_SECRET_DIR: secrets });
+    daemon = await docker(["info", "--format", "{{.ID}}"]);
+  } catch (e) {
+    if (process.argv[2] !== "status") throw e;
+    return locked(dir, async () => {
+      const { active, previous, pending, machine } = await readState(dir);
+      assert.equal(machine, sha(machineID));
+      return {
+        active: active?.sha ?? null,
+        previous: previous?.sha ?? null,
+        pending: pending
+          ? {
+              phase: pending.phase,
+              mode: pending.mode,
+              target: pending.candidate.sha,
+            }
+          : null,
+        services: {
+          db: "unknown",
+          web: "unknown",
+          api: "unknown",
+          caddy: "unknown",
+        },
+        postgres: false,
+        media: false,
+        api: false,
+        https: false,
+        site: false,
+        rollback: false,
+        reasons: ["docker"],
+        operator: true,
+      };
+    });
+  }
+  assert.equal(sha(machineID + ":" + daemon), await read("host.sha256"));
+  const get = async (...args) => github(await read("actions.token"))(...args);
   const host = machine({
     docker,
     dir,
@@ -117,6 +145,8 @@ async function main() {
     : parse(process.argv[2]);
   return locked("/var/lib/ndv", async () => {
     const state = await readState(dir);
+    if (state.active) assert.equal(state.machine, sha(machineID));
+    if (req.mode === "status") return transition(host, req);
     const tmp = await mkdtemp(dir + "/incoming-");
     try {
       if (adopt) {
@@ -128,6 +158,7 @@ async function main() {
         release.mediaUUID = await host.binding();
         release.generation = await host.generation();
         await host.verify(release);
+        state.machine = sha(machineID);
         state.active = release;
         state.history.push({
           phase: "adopted",
@@ -143,7 +174,7 @@ async function main() {
         Object.assign(req, await receive(get, req.target, tmp));
       }
       const result = await transition(host, req);
-      if (req.mode === "status") return result;
+
       const updated = await readState(dir);
       return {
         result,

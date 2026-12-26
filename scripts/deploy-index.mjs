@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
-import { readFile, lstat, copyFile, rename, rm } from "node:fs/promises";
-import { pipeline } from "node:stream/promises";
+import { createReadStream } from "node:fs";
+import { readFile, lstat, open, rename, rm } from "node:fs/promises";
+
 import { dirname } from "node:path";
 export const maxIndex = 64 * 1024 ** 2,
   maxManifest = 512 * 1024,
@@ -22,11 +22,14 @@ export async function* bounded(stream, limit, exact) {
 }
 export async function transfer(stream, path, limit, exact) {
   const tmp = path + ".partial";
+  const handle = await open(tmp, "wx", 0o600);
   try {
-    await pipeline(
-      bounded(stream, limit, exact),
-      createWriteStream(tmp, { flags: "wx", flush: true }),
-    );
+    try {
+      await handle.writeFile(bounded(stream, limit, exact));
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
     await rename(tmp, path);
   } finally {
     await rm(tmp, { force: true });

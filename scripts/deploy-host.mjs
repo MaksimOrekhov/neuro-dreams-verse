@@ -474,7 +474,7 @@ export function machine({
  node -e 'let n=0;setInterval(async()=>{if(++n>80)process.exit(1);try{const r=await fetch("http://127.0.0.1:3000/health/ready");if(r.ok)process.exit(0)}catch{}},250)'`,
       );
   }
-  async function switchTo(m, old, change, force = []) {
+  async function switchTo(m, old, change, force = [], recovery = false) {
     let fallback;
     if (
       old &&
@@ -500,7 +500,12 @@ export function machine({
         old.images.web.ref,
         "-ec",
         "cp -R /srv/assets /srv/social /out/ && chmod 755 /out",
-      ]);
+      ]).catch(async (error) => {
+        await rm(fallback, { recursive: true, force: true });
+        fallback = undefined;
+        if (!recovery) throw error;
+        await platform(m);
+      });
     }
     await configure(m, fallback, true);
     await checkState(m, !old);
@@ -530,9 +535,10 @@ export function machine({
         await rm(path, { recursive: true });
     }
   }
-  async function verify(m) {
+  async function verify(m, onReady) {
     m = await hydrate(dir, m);
     await live(m);
+    onReady?.();
     await readback(await options(), m);
     await browser(m.sha, selected(m));
   }
