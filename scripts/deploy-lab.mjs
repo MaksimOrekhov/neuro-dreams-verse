@@ -114,6 +114,15 @@ const library = async (action) =>
     action,
     String(gallery.selected.work.id),
   );
+const localAPI =
+  process.argv[2] === "96"
+    ? "\n    command: " +
+      JSON.stringify([
+        "node",
+        "-e",
+        "Object.assign(process.env,{NODE_ENV:'test',NDV_BIND:'127.0.0.1',NDV_WEB_PORT:'3000',NDV_IDENTITY:'loopback',PGPASSWORD:require('node:fs').readFileSync(process.env.PGPASSWORD_FILE,'utf8').trim()});require('./dist/main.js')",
+      ])
+    : "";
 const setup = async () => {
   const labels = "labels: {ndv.acceptance: " + id + "}";
   const group = (names) =>
@@ -121,7 +130,7 @@ const setup = async () => {
   await writeFile(
     dir + "/lab.yaml",
     `services:
-${["api", "web", "migrate", "maintenance", "db", "caddy"].map((n) => "  " + n + ":\n    " + labels + "\n    cgroup_parent: " + slice).join("\n")}
+${["api", "web", "migrate", "maintenance", "db", "caddy"].map((n) => "  " + n + ":\n    " + labels + "\n    cgroup_parent: " + slice + (n === "api" ? localAPI : "")).join("\n")}
     environment: {NDV_ISSUER: internal}
     ports: !override ["127.0.0.1:${port}:443"]
 networks:
@@ -1036,10 +1045,88 @@ async function bench(n) {
   await emergencyMatrix(sample);
   await sample("migration", await variant(await active(), "migration"));
 }
+async function reproduce() {
+  await op(initial);
+  const b = await variant(base, "committed");
+  await op(b);
+  await confirm("B committed");
+  assert.match(await sql("show server_version"), /^17\./);
+  const back = { mode: "rollback", target: base.sha, expected: b.target };
+  await compose(["stop", "web"]);
+  const since = performance.now(),
+    ms = () => Math.round(performance.now() - since);
+  let checkpoint;
+  const api = async () =>
+    JSON.parse(
+      await exec(
+        "api",
+        "node",
+        "-e",
+        `
+ const assert=require('node:assert/strict')
+ const origin="http://127.0.0.1:3000"
+ const body={username:"review",password:require("node:crypto").randomBytes(20).toString("hex")}
+ let cookie=""
+ async function send(path,payload,status){
+ const r=await fetch(origin+"/api/v1/"+path,{method:payload?"POST":"GET",headers:{origin,cookie,"X-NDV-Request":"1","Content-Type":"application/json"},body:JSON.stringify(payload)})
+ assert.equal(r.status,status)
+ if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0]
+ return r.text()
+ }
+ ;(async()=>{
+ await send("auth/register",body,202)
+ await send("auth/login",body,200)
+ const saved=JSON.parse(await send("me/library/operations",{operationId:require('node:crypto').randomUUID(),expectedRevision:"0",command:{type:"save",ids:[${gallery.selected.work.id}]}},200))
+ assert.equal(saved.changed,true)
+ assert.equal(JSON.parse(await send("me/library",undefined,200)).revision,"1")
+ console.log(JSON.stringify({http:200,revision:saved.revision}))
+ })().catch(()=>process.exit(1))`,
+      ),
+    );
+  for (let i = 1; i <= 3; i++) {
+    const start = ms();
+    await assert.rejects(
+      op(back, {
+        event: async (phase) => {
+          if (phase === "switch" && i === 1) {
+            checkpoint = (await readState(dir)).pending.users;
+            assert.ok(checkpoint);
+            console.log("R3_INTENT", ms());
+            console.log("R3_SAVE", await api(), ms());
+          }
+        },
+      }),
+      /Data verification failed/,
+    );
+    const { pending } = await readState(dir);
+    assert.equal(pending.phase, "repair");
+    assert.equal(pending.users, checkpoint);
+    assert.notEqual(await host.userData(), checkpoint);
+    assert.equal(
+      await sql(
+        "select count(*) from library_receipts r join login_identities l on l.user_id=r.owner where subject='review' and r.revision=1",
+      ),
+      "1",
+    );
+    console.log(
+      "R3_REPRO",
+      JSON.stringify({
+        attempt: i,
+        start,
+        end: ms(),
+        error: "Data verification failed",
+        pending: pending.phase,
+        stale: true,
+        receipts: 1,
+      }),
+    );
+  }
+}
 try {
   await setup();
   const n = Number(process.argv[2]);
-  if (n === 97)
+  if (n === 96) await reproduce();
+  else if (n === 97)
     await scale({
       dir,
       id,
