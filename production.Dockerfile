@@ -1,3 +1,5 @@
+ARG ACTIVE_WEB=scratch
+ARG PRIOR_WEB=scratch
 FROM postgres:17-bookworm AS database
 COPY --chmod=0555 production/db.sh /usr/local/bin/ndv-db
 USER postgres
@@ -50,6 +52,22 @@ COPY production/seed.mjs ./
 ENV NODE_ENV=production
 ENTRYPOINT ["node","--import","tsx","seed.mjs"]
 CMD ["verify"]
+
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS edge
+# A plain copy has no inherited file capabilities. Named volumes inherit
+# ownership on first use. Neither the binary nor the policy is writable.
+RUN cp /usr/bin/caddy /usr/local/bin/ndv-edge && \
+    mkdir -p /data/caddy /config/caddy && chown -R 19041:19041 /data /config
+COPY production/Caddyfile /etc/caddy/Caddyfile
+USER 19041:19041
+ENTRYPOINT ["/usr/local/bin/ndv-edge"]
+CMD ["run","--config","/etc/caddy/Caddyfile","--adapter","caddyfile"]
+STOPSIGNAL SIGTERM
+
+FROM ${PRIOR_WEB} AS prior
+FROM ${ACTIVE_WEB} AS compatible
+COPY --from=prior /srv/assets/ /previous/assets/
+COPY --from=prior /srv/social/ /previous/social/
 
 FROM nginx:stable-alpine AS web
 COPY production/nginx.conf /etc/nginx/nginx.conf

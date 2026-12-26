@@ -15,6 +15,7 @@ export async function checkWeb(
   { works, editions, paths, pages, selected },
   tag,
   root = "app/public",
+  { launch = () => chromium.launch(), prepare, firefox = false } = {},
 ) {
   const site = "https://ndverse.net/";
   const get = async (path) => {
@@ -74,7 +75,7 @@ export async function checkWeb(
     assert.equal((await fetch(base + path)).status, 404);
   }
 
-  const browser = await chromium.launch();
+  const browser = await launch();
   try {
     const page = await browser.newPage();
     const errors = [];
@@ -82,9 +83,21 @@ export async function checkWeb(
     page.on("response", (r) => {
       if (!r.ok() && r.status() >= 400) errors.push(r.status());
     });
-    await page.route("**/*", (route) =>
-      route.request().url().startsWith(base) ? route.continue() : route.abort(),
-    );
+    if (prepare) await prepare(page);
+    if (prepare) {
+      // The isolated HTTPS client only has an internal bridge. Preserve
+      // actual HTTP cache, blob downloads and native browser network behavior.
+      page.on("request", (r) => {
+        if (/^https?:/.test(r.url()) && !r.url().startsWith(base))
+          errors.push("external");
+      });
+    } else {
+      await page.route("**/*", (route) =>
+        route.request().url().startsWith(base)
+          ? route.continue()
+          : route.abort(),
+      );
+    }
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "share", {
         value: (data) => sessionStorage.setItem("shared", data.url),
@@ -94,9 +107,11 @@ export async function checkWeb(
       });
     });
     const button = (name) => page.getByRole("button", { name, exact: true });
-    for (const { path, work } of pages) {
-      await page.goto(base + path + "?q=private");
-      await page.reload();
+    async function checkSharing(path) {
+      await page.evaluate(() => {
+        sessionStorage.removeItem("shared");
+        sessionStorage.removeItem("copied");
+      });
       await button("Share").click();
       await button("Copy link").click();
       assert.deepEqual(
@@ -106,17 +121,48 @@ export async function checkWeb(
         ]),
         [site + path, site + path],
       );
-      if (!work) continue;
+    }
+    for (const { path, work, release } of pages) {
+      await page.goto(base + path + "?q=private");
+      await button("Share").waitFor();
+      await page.reload();
+      await checkSharing(path);
+      if (release) {
+        await page.goto(base + "#/collections/" + release.slug);
+        await button("Share").waitFor();
+        await page.reload();
+        await checkSharing(path);
+        continue;
+      }
+      const downloads = [
+        page
+          .waitForEvent("download")
+          .then(async (file) => readFile(await file.path())),
+      ];
+      // As in the gallery WebP test, Firefox can open the saved file in
+      // a tab. Both paths must return the actual byte-identical download.
+      if (firefox)
+        downloads.push(
+          page.waitForEvent("popup").then(async (tab) => {
+            await tab.waitForURL(
+              (u) => u.protocol === "file:" && u.pathname.endsWith(".webp"),
+            );
+            const bytes = await readFile(new URL(tab.url()));
+            await tab.close();
+            await page.bringToFront();
+            return bytes;
+          }),
+        );
       const [file] = await Promise.all([
-        page.waitForEvent("download"),
+        Promise.race(downloads),
         page.locator("button.download").click(),
       ]);
-      assert.ok(
-        (await readFile(await file.path())).equals(
-          await original(work.variants.download, root),
-        ),
-      );
-      await button("Preview").press("Enter");
+      assert.ok(file.equals(await original(work.variants.download, root)));
+      // Firefox may still be tracking the external saved-file navigation.
+      // Begin the keyboard preview from a fresh, fully hydrated page.
+      if (firefox) await page.reload();
+      await button("Preview").press("Enter", { noWaitAfter: firefox });
+      await page.locator("dialog[open]").waitFor();
       const [jpg] = await Promise.all([
         page.waitForEvent("download"),
         page.locator("dialog .primary").click(),
@@ -125,6 +171,7 @@ export async function checkWeb(
       assert.equal((await readFile(await jpg.path())).readUInt16BE(), 0xffd8);
     }
     await page.goto(base + "#/wallpapers?art=" + selected.work.slug);
+    await button("Copy wallpaper link").waitFor();
     await page.reload();
     await page.evaluate(() => sessionStorage.removeItem("copied"));
     await button("Copy wallpaper link").click();

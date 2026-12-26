@@ -8,6 +8,11 @@ on:
       - 'docs/backend/acceptance*'
       - 'acceptance.Dockerfile*'
       - 'compose.acceptance.yaml'
+      - 'compose.edge.yaml'
+      - 'compose.compat.yaml'
+      - 'production/Caddyfile'
+      - 'production.Dockerfile*'
+      - 'scripts/edge*'
       - '.github/workflows/acceptance.yml'
   push:
     branches: [feature/ndv-037-docker-acceptance]

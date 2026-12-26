@@ -1,0 +1,93 @@
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	cert_issuer {$NDV_ISSUER:internal}
+	skip_install_trust
+	grace_period 20s
+	log default {
+		output discard
+	}
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+		max_header_size 16KB
+		timeouts {
+			read_header 5s
+			read_body 10s
+			write 60s
+			idle 30s
+		}
+	}
+}
+
+http://:9080 {
+	bind 127.0.0.1
+	respond /live 200
+	respond 404
+}
+
+http:// {
+	@known host ndverse.net www.ndverse.net
+	redir @known https://ndverse.net{uri} 308
+	respond 421
+}
+
+https://www.ndverse.net {
+	redir https://ndverse.net{uri} 308
+}
+
+https://ndverse.net {
+	header {
+		-Server
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), web-share=(self), clipboard-write=(self)"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+	}
+	@write not method GET HEAD
+	@body header_regexp Content-Length ^0*[1-9][0-9]*$
+	@public path_regexp static ^/((index[.]html|revision[.]json|robots[.]txt|sitemap[.]xml|logo[.]svg|notices[.]txt|moonlit-valley[.]webp|assets/licenses[.]md)|((collections|wallpapers)/[a-z0-9-]+(/(index[.]html)?)?)|assets/[A-Za-z0-9_.-]+[.](css|js|woff2)|social/[a-z0-9-]+[.]jpg|releases/[a-z0-9-]+/[a-z0-9-]+[.]webp)?$
+	route {
+		respond @write 405
+		respond @body 413
+		request_body {
+			max_size 1KB
+		}
+		handle @public {
+			encode zstd gzip
+			reverse_proxy web:8080 {
+				header_up -Forwarded
+				header_up -X-Real-IP
+				header_up -X-Forwarded-Port
+				header_up -X-Forwarded-Prefix
+				header_up -X-Forwarded-Server
+				header_up -X-Original-URL
+				header_up -X-Rewrite-URL
+				header_up -Cookie
+				header_up -Authorization
+				header_up -Proxy-Authorization
+				header_up -Referer
+				header_up Host ndverse.net
+				header_up X-Forwarded-Host ndverse.net
+				header_up X-Forwarded-Proto https
+				header_up X-Forwarded-For {remote_host}
+				header_down -Server
+				header_down -X-Content-Type-Options
+				transport http {
+					compression off
+					dial_timeout 2s
+					response_header_timeout 5s
+					read_timeout 30s
+					write_timeout 10s
+				}
+			}
+		}
+		respond 404
+	}
+	handle_errors {
+		header Cache-Control no-store
+		respond "Unavailable" {err.status_code}
+	}
+}

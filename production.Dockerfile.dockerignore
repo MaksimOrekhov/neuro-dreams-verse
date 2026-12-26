@@ -1,6 +1,7 @@
 **
 !production/db.sh
 !production/nginx.conf
+!production/Caddyfile
 !production/seed.mjs
 !production/static.mjs
 !server/package.json

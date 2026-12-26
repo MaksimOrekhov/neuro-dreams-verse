@@ -1,0 +1,10 @@
+**
+!app/package*.json
+!app/src/**/*.ts
+!app/src/content/published.json
+!app/scripts/receipt.ts
+!app/public/releases/**/*.webp
+!scripts/production-browser.mjs
+!scripts/production-catalog.mjs
+!scripts/production-exclusions.mjs
+!scripts/edge-browser.mjs
