@@ -22,12 +22,13 @@ export async function collect(stream, tokens, limit = 1024 * 1024) {
 export async function command(
   file,
   args,
-  { env, tokens = [], consume, timeout = 600000, signal } = {},
+  { env, cwd, tokens = [], consume, timeout = 600000, signal } = {},
 ) {
   signal?.throwIfAborted();
   const group = process.platform === "linux";
   const child = spawn(file, args, {
     env,
+    cwd,
     detached: group,
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],

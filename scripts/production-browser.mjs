@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { receipt } from "../app/scripts/receipt.ts";
 
 const { chromium } = createRequire(
   new URL("../app/package.json", import.meta.url),
 )("@playwright/test");
-export const original = (variant) =>
-  readFile(new URL("../app/public/" + variant.url, import.meta.url));
+export const original = (variant, root = "app/public") =>
+  readFile(join(root, variant.url));
 
 export async function checkWeb(
   base,
   { works, editions, paths, pages, selected },
   tag,
+  root = "app/public",
 ) {
   const site = "https://ndverse.net/";
   const get = async (path) => {
@@ -22,7 +24,7 @@ export async function checkWeb(
   };
   assert.deepEqual(await (await get("revision.json")).json(), {
     revision: tag,
-    releases: editions.map((e) => receipt(e, "app/public")),
+    releases: editions.map((e) => receipt(e, root)),
   });
   assert.ok(
     (await (await get("robots.txt")).text()).includes(site + "sitemap.xml"),
@@ -56,7 +58,7 @@ export async function checkWeb(
       const response = await get(variant.url);
       assert.ok(
         Buffer.from(await response.arrayBuffer()).equals(
-          await original(variant),
+          await original(variant, root),
         ),
       );
     }
@@ -111,7 +113,7 @@ export async function checkWeb(
       ]);
       assert.ok(
         (await readFile(await file.path())).equals(
-          await original(work.variants.download),
+          await original(work.variants.download, root),
         ),
       );
       await button("Preview").press("Enter");
@@ -124,6 +126,7 @@ export async function checkWeb(
     }
     await page.goto(base + "#/wallpapers?art=" + selected.work.slug);
     await page.reload();
+    await page.evaluate(() => sessionStorage.removeItem("copied"));
     await button("Copy wallpaper link").click();
     assert.equal(
       await page.evaluate(() => sessionStorage.copied),

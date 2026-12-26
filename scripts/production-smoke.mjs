@@ -340,7 +340,7 @@ async function run() {
     const image = JSON.parse(await docker(["image", "inspect", ref]))[0];
     assert.equal(image.Architecture, "amd64");
     metrics.images[name] = { bytes: image.Size, id: image.Id };
-    await docker(["history", "--no-trunc", ref]);
+    await docker(["history", "--no-trunc", ref], discard);
   }
   await docker(
     [
@@ -354,7 +354,7 @@ async function run() {
   await rejectCredentials();
   await durations("firstMs", () => up());
   metrics.migration = JSON.parse(
-    (await compose("logs", "--no-log-prefix", "migrate"))
+    (await compose("logs", "--tail", "20", "--no-log-prefix", "migrate"))
       .split("\n")
       .find((x) => x.startsWith("{")),
   );
@@ -387,6 +387,17 @@ async function run() {
     .update(projection(gallery, digests))
     .digest("hex");
   const verify = async () => {
+    for (const [service, role] of [
+      ["api", "runtime"],
+      ["db", "owner"],
+      ["db", "migrator"],
+      ["db", "runtime"],
+    ]) {
+      assert.equal(
+        await exec(service, "stat", "-c", "%u:%g:%a", "/run/secrets/" + role),
+        "0:19040:440",
+      );
+    }
     assert.equal(await state(), expected);
     assert.equal(await exec("api", "cat", "/data/media/.ndv-media"), marker);
     assert.ok((await maintenance("verify")).ready);
@@ -471,7 +482,7 @@ async function run() {
   assert.equal((await inspect("migrate")).State.ExitCode, 1);
   assert.ok(!(await inspect("api")).State.Running);
   assert.ok(
-    (await compose("logs", "migrate")).includes(
+    (await compose("logs", "--tail", "20", "migrate")).includes(
       "Incompatible catalog migration history",
     ),
   );

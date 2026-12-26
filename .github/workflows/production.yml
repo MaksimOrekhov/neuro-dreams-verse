@@ -24,6 +24,7 @@ jobs:
           cd app && npm exec -- playwright install --only-shell chromium
       - run: node --test scripts/acceptance-docker.test.mjs
       - run: node --experimental-strip-types --test scripts/production-*.test.mjs
+      - run: node --experimental-strip-types scripts/production-browser-fixture.mjs
       - name: Smoke with two disposable generations of root-owned secrets
         run: node --experimental-strip-types scripts/production-smoke.mjs --provision
 

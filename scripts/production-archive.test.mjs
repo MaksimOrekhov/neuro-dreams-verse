@@ -115,11 +115,19 @@ test("strict paths, required files, checksum, record boundaries, padding and ter
     "art0.webp",
     "test/log",
     "assets/holly-archer-12345678.js",
+    "assets/PGPASSWORD-12345678.js",
   ])
     await assert.rejects(scanSite([revision, entry(name, "hello"), end]));
   await assert.rejects(
     scanSite([revision, end], { required: ["index.html"] }),
     /Missing/,
+  );
+  const approved = "collections/test/index.html";
+  assert.equal(
+    await scanSite([revision, entry(approved, "page"), end], {
+      required: [approved],
+    }),
+    2,
   );
   const long = "releases/" + "x".repeat(60) + "/" + "y".repeat(60) + ".webp";
   assert.equal(
@@ -154,6 +162,17 @@ test("process errors, interruption, timeout and safe failure messages", async ()
   const child = (code, options) =>
     command(process.execPath, ["-e", code], options);
   const leak = "process.stderr.write('" + token + "');process.exitCode=9";
+  // Even a complete tar must not mask a late Docker failure.
+  const archive = Buffer.concat([revision, end]).toString("base64");
+  await assert.rejects(
+    child(
+      "process.stderr.write(Buffer.alloc(2 * 1024 * 1024));process.stdout.write(Buffer.from('" +
+        archive +
+        "','base64'));process.exitCode=7",
+      { consume: scanSite },
+    ),
+    (e) => e instanceof Failed && e.message.endsWith("status 7"),
+  );
   await assert.rejects(
     child(leak),
     (e) => e instanceof Failed && !e.message.includes(token),

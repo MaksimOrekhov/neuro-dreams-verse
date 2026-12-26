@@ -64,14 +64,18 @@ function header(block) {
 
 function checkName(path, directory, required, missing, tokens) {
   if (directory && (path === "." || path === "./")) return;
-  const name = path.replace(/^\.\//, "").replace(directory ? /\/$/ : /$/, "");
+  const name = (directory ? path.replace(/\/$/, "") : path).replace(
+    /^\.\//,
+    "",
+  );
   valid(
     /^[\w.-]+(?:\/[\w.-]+)*$/.test(name) &&
       !name.split("/").some((part) => part.startsWith(".")),
   );
   if (
     tokens.some((t) => name.includes(t)) ||
-    /(?:^|\/)(?:audit|design-system|test|tests|src|private|node_modules)(?:\/|$)|\.map$|art0\.webp|holly-archer|winter-watch/i.test(
+    textMarkers.some((t) => name.includes(t)) ||
+    /^(?:audit|design-system|test|tests|src|private|node_modules)(?:\/|$)|\.map$|art0\.webp|holly-archer|winter-watch/i.test(
       name,
     )
   )

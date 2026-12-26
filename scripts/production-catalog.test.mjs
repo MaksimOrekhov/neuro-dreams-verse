@@ -2,65 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planGallery, projection } from "./production-catalog.mjs";
 import { manifest as demos } from "../app/src/content/manifest.ts";
-import { publicCatalog } from "../app/src/content/publicCatalog.ts";
 
-function fixture(count, total, prefix = "edition") {
-  let index = 0;
-  return Array.from({ length: count }, (_, i) => {
-    const id = prefix + "-" + i;
-    const meta = { theme: "Myth", publishedAt: "2026-01-02" };
-    const works = Array.from(
-      { length: Math.floor(total / count) + (i < total % count ? 1 : 0) },
-      () => {
-        const n = index++;
-        const slug = prefix + "-art-" + n;
-        const variants = Object.fromEntries(
-          ["thumb", "preview", "download"].map((role) => [
-            role,
-            {
-              url: "./releases/" + id + "/" + slug + "-v1-" + role + ".webp",
-              version: 1,
-              width: 400,
-              height: 800,
-              format: "webp",
-              bytes: 100,
-            },
-          ]),
-        );
-        return {
-          ...meta,
-          id: n === 0 ? 0 : n === 1 ? Number.MAX_SAFE_INTEGER : n * 37 + 7,
-          slug,
-          title: "Image " + prefix + " " + n,
-          alt: "Illustration",
-          tags: ["Illustration"],
-          tint: "#abcdef",
-          portrait: "50% 50%",
-          landscape: "50% 50%",
-          palette: ["Red"],
-          hair: "Silver",
-          light: "Soft",
-          variants,
-        };
-      },
-    );
-    const members = works.map((w) => w.id);
-    return {
-      release: {
-        ...meta,
-        id,
-        slug: id,
-        title: "Collection " + prefix + " " + i,
-        description: "Illustrations",
-        number: i + 1,
-        cover: members.at(-1),
-        members,
-        swatches: ["#abc123"],
-      },
-      works,
-    };
-  });
-}
+import { fixture } from "./production-catalog-fixture.mjs";
+
 function verify(entries, n, m) {
   const { works, releases, pages, paths, selected, required } =
     planGallery(entries);
@@ -157,7 +101,9 @@ test("retired editions are absent, empty and malformed sources fail closed", () 
   const missing = fixture(1, 1);
   missing[0].works[0].variants.download.url = "./art0.webp";
   assert.throws(() => planGallery(missing));
-  const altered = publicCatalog(entries);
-  altered.works[0].id = -1;
-  assert.throws(() => planGallery(entries));
+  const invalidId = fixture(1, 1);
+  invalidId[0].works[0].id = -1;
+  invalidId[0].release.cover = -1;
+  invalidId[0].release.members = [-1];
+  assert.throws(() => planGallery(invalidId));
 });

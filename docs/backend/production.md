@@ -84,7 +84,7 @@ The postgres owner can create databases and roles. Only db receives all three fi
 Readiness comes in two stages.
 
 1. db accepts authenticated connections. migrate commits and exits zero. API `/health/live` and `/health/ready` return 200. Ready verifies the journal, schema, readable mount and any existing UUID binding. web serves the real static edition. `/api/v1/catalog` returns 503 until a verified projection is bound. No marker, demos or catalog rows are created by service startup.
-2. On the intended **new** media volume, explicitly initialize and review each dry-run. Use the actual 64-character `token` from that step only after checking the source, IDs, counts, digest and target. Tokens are content plans, independent of credentials. Apply catalog before planning media. Today expect Steel, Flame and Sunlight with IDs 10002–10005 and twelve variants. No pilot or sample works.
+2. On the intended **new** media volume, explicitly initialize and review each dry-run. Use the actual 64-character `token` from that step only after checking the source, IDs, counts, digest and target. Tokens are content plans, independent of credentials. Apply catalog before planning media. Compare all current works and memberships with the reviewed publication ledger and its release receipts. No pilot or sample works.
 
 ```bash
 job() { dc run --rm --no-deps -T maintenance "$@"; }
@@ -169,13 +169,16 @@ Join only `ndv-production_origin` plus a separate edge uplink. Use private HTTP 
 
 ## Reproducing the checks
 
-Linux x86-64, Node 22.22.0, local Docker Engine with cgroup v2 and the built-in builder, from a clean disposable checkout.
+Use a disposable Linux x86-64 runner, Node 22.22.0, local Docker Engine with cgroup v2 and the built-in builder. The smoke command explicitly opts into non-interactive sudo for provisioning fresh temporary credentials, checking the generated values in memory and setting test file ownership. Run only on a trusted checkout in an isolated CI environment. Keep the driver itself unprivileged.
 
 ```bash
 npm ci --prefix app --no-fund
 (cd app && npm exec -- playwright install --with-deps --only-shell chromium)
 node --test scripts/acceptance-docker.test.mjs
-node --experimental-strip-types scripts/production-smoke.mjs
+node --experimental-strip-types --test scripts/production-*.test.mjs
+node --experimental-strip-types scripts/production-browser-fixture.mjs
+node --experimental-strip-types scripts/production-smoke.mjs --provision
+node scripts/production-benchmark.mjs
 ```
 
 PowerShell on Windows requires no Docker Desktop. Use a disposable checkout for dependency installs. Run Linux Docker only on the hosted runner. Inspect the PR's GitHub Actions checks with a signed-in GitHub CLI.
@@ -190,11 +193,64 @@ npm.cmd --prefix app run check
 npm.cmd --prefix server run test:unit
 npm.cmd --prefix server run contract:check
 node --test scripts/acceptance-docker.test.mjs
+node --experimental-strip-types --test scripts/production-*.test.mjs
+node --experimental-strip-types scripts/production-browser-fixture.mjs
 gh pr checks 80 --watch
 gh run list --workflow production.yml --limit 5
 ```
 
 The driver reuses NDV-037's local endpoint, daemon identity, built-in builder and ownership checks. It chooses a random project and temporary synthetic secrets. Only the generated smoke override adds a disposable bridge and binds web to an ephemeral IPv4 loopback port. No DB or API publishing. Cleanup checks project labels before removing its own volumes. It never uses the production project or an existing media directory.
+
+## Independent review fixes
+
+### Reproduction before edits
+
+On `039a2328f836673273ca92f866d5b53330a34c1d`, Node 22.22.0 on Windows, the original assertion and path code was evaluated with in-memory synthetic entries. No Docker or database access was needed. A separate probe used the original `execFile` limit with system tar and a temporary 17 MiB payload. Only the result and error code were recorded.
+
+| Case | Original observation | Corrected check |
+|---|---|---|
+| One edition with one work | `ERR_ASSERTION`, actual 1, expected 4 | Validate nonempty editions and exact publication membership |
+| Four works with renamed release | `Edition renamed` failed the original title comparison | Use approved titles, slugs and IDs |
+| Two releases | The old copy assertion expected `collections/two/` for `wallpapers/piece-7/` | Derive the hash link and expected URL from the same selected work |
+| No work 10002 | Save request still contained `[10002]` | Pass the selected numeric ID to save, replay and Undo |
+| 17 MiB file through tar | `ERR_CHILD_PROCESS_STDIO_MAXBUFFER` at 16,777,216 bytes | A 17 MiB stream runs in ordinary CI. The benchmark extends to 1 GiB |
+| Synthetic credentials | 0444 skipped group-based access | Both generations provisioned by the production script, checked as root:19040, 0440 |
+
+### Catalog coverage
+
+The publication ledger is the sole source of expected live entries. As in the NDV-036 restoration checks, validate the visible projection against the original entries and their membership. Exclude the retired pilot, reject sample paths and require nonempty, valid manifests. The lowest active work ID is a deterministic choice for the hash route, latency request and library operations. ID zero is valid. Every real collection and work receives a direct browser visit, refresh, Share and Copy link. Every work also gets WebP byte comparison and JPG export. The sitemap and revision receipts must match the ledger. The API probe compares a fixed-length digest covering release IDs, slugs, titles, covers, ordered membership, work IDs, slugs, titles and downloaded bytes.
+
+The structural suite uses synthetic 1/1, 1/4, 2/5, 5/20 and 10/100 release/work counts. It covers order changes, renamed entries, sparse IDs through Number.MAX_SAFE_INTEGER, shared works, retired entries, empty and invalid catalogs. The additional Chromium test builds an isolated two-release edition with five generated works, reordered entries and a repeated membership. This is the smallest required multi-release case and exercises the original page-index error. Checking every synthetic route structurally avoids repeating hundreds of expensive browser exports. The real gallery has no browser sampling cap. Neither fixture writes to the tracked ledger. The build still validates the combined historical manifest, which reserves the demonstration IDs. The zero-ID test therefore runs at the projection boundary.
+
+### Stream and cleanup audit
+
+The local Docker guard still owns every Docker invocation, including the streaming callback. It checks the endpoint, builder and daemon identity. The driver validates resource ownership before teardown. Its child wrapper drains both pipes, checks exit status, enforces a deadline and kills the Linux process group on interruption or scanner failure. Diagnostics omit raw streams. Only small control replies use a bounded 1 MiB collector. Build output, aggregate logs and image save go through a streaming canary scan. Migration diagnostics read a short tail. Image save no longer writes a temporary tar file. The separate development smoke uses synchronous Git inventory and short command replies, with no production archive on that path.
+
+The static reader accepts the uncompressed USTAR stream produced by the web container and bounded GNU long names. It checks header checksum, type, octal size, path, padding, two end blocks and the required inventory. It never extracts files. Memory depends on stream buffers, signatures and the expected catalog inventory. No list of arbitrary archive entries is accumulated. Only header fields are decoded. The longest signature minus one byte is retained across chunks. Text-only markers reset per file. Filename checks are independent of binary bytes. Secret canaries are checked even in binary files. Tar checksums cover headers only. Independent browser and API byte checks cover the work assets. Links, unsupported extensions and malformed or truncated streams fail closed.
+
+### Streaming benchmark
+
+[Linux benchmark](https://github.com/MaksimOrekhov/neuro-dreams-verse/actions/runs/51938069507/job/160582130957) at `5b2e225fa26555d9f503e5e59770102db9252316` · [81 individual measurements](production-archive-runs.csv) · [Medians and min/max for every metric](production-archive.csv)
+
+Each trial starts a fresh Node scanner. A separate child supplies a backpressured tar stream using a reusable 64 KiB block. Sizes include headers, alignment and terminators. The three profiles use one large revision file, up to 131,073 small files, or a revision plus HTML, JS, CSS and WebP-shaped payloads. These synthetic bytes exercise transport and scanning. The Chromium fixture and real production build separately check valid images. No large files are committed. The timer includes child startup and pipe transfer. CPU counts user and system time of the scanner process, where 100% is one core. Peak RSS comes from Linux process resource usage. Heap, external memory and open descriptors are sampled every 5 ms and at the boundaries, excluding the sampling directory descriptor. Brief peaks can fall between samples.
+
+Mixed profile medians from three runs per size, with RSS ranges in parentheses.
+
+| MiB | Elapsed ms | Peak RSS MiB | Heap MiB | External MiB | CPU % | FDs | Result |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 5 | 37.95 | 53.41 (53.38–53.42) | 5.07 | 6.83 | 51.97 | 25 | PASS |
+| 15 | 48.33 | 63.85 (62.88–63.88) | 5.31 | 9.96 | 76.14 | 25 | PASS |
+| 16 | 45.18 | 64.34 (64.19–64.89) | 5.38 | 10.90 | 77.65 | 25 | PASS |
+| 17 | 46.43 | 65.94 (65.93–65.97) | 5.43 | 11.90 | 77.29 | 25 | PASS |
+| 50 | 73.17 | 71.66 (71.22–72.09) | 5.57 | 16.61 | 92.63 | 25 | PASS |
+| 100 | 106.73 | 77.16 (74.27–78.81) | 5.57 | 18.99 | 114.28 | 25 | PASS |
+| 250 | 189.16 | 84.18 (82.39–84.63) | 5.63 | 25.90 | 120.23 | 25 | PASS |
+| 500 | 280.24 | 83.91 (83.09–85.18) | 5.69 | 27.87 | 114.99 | 25 | PASS |
+| 1024 | 545.59 | 84.72 (84.01–84.82) | 5.74 | 28.65 | 110.96 | 25 | PASS |
+
+![Peak memory by archive size and file mix](production-archive.svg)
+
+All 81 trials passed. From 5 to 1024 MiB the input grew 204.8 times. Median peak RSS grew from 53.41 to 84.72 MiB for mixed files, from 53.24 to 83.74 MiB for one file and from 59.03 to 65.51 MiB for small files. For the last two mixed sizes, another 524 MiB added 0.80 MiB of median peak RSS. The maximum over all trials was 85.18 MiB, with sampled heap up to 6.97 MiB, external memory up to 29.43 MiB and 25 FDs. This demonstrates sublinear growth over the measured range. Allocator behavior and host load can change these values.
 
 ## Linux measurements
 
@@ -236,6 +292,6 @@ Startup includes Compose, the daemon guard and health polling. DB recovery inclu
 | [Local Compose](https://github.com/MaksimOrekhov/neuro-dreams-verse/actions/runs/51932887970) | Existing development startup, isolation and real HMR |
 | [NDV-037 gate](https://github.com/MaksimOrekhov/neuro-dreams-verse/actions/runs/51932887967) and [full dispatch](https://github.com/MaksimOrekhov/neuro-dreams-verse/actions/runs/51933037761) | Disposable recovery journey, resource checks, separate workload profiles and two stability trials |
 
-The smoke test writes a synthetic user through a test harness in a one-shot migrator container. It uses the compiled library service to save, replay a receipt and perform Undo across recreation and rollback. No application login route is enabled. It compares identifiers, storage identity, catalog and library history, projection generation and original bytes. Credential canaries are checked in command output, rendered config, inspect, image history, the raw image archive, the served filesystem and logs. A raw scan alone cannot detect values inside compressed streams. The build context allowlist and separate secret directory keep the credential files out of builds. The CI parent directory is private with individually readable synthetic files. Confirm the production 0440 files and group mapping during host commissioning.
+The smoke test writes a synthetic user through a test harness in a one-shot migrator container. It uses the compiled library service to save, replay a receipt and perform Undo across recreation and rollback. No application login route is enabled. It compares identifiers, storage identity, catalog and library history, projection generation and original bytes. Credential canaries are checked in command output, rendered config, inspect, image history, the raw image archive, the served filesystem and logs. A raw scan alone cannot detect values inside compressed streams. The build context allowlist and separate secret directory keep the credential files out of builds. CI now uses the same root-owned files, group 19040 and mode 0440 as production. The 0700 temporary generation directories belong to the unprivileged test driver for cleanup. Production directories remain root-owned. Confirm GID mapping on the actual host during commissioning.
 
 Public launch still requires host and firewall verification, edge TLS and forwarding tests, off-host recovery, monitoring, rate limits and latency measurements under real network conditions. No production credentials, DNS changes, publication or Pages deployment are part of the PR checks.

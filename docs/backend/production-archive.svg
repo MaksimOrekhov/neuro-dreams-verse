@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="464" viewBox="0 0 1040 464" role="img" aria-labelledby="title description">
+<title id="title">Static archive scan · peak resident memory</title>
+<desc id="description">Median and range for three Linux trials at each archive size. Peak RSS stays under 90 MiB at 1 GiB across all three profiles.</desc>
+<rect width="1040" height="464" rx="14" fill="#101a30"/>
+<g font-family="system-ui, sans-serif" font-size="15" fill="#dce6fa">
+<text x="34" y="39" font-size="23" font-weight="600">Peak RSS, MiB</text>
+<text x="34" y="437" fill="#b9c9e6">Archive size, MiB · equally spaced categories</text>
+<text x="1001" y="437" text-anchor="end" fill="#b9c9e6">Median and range · 3 trials per size</text>
+<path d="M75 362 H980" stroke="#304261"/><text x="54" y="367" text-anchor="end">0</text>
+<path d="M75 315.8 H980" stroke="#304261"/><text x="54" y="320.8" text-anchor="end">15</text>
+<path d="M75 269.6 H980" stroke="#304261"/><text x="54" y="274.6" text-anchor="end">30</text>
+<path d="M75 223.4 H980" stroke="#304261"/><text x="54" y="228.4" text-anchor="end">45</text>
+<path d="M75 177.2 H980" stroke="#304261"/><text x="54" y="182.2" text-anchor="end">60</text>
+<path d="M75 131 H980" stroke="#304261"/><text x="54" y="136" text-anchor="end">75</text>
+<path d="M75 84.8 H980" stroke="#304261"/><text x="54" y="89.8" text-anchor="end">90</text>
+<circle cx="505" cy="33" r="5" fill="#67e8f9"/><text x="519" y="38">Single file</text>
+<polyline fill="none" stroke="#67e8f9" stroke-width="2.5" points="75,198.03 184,164.23 293,162.35 402,159 511,139.75 620,123.24 729,107.39 838,104.66 947,104.09"/>
+<path d="M75 198.24 V197.88 M72 198.24 h6 M72 197.88 h6" stroke="#67e8f9" stroke-width="1.5"/><circle cx="75" cy="198.03" r="3.8" fill="#67e8f9" stroke="#101a30"/>
+<text x="84" y="389" text-anchor="middle">5</text>
+<path d="M184 166.77 V162.21 M181 166.77 h6 M181 162.21 h6" stroke="#67e8f9" stroke-width="1.5"/><circle cx="184" cy="164.23" r="3.8" fill="#67e8f9" stroke="#101a30"/>
+<text x="193" y="389" text-anchor="middle">15</text>
+<path d="M293 162.45 V160.92 M290 162.45 h6 M290 160.92 h6" stroke="#67e8f9" stroke-width="1.5"/><circle cx="293" cy="162.35" r="3.8" fill="#67e8f9" stroke="#101a30"/>
+<text x="302" y="389" text-anchor="middle">16</text>
+<path d="M402 159.27 V153.11 M399 159.27 h6 M399 153.11 h6" stroke="#67e8f9" stroke-width="1.5"/><circle cx="402" cy="159" r="3.8" fill="#67e8f9" stroke="#101a30"/>
+<text x="411" y="389" text-anchor="middle">17</text>
+<path d="M511 140.53 V139.67 M508 140.53 h6 M508 139.67 h6" stroke="#67e8f9" stroke-width="1.5"/><circle cx="511" cy="139.75" r="3.8" fill="#67e8f9" stroke="#101a30"/>
+<text x="520" y="389" text-anchor="middle">50</text>
+<path d="M620 124.9 V121.39 M617 124.9 h6 M617 121.39 h6" stroke="#67e8f9" stroke-width="1.5"/><circle cx="620" cy="123.24" r="3.8" fill="#67e8f9" stroke="#101a30"/>
+<text x="629" y="389" text-anchor="middle">100</text>
+<path d="M729 107.92 V103.82 M726 107.92 h6 M726 103.82 h6" stroke="#67e8f9" stroke-width="1.5"/><circle cx="729" cy="107.39" r="3.8" fill="#67e8f9" stroke="#101a30"/>
+<text x="738" y="389" text-anchor="middle">250</text>
+<path d="M838 105.94 V102.03 M835 105.94 h6 M835 102.03 h6" stroke="#67e8f9" stroke-width="1.5"/><circle cx="838" cy="104.66" r="3.8" fill="#67e8f9" stroke="#101a30"/>
+<text x="847" y="389" text-anchor="middle">500</text>
+<path d="M947 104.25 V100.84 M944 104.25 h6 M944 100.84 h6" stroke="#67e8f9" stroke-width="1.5"/><circle cx="947" cy="104.09" r="3.8" fill="#67e8f9" stroke="#101a30"/>
+<text x="956" y="389" text-anchor="middle">1024</text>
+<circle cx="671" cy="33" r="5" fill="#fbbf69"/><text x="685" y="38">Mixed files</text>
+<polyline fill="none" stroke="#fbbf69" stroke-width="2.5" points="84,197.48 193,165.34 302,163.82 411,158.9 520,141.3 629,124.35 738,102.71 847,103.54 956,101.08"/>
+<path d="M84 197.58 V197.47 M81 197.58 h6 M81 197.47 h6" stroke="#fbbf69" stroke-width="1.5"/><circle cx="84" cy="197.48" r="3.8" fill="#fbbf69" stroke="#101a30"/>
+<path d="M193 168.34 V165.24 M190 168.34 h6 M190 165.24 h6" stroke="#fbbf69" stroke-width="1.5"/><circle cx="193" cy="165.34" r="3.8" fill="#fbbf69" stroke="#101a30"/>
+<path d="M302 164.3 V162.12 M299 164.3 h6 M299 162.12 h6" stroke="#fbbf69" stroke-width="1.5"/><circle cx="302" cy="163.82" r="3.8" fill="#fbbf69" stroke="#101a30"/>
+<path d="M411 158.95 V158.8 M408 158.95 h6 M408 158.8 h6" stroke="#fbbf69" stroke-width="1.5"/><circle cx="411" cy="158.9" r="3.8" fill="#fbbf69" stroke="#101a30"/>
+<path d="M520 142.63 V139.98 M517 142.63 h6 M517 139.98 h6" stroke="#fbbf69" stroke-width="1.5"/><circle cx="520" cy="141.3" r="3.8" fill="#fbbf69" stroke="#101a30"/>
+<path d="M629 133.24 V119.27 M626 133.24 h6 M626 119.27 h6" stroke="#fbbf69" stroke-width="1.5"/><circle cx="629" cy="124.35" r="3.8" fill="#fbbf69" stroke="#101a30"/>
+<path d="M738 108.25 V101.36 M735 108.25 h6 M735 101.36 h6" stroke="#fbbf69" stroke-width="1.5"/><circle cx="738" cy="102.71" r="3.8" fill="#fbbf69" stroke="#101a30"/>
+<path d="M847 106.08 V99.66 M844 106.08 h6 M844 99.66 h6" stroke="#fbbf69" stroke-width="1.5"/><circle cx="847" cy="103.54" r="3.8" fill="#fbbf69" stroke="#101a30"/>
+<path d="M956 103.26 V100.74 M953 103.26 h6 M953 100.74 h6" stroke="#fbbf69" stroke-width="1.5"/><circle cx="956" cy="101.08" r="3.8" fill="#fbbf69" stroke="#101a30"/>
+<circle cx="837" cy="33" r="5" fill="#b6abff"/><text x="851" y="38">Small files</text>
+<polyline fill="none" stroke="#b6abff" stroke-width="2.5" points="93,180.18 202,177.92 311,178.42 420,178.39 529,169.67 638,166.61 747,164.18 856,166.7 965,160.24"/>
+<path d="M93 180.44 V179.8 M90 180.44 h6 M90 179.8 h6" stroke="#b6abff" stroke-width="1.5"/><circle cx="93" cy="180.18" r="3.8" fill="#b6abff" stroke="#101a30"/>
+<path d="M202 180 V176.72 M199 180 h6 M199 176.72 h6" stroke="#b6abff" stroke-width="1.5"/><circle cx="202" cy="177.92" r="3.8" fill="#b6abff" stroke="#101a30"/>
+<path d="M311 179.05 V177.5 M308 179.05 h6 M308 177.5 h6" stroke="#b6abff" stroke-width="1.5"/><circle cx="311" cy="178.42" r="3.8" fill="#b6abff" stroke="#101a30"/>
+<path d="M420 178.5 V177.37 M417 178.5 h6 M417 177.37 h6" stroke="#b6abff" stroke-width="1.5"/><circle cx="420" cy="178.39" r="3.8" fill="#b6abff" stroke="#101a30"/>
+<path d="M529 169.76 V168.21 M526 169.76 h6 M526 168.21 h6" stroke="#b6abff" stroke-width="1.5"/><circle cx="529" cy="169.67" r="3.8" fill="#b6abff" stroke="#101a30"/>
+<path d="M638 170.73 V164.78 M635 170.73 h6 M635 164.78 h6" stroke="#b6abff" stroke-width="1.5"/><circle cx="638" cy="166.61" r="3.8" fill="#b6abff" stroke="#101a30"/>
+<path d="M747 166.48 V148.16 M744 166.48 h6 M744 148.16 h6" stroke="#b6abff" stroke-width="1.5"/><circle cx="747" cy="164.18" r="3.8" fill="#b6abff" stroke="#101a30"/>
+<path d="M856 167 V157.97 M853 167 h6 M853 157.97 h6" stroke="#b6abff" stroke-width="1.5"/><circle cx="856" cy="166.7" r="3.8" fill="#b6abff" stroke="#101a30"/>
+<path d="M965 164.27 V157.28 M962 164.27 h6 M962 157.28 h6" stroke="#b6abff" stroke-width="1.5"/><circle cx="965" cy="160.24" r="3.8" fill="#b6abff" stroke="#101a30"/>
+</g>
+</svg>
