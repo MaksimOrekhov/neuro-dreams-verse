@@ -34,6 +34,8 @@ See [Docker development](docs/backend/README.md) for a local Vue + NestJS + Post
 
 ## Publishing
 
+See [VPS release rehearsal and owner instructions](docs/backend/vps-deployment.md) for NDV-042. Live activation is disabled by default.
+
 Read the [deployment and rollback runbook](docs/deployment.md). The existing
 Pages root is retained during migration. The Actions deployment requires an
 explicit opt-in and a verified main build. Do not commit generated bundles.

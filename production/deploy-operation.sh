@@ -6,6 +6,7 @@ IFS= read -r -n 120 line
 # Run independently of the SSH channel. systemd owns the worker and journal.
 unit="ndv-operation-$(cat /proc/sys/kernel/random/uuid)"
 /usr/bin/systemd-run --quiet --wait --unit="$unit" --working-directory=/opt/ndv/control \
+  -p StandardOutput="file:/var/lib/ndv/$unit.json" -p StandardError=journal \
   -p UMask=0077 -p RuntimeMaxSec=1800 -p KillMode=control-group \
   /usr/bin/node /opt/ndv/control/scripts/deploy-live.mjs "$line"
-/usr/bin/journalctl --no-pager -o cat -u "$unit.service" --identifier=node | grep '^{' | tail -1
+/usr/bin/cat "/var/lib/ndv/$unit.json"

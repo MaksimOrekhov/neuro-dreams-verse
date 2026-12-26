@@ -107,6 +107,7 @@ export function machine({
       ),
     );
   const binding = () => sql("select storage_id from media_binding");
+  const generation = () => sql("select generation from catalog_publication");
   async function checkState(m, first = false) {
     await docker([
       "volume",
@@ -117,6 +118,10 @@ export function machine({
     ]);
     assert.deepEqual(await journal(), schema(m), "Schema drift");
     assert.equal(await binding(), m.mediaUUID);
+    assert.ok(
+      m.generation && (await generation()) === m.generation,
+      "Publication changed",
+    );
     assert.match(m.mediaUUID, /^[0-9a-f-]{36}$/);
   }
   async function live(m) {
@@ -185,6 +190,7 @@ export function machine({
       return;
     }
     await live(active);
+    await exec("db", "ndv-db", "ready");
     await checkImages(docker, active);
     await configure(active);
     assert.ok((await maintenance("verify")).ready);
@@ -261,7 +267,10 @@ export function machine({
       ]);
     }
     await configure(m, fallback);
-    await up(...change);
+    await checkState(m, !old);
+    // Compose can stop dependents together before waiting for API readiness.
+    // Keep serving the old site throughout unrelated service health checks.
+    for (const role of change) await up(role);
   }
   async function verify(m) {
     await live(m);
@@ -279,6 +288,7 @@ export function machine({
     run,
     maintenance,
     binding,
+    generation,
     journal,
     preflight,
     current,

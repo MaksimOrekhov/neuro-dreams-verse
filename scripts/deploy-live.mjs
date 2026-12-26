@@ -100,6 +100,7 @@ async function main() {
         const { release } = await receive(get, req.target, tmp);
         await checkImages(docker, release);
         release.mediaUUID = await host.binding();
+        release.generation = await host.generation();
         await host.verify(release);
         state.active = release;
         state.history.push({

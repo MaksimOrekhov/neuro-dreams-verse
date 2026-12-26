@@ -64,7 +64,7 @@ const run = (role, cmd) =>
   ]);
 const api = await run(
   "api",
-  "(node -v && cat /etc/os-release && find dist drizzle package-lock.json -type f -exec sha256sum {} + | LC_ALL=C sort) | sha256sum",
+  "(node -v && cat /etc/os-release /var/lib/dpkg/status && find dist drizzle package-lock.json -type f -exec sha256sum {} + | LC_ALL=C sort) | sha256sum",
 );
 const revision = JSON.parse(await run("web", "cat /srv/revision.json"));
 assert.equal(revision.revision, sha);
@@ -85,6 +85,12 @@ const manifest = {
     maximum: migrations.length,
   },
   api: fingerprint(api),
+  edge: fingerprint(
+    await run(
+      "edge",
+      "sha256sum /usr/local/bin/ndv-edge /etc/caddy/Caddyfile /etc/alpine-release /etc/ssl/certs/ca-certificates.crt",
+    ),
+  ),
   config: await configVersion(),
   publication,
   rollback: {

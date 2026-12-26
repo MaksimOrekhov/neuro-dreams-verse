@@ -65,22 +65,30 @@ export function plan(active, m, rollback = false) {
   const migration = next.length !== old.length;
   if (rollback)
     assert.ok(
-      !migration && active.mediaUUID === m.mediaUUID,
+      !migration &&
+        active.generation === m.generation &&
+        active.mediaUUID === m.mediaUUID,
       "Unsafe rollback",
     );
   const change = [];
   if (migration || m.api !== active.api) change.push("api");
   // The HTML release stamp and revision.json also change on API-only builds.
   if (m.sha !== active.sha) change.push("web");
-  if (m.images.edge.digest !== active.images.edge.digest) change.push("caddy");
+  if (
+    (m.edge ?? m.images.edge.digest) !==
+    (active.edge ?? active.images.edge.digest)
+  )
+    change.push("caddy");
   return { first: false, change, migration };
 }
 export function effective(active, m, change) {
   const result = structuredClone(m);
   if (active) {
     result.images.db = active.images.db;
+    if (!change.includes("caddy")) result.images.edge = active.images.edge;
     if (!change.includes("api")) result.images.api = active.images.api;
     result.mediaUUID = active.mediaUUID;
+    result.generation = active.generation;
   }
   result.previous = active?.sha ?? null;
   return result;
@@ -112,6 +120,25 @@ export async function transition(host, request) {
     }
     assert.ok(["deploy", "rollback"].includes(mode));
     const rollback = mode === "rollback";
+    // A lost reply can lead to the identical request being sent again.
+    if (
+      !pending &&
+      active &&
+      active.sha === target &&
+      previous?.sha === expected
+    ) {
+      if (!rollback) {
+        await host.current(target);
+        assert.equal(
+          request.release.archive.sha256,
+          active.archive.sha256,
+          "Rebuilt revision",
+        );
+      }
+      await host.verify(active);
+      await save("unchanged", target);
+      return "unchanged";
+    }
     assert.equal(expected, active?.sha ?? null, "Unexpected active revision");
     if (pending) {
       // Recover the recorded operation before accepting another release.
@@ -124,7 +151,7 @@ export async function transition(host, request) {
         return "recovered";
       }
       // Never replay initialization. Inspect the actual journal and resume a committed migration.
-      if (!active) throw Error("Inspect incomplete first start");
+      if (!active || !host.rehearsal) throw Error("Operator recovery required");
       assert.equal(target, candidate.sha, "Resume original candidate");
       assert.equal(mode, pending.mode);
       await host.resume(active, candidate);
@@ -137,7 +164,10 @@ export async function transition(host, request) {
       p.phase = "restore";
       await save("restore", active.sha);
       await host.canRestore(active);
+      metrics.preflightMs = Math.round(performance.now() - started);
+      const switchStart = performance.now();
       await host.switchTo(active, p.candidate, p.change);
+      metrics.switchMs = Math.round(performance.now() - switchStart);
       await host.verify(active);
       state.pending = null;
       await save("restored", active.sha);
@@ -199,6 +229,7 @@ export async function transition(host, request) {
       await save("migrate", target);
       try {
         candidate.mediaUUID = await host.migrate(candidate, first);
+        candidate.generation = await host.generation();
       } catch (error) {
         if (!first && !(error instanceof Interrupted)) {
           await host.canRestore(active);

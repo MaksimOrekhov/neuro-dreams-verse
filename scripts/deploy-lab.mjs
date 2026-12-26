@@ -21,6 +21,7 @@ import { tab } from "./deploy-probe.mjs";
 import { transition, readState, Interrupted } from "./deploy-state.mjs";
 import { selected } from "./deploy-check.mjs";
 import { client } from "./edge-http.mjs";
+import { disconnect } from "./deploy-ssh-test.mjs";
 import { measure } from "./deploy-measure.mjs";
 assert.ok(
   process.platform === "linux" &&
@@ -36,12 +37,14 @@ const secrets = dir + "/keys";
 const docker = await engine({ NDV_TAG: "unused", NDV_SECRET_DIR: secrets });
 const sudo = (...args) => command("sudo", ["-n", ...args]);
 const slice = id.replace("-", "") + ".slice";
-const port = await new Promise((resolve) => {
-  const s = createServer().listen(0, "127.0.0.1", () => {
-    const p = s.address().port;
-    s.close(() => resolve(p));
+const freePort = () =>
+  new Promise((resolve) => {
+    const s = createServer().listen(0, "127.0.0.1", () => {
+      const p = s.address().port;
+      s.close(() => resolve(p));
+    });
   });
-});
+const port = await freePort();
 const options = async () => ({
   https: port,
   ca: await host.exec(
@@ -149,6 +152,16 @@ host.migrate = async (m, first) => {
     }
     assert.ok((await host.maintenance("verify")).ready);
     await library("save");
+    const script = await readFile("scripts/production-library.cjs", "utf8");
+    await run(
+      "migrate",
+      "node",
+      "-e",
+      script,
+      "populate",
+      gallery.releases[0].id,
+      JSON.stringify(gallery.works.slice(0, 2).map((w) => w.id)),
+    );
   }
   return host.binding();
 };
@@ -299,6 +312,7 @@ async function variant(from, kind) {
         (kind === "bad-edge" ? "bad {" : "# " + commit) +
         "' >> /etc/caddy/Caddyfile\nUSER 19041:19041",
     );
+  if (changes.includes("edge")) m.edge = m.images.edge.digest;
   m.buildMs = Math.round(performance.now() - started);
   await pack(docker, folder, m, changes);
   return {
@@ -369,6 +383,7 @@ async function faults() {
         await assert.rejects(op(b), /Concurrent operation/);
     },
   });
+  assert.equal(await op(b), "unchanged");
   await confirm("parallel + B");
   await op(c);
   await confirm("C");
@@ -395,7 +410,23 @@ async function faults() {
   await reject("nginx / automatic rollback", op(next, broken));
   assert.equal((await active()).sha, c.target);
   await host.verify(current);
-  await reject("interrupted switch", op(next, cancel("switched")), Interrupted);
+  await disconnect(dir, await freePort(), next, async (intent, cut) => {
+    await reject(
+      "SSH lost after switch",
+      op(
+        { ...next, ...intent },
+        {
+          event: async (phase) => {
+            if (phase === "switched") {
+              await cut();
+              throw new Interrupted();
+            }
+          },
+        },
+      ),
+      Interrupted,
+    );
+  });
   await host.compose(["restart", "db", "api", "web", "caddy"]);
   await host.up("db", "api", "web", "caddy");
   assert.equal(await op(next), "recovered");

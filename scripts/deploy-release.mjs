@@ -56,8 +56,18 @@ export async function checkImages(docker, m) {
       new RegExp("^ndv42-[0-9a-f]{20}-" + role + ":[0-9a-f]{40}$"),
     );
     assert.match(digest, /^sha256:[a-f0-9]{64}$/);
-    assert.equal((await inspect(docker, ref)).digest, digest);
   }
+  const rows = await docker([
+    "image",
+    "inspect",
+    "--format",
+    "{{.Os}}/{{.Architecture}} {{.Id}}",
+    ...roles.map((r) => m.images[r].ref),
+  ]);
+  assert.deepEqual(
+    rows.split("\n"),
+    roles.map((r) => "linux/amd64 " + m.images[r].digest),
+  );
 }
 export async function staticTree(docker, image, required) {
   const run = (args, consume) =>
