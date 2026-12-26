@@ -70,7 +70,7 @@ const revision = JSON.parse(await run("web", "cat /srv/revision.json"));
 assert.equal(revision.revision, sha);
 const publication = fingerprint([gallery.editions, revision.releases]);
 const manifest = {
-  format: 1,
+  format: 2,
   sha,
   build,
   attempt,

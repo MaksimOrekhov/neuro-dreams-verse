@@ -1,3 +1,10 @@
+import {
+  readIndex,
+  writeIndex,
+  encode,
+  maxManifest,
+  checkManifest,
+} from "./deploy-index.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
@@ -87,22 +94,24 @@ export async function staticTree(docker, image, required) {
       ],
       consume,
     );
-  await run(["tar -cf - -C /srv ."], (stream) =>
-    scanSite(stream, { required }),
+  const paths = new Set();
+  const count = await run(["tar -cf - -C /srv ."], (stream) =>
+    scanSite(stream, { required, onFile: (p) => paths.add(p) }),
   );
-  const tree = await run([
-    "cd /srv && find . -type f -exec sha256sum {} + | LC_ALL=C sort",
-  ]);
-  const files = Object.fromEntries(
-    tree.split("\n").map((line) => {
-      const [, hash, path] = line.match(/^([a-f0-9]{64})  \.\/(.+)$/);
-      return [path, hash];
-    }),
+  const site = await run(
+    ["cd /srv && find . -type f -exec sha256sum {} + | LC_ALL=C sort"],
+    (stream) => readIndex(stream),
   );
-  assert.ok(required.every((key) => Object.hasOwn(files, key)));
-  return { sha256: fingerprint(files), files };
+  assert.ok(
+    count === paths.size &&
+      site.count === count &&
+      Object.keys(site.files).every((k) => paths.has(k)),
+    "Incomplete static inventory",
+  );
+  return site;
 }
 export async function pack(docker, dir, m, changes) {
+  await writeIndex(dir + "/site.index", m.site);
   const path = dir + "/images.tar.gz";
   const started = performance.now();
   await docker(
@@ -120,7 +129,9 @@ export async function pack(docker, dir, m, changes) {
     bytes: (await stat(path)).size,
   };
   m.packMs = Math.round(performance.now() - started);
-  await writeFile(dir + "/release.json", JSON.stringify(m, null, 2) + "\n", {
+  const manifest = encode(checkManifest(m));
+  assert.ok(Buffer.byteLength(manifest) <= maxManifest);
+  await writeFile(dir + "/release.json", manifest, {
     flag: "wx",
   });
 }

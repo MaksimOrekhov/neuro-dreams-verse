@@ -24,5 +24,5 @@ case "$MODE" in
   status) result=$(request status) ;;
   *) exit 2 ;;
 esac
-jq -ce '{active,previous,pending,result} | with_entries(select(.value != null)) | select(all(.[];test("^([a-f0-9]{40}|migrate|switch|restore|committed|recovered|unchanged)$")))' <<<"$result" > operation.json
+jq -ce -f production/deploy-reply.jq <<<"$result" > operation.json
 cat operation.json >> "$GITHUB_STEP_SUMMARY"

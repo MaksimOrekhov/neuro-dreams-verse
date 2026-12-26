@@ -90,7 +90,7 @@ function checkName(path, directory, required, missing, tokens) {
 
 // Strict reader for uncompressed BusyBox tar. No extraction or arbitrary links.
 // The only extension accepted is a bounded GNU long filename for long release slugs.
-export async function scanSite(stream, { required = [], tokens = [] } = {}) {
+export async function scanSite(stream, { required = [], tokens = [], onFile } = {}) {
   const files = new Set(["revision.json", ...required]);
   const missing = new Set(files);
   const block = Buffer.alloc(512);
@@ -149,6 +149,7 @@ export async function scanSite(stream, { required = [], tokens = [] } = {}) {
         longName = undefined;
         const binary = checkName(path, directory, files, missing, credentials);
         if (!directory) {
+          onFile?.(path.replace(/^\.\//, ""));
           count++;
           if (files.has(path.replace(/^\.\//, ""))) valid(size > 0);
         }

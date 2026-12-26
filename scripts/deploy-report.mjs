@@ -35,9 +35,12 @@ for (const scenario of names)
       );
       if (scenario !== "first")
         assert.ok(r.requests > 0 && r.failed < r.requests);
-      columns ??= Object.keys(r).filter((k) => !["n", "scenario"].includes(k));
+      columns ??= Object.keys(r).filter(
+        (k) => !["n", "scenario", "codes", "details", "resources"].includes(k),
+      );
       samples.push(r);
-      rows.push({ trial, ...r });
+      const { details, resources, ...row } = r;
+      rows.push({ trial, ...row });
     }
     const range = { scenario, n };
     for (const k of columns) {

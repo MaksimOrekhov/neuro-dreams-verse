@@ -1,3 +1,4 @@
+import { finiteJSON, encode, digest, checkManifest } from "./deploy-index.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -25,7 +26,11 @@ export async function persist(dir, name, value) {
   const path = dir + "/" + name;
   const tmp = await open(path + ".new", "w", 0o600);
   try {
-    await tmp.writeFile(JSON.stringify(value) + "\n");
+    if (name === "state.json")
+      value = { state: value, checksum: digest(encode(value)) };
+    const data = encode(value);
+    assert.ok(Buffer.byteLength(data) <= 2 * 1024 ** 2, "Oversize state");
+    await tmp.writeFile(data);
     await tmp.sync();
   } finally {
     await tmp.close();
@@ -40,7 +45,38 @@ export async function persist(dir, name, value) {
 }
 export async function readState(dir) {
   try {
-    return JSON.parse(await readFile(dir + "/state.json", "utf8"));
+    const { state, checksum } = await finiteJSON(
+      dir + "/state.json",
+      2 * 1024 ** 2,
+    );
+    assert.ok(
+      state &&
+        checksum === digest(encode(state)) &&
+        Array.isArray(state.history) &&
+        state.history.length <= 64,
+      "Untrusted journal",
+    );
+    for (const m of [state.active, state.previous, state.pending?.candidate])
+      if (m) checkManifest(m);
+    if (state.previous)
+      assert.equal(
+        state.active?.previous,
+        state.previous.sha,
+        "Broken release chain",
+      );
+    if (state.pending) {
+      const p = state.pending;
+      assert.ok(
+        ["deploy", "rollback"].includes(p.mode) &&
+          ["switch", "migrate", "restore", "repair"].includes(p.phase) &&
+          p.change.every((k) => ["web", "api", "caddy"].includes(k)),
+        "Unknown operation",
+      );
+      assert.equal(p.candidate.previous, state.active?.sha ?? null);
+      if (p.mode === "rollback")
+        assert.equal(p.candidate.sha, state.previous?.sha);
+    }
+    return state;
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
     return { active: null, previous: null, pending: null, history: [] };
@@ -49,7 +85,7 @@ export async function readState(dir) {
 export const schema = (m) =>
   m.migrations.map(({ version, hash }) => [version, hash]);
 export function plan(active, m, rollback = false) {
-  assert.ok(validSHA(m.sha) && m.format === 1 && m.migrations.length);
+  assert.ok(validSHA(m.sha) && m.format === 2 && m.migrations.length);
   assert.deepEqual(m.schema, {
     postgres: 17,
     minimum: m.migrations.length,
@@ -107,15 +143,23 @@ export async function transition(host, request) {
         at: new Date().toISOString(),
         from: active?.sha ?? null,
       });
+      state.history = state.history.slice(-64);
       await persist(host.dir, "state.json", state);
       await host.event?.(phase);
     };
     if (mode === "status") {
-      if (active && !pending) await host.verify(active);
+      const diagnostic = await host.diagnose(active, previous, pending);
       return {
-        active: active?.sha,
-        previous: previous?.sha,
-        pending: pending?.phase,
+        active: active?.sha ?? null,
+        previous: previous?.sha ?? null,
+        pending: pending
+          ? {
+              phase: pending.phase,
+              mode: pending.mode,
+              target: pending.candidate.sha,
+            }
+          : null,
+        ...diagnostic,
       };
     }
     assert.ok(["deploy", "rollback"].includes(mode));
@@ -143,6 +187,17 @@ export async function transition(host, request) {
     if (pending) {
       // Recover the recorded operation before accepting another release.
       const { candidate, change, phase } = pending;
+      if (pending.mode === "rollback" && phase !== "restore") {
+        assert.ok(
+          rollback && target === candidate.sha,
+          "Resume the recorded rollback",
+        );
+        plan(active, candidate, true);
+        await host.recoverable(candidate, active);
+        await host.stage(candidate, active, change);
+        await publish();
+        return "recovered";
+      }
       if (
         phase === "restore" ||
         (phase === "switch" && active && !pending.migration)
@@ -163,7 +218,8 @@ export async function transition(host, request) {
       assert.ok(active && !p.migration, "Operator recovery required");
       p.phase = "restore";
       await save("restore", active.sha);
-      await host.canRestore(active);
+      await host.recoverable(active, p.candidate);
+      await host.stage(active, p.candidate, p.change);
       metrics.preflightMs = Math.round(performance.now() - started);
       const switchStart = performance.now();
       await host.switchTo(active, p.candidate, p.change);
@@ -179,14 +235,23 @@ export async function transition(host, request) {
       await save("switch", candidate.sha);
       try {
         const start = performance.now();
-        await host.switchTo(candidate, active, p.change);
+        await host.switchTo(candidate, active, p.change, p.force);
         metrics.switchMs = Math.round(performance.now() - start);
         await host.event?.("switched");
         await host.verify(candidate);
+        if (p.users)
+          assert.equal(
+            await host.userData(),
+            p.users,
+            "Data verification failed",
+          );
       } catch (error) {
         if (error instanceof Interrupted) throw error;
         await save("failed", candidate.sha);
-        if (active && !p.migration) await restore();
+        if (p.mode === "rollback" && p.force?.length) {
+          p.phase = "repair";
+          await save("repair", candidate.sha);
+        } else if (active && !p.migration) await restore();
         throw error;
       }
       state.active = candidate;
@@ -194,6 +259,7 @@ export async function transition(host, request) {
       state.pending = null;
       await persist(host.dir, candidate.sha + ".json", candidate);
       await save("committed", candidate.sha);
+      assert.equal((await readState(host.dir)).active.sha, candidate.sha);
       return "committed";
     }
     const m = rollback ? previous : request.release;
@@ -213,7 +279,15 @@ export async function transition(host, request) {
     // Production has no initialization/migration capability until NDV-045.
     if (migration && !host.rehearsal) throw Error("NDV-045 required");
     const candidate = effective(active, m, change);
-    await host.preflight(active, candidate);
+    const force = await host.preflight(active, candidate, rollback);
+    if (force.length) {
+      for (const role of force) if (!change.includes(role)) change.push(role);
+      change.sort(
+        (a, b) =>
+          ["api", "web", "caddy"].indexOf(a) -
+          ["api", "web", "caddy"].indexOf(b),
+      );
+    }
     metrics.preflightMs = Math.round(performance.now() - started);
     if (!rollback) {
       const t = performance.now();
@@ -222,7 +296,15 @@ export async function transition(host, request) {
     } else await host.canRestore(candidate);
     await save("prepared", target);
     if (!rollback) await host.current(target);
-    const intent = { mode, candidate, change, migration, phase: "migrate" };
+    const intent = {
+      mode,
+      candidate,
+      change,
+      migration,
+      force,
+      phase: "migrate",
+    };
+    if (rollback) intent.users = await host.userData();
     if (migration) {
       if (!first) await host.drill(active);
       state.pending = intent;

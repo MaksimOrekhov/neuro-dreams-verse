@@ -16,7 +16,7 @@ const a = "1".repeat(40),
   b = "2".repeat(40);
 const migrations = await journal();
 const active = {
-  format: 1,
+  format: 2,
   sha: a,
   config: "layout",
   publication: "public",

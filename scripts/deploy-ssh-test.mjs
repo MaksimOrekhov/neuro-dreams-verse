@@ -111,13 +111,13 @@ export async function disconnect(dir, port, request, deploy) {
     await assert.rejects(command("ssh", [...args, "status; id"]), Failed);
     channel = spawn(
       "ssh",
-      [...args, "deploy " + request.target + " " + request.expected],
+      [...args, request.mode + " " + request.target + " " + request.expected],
       { stdio: "ignore" },
     );
     const closed = once(channel, "close");
     const intent = JSON.parse(await wait(dir + "/incoming"));
     assert.deepEqual(intent, {
-      mode: "deploy",
+      mode: request.mode,
       target: request.target,
       expected: request.expected,
     });

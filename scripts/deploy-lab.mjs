@@ -1,3 +1,5 @@
+import { hydrate, readIndex } from "./deploy-index.mjs";
+import { createReadStream } from "node:fs";
 // Linux CI only. No path, daemon or project can be supplied by a caller.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -30,6 +32,10 @@ assert.ok(
 );
 const base = JSON.parse(await readFile(".local/release/release.json"));
 assert.equal(base.sha, process.env.GITHUB_SHA);
+base.site = await readIndex(
+  createReadStream(".local/release/site.index"),
+  base.site,
+);
 const gallery = planGallery(history);
 const id = "ndv42-" + randomBytes(10).toString("hex");
 const dir = await mkdtemp(tmpdir() + "/" + id + "-");
@@ -490,7 +496,17 @@ async function bench(n) {
   const sample = async (scenario, r, action = () => op(r)) => {
     console.log("Starting", scenario);
     r.metrics = {};
-    const stats = await measure({ slice, n, dir, ca, port, scenario }, action);
+    const state = await readState(dir);
+    const versions = await Promise.all(
+      [state.active, state.previous, state.pending?.candidate]
+        .filter(Boolean)
+        .map((m) => hydrate(dir, m)),
+    );
+    if (r.release) versions.push(r.release);
+    const stats = await measure(
+      { slice, n, dir, ca, port, scenario, versions },
+      action,
+    );
     const transfer = ["rollback", "repeat", "recovery"].includes(scenario)
       ? null
       : r.release;
@@ -506,7 +522,7 @@ async function bench(n) {
       ...r.metrics,
       ...stats,
     };
-    console.log("NDV42_ROW", JSON.stringify(row));
+    console.log("NDV42_ROW", scenario, row.elapsedMs, row.failed);
     await mkdir(".local/metrics", { recursive: true });
     await writeFile(
       ".local/metrics/" + scenario + ".json",

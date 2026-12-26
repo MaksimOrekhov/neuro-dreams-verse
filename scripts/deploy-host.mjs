@@ -1,3 +1,7 @@
+import { client } from "./edge-http.mjs";
+import { hydrate, storeIndex } from "./deploy-index.mjs";
+import { plan } from "./deploy-state.mjs";
+import { readdir, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { statfs, readFile, writeFile, mkdtemp, lstat } from "node:fs/promises";
 
@@ -42,7 +46,7 @@ export function machine({
   current,
   browser,
 }) {
-  const override = dir + "/images.json";
+  let override = dir + "/probe.json";
   const compose = (args, consume) =>
     docker(
       [
@@ -70,7 +74,8 @@ export function machine({
     compose(["run", "-T", "--rm", "--no-deps", "--pull", "never", ...args]);
   const maintenance = async (...args) =>
     JSON.parse(await run("maintenance", ...args));
-  const configure = async (m, fallback) => {
+  const configure = async (m, fallback, activate = false) => {
+    override = dir + (activate ? "/images.json" : "/probe.json");
     const services = Object.fromEntries(
       Object.entries(service).map(([k, v]) => [
         k,
@@ -141,19 +146,14 @@ export function machine({
       (await exec("api", "cat", "/data/media/.ndv-media")).split(":").at(-1),
       m.mediaUUID,
     );
-    await exec(
-      "api",
-      "node",
-      "-e",
-      "Promise.all(['/health/ready','/api/v1/catalog'].map(p=>fetch('http://127.0.0.1:3000'+p).then(r=>{if(!r.ok)process.exit(1)})))",
-    );
+    await apiCheck();
     await ready(await options(), m.sha);
   }
   async function canRestore(m) {
     await checkImages(docker, m);
     await checkState(m);
   }
-  async function preflight(active, m) {
+  async function platform(m) {
     assert.equal(m.config, await configVersion());
     const data = await docker([
       "info",
@@ -176,7 +176,212 @@ export function machine({
       );
     }
     if (rehearsal) await owned(docker, id);
+  }
+  async function services() {
+    const result = {};
+    for (const role of ["db", "api", "web", "caddy"]) {
+      const report = await docker([
+        "inspect",
+        "--type",
+        "container",
+        "--format",
+        '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}} {{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{else}}unknown{{end}} {{.Image}}',
+        name(role),
+      ]).catch(() => null);
+      if (!report) {
+        result[role] = { health: "missing" };
+        continue;
+      }
+      const [project, key, running, health, image] = report.split(" ");
+      assert.ok(project === id && key === role, "Foreign service");
+      result[role] = { health: running === "true" ? health : "stopped", image };
+    }
+    return result;
+  }
+  async function ownership(m, other) {
+    if (rehearsal) await owned(docker, id);
+    for (const [kind, keys] of [
+      ["volume", volumes],
+      ["network", ["origin", "data", "uplink"]],
+    ]) {
+      const labels = await docker([
+        kind,
+        "inspect",
+        "--format",
+        '{{index .Labels "com.docker.compose.project"}} {{index .Labels "com.docker.compose.' +
+          kind +
+          '"}}',
+        ...keys.map((v) => id + "_" + v),
+      ]);
+      assert.deepEqual(
+        labels.split("\n"),
+        keys.map((v) => id + " " + v),
+        "Foreign resource",
+      );
+    }
+    const report = await services();
+    for (const [role, { image }] of Object.entries(report)) {
+      if (!image) {
+        const present = await docker([
+          "ps",
+          "-aq",
+          "--filter",
+          "name=^/" + name(role) + "$",
+        ]);
+        assert.ok(!present && role !== "db", "Unknown service identity");
+      } else
+        assert.ok(
+          [
+            m.images[service[role]].digest,
+            other?.images[service[role]].digest,
+          ].includes(image),
+          "Unrecognized running image",
+        );
+    }
+    assert.equal(report.db.health, "healthy", "PostgreSQL unavailable");
+    const dbMount = await docker([
+      "inspect",
+      "--format",
+      '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}',
+      name("db"),
+    ]);
+    assert.equal(dbMount, id + "_pgdata");
+    return report;
+  }
+  const apiCheck = () =>
+    exec(
+      "api",
+      "node",
+      "-e",
+      "Promise.all(['/health/ready','/api/v1/catalog'].map(p=>fetch('http://127.0.0.1:3000'+p).then(r=>{if(!r.ok)process.exit(1)})))",
+    );
+  async function media(m) {
+    await configure(m);
+    assert.equal(
+      (
+        await run(
+          "--entrypoint",
+          "cat",
+          "maintenance",
+          "/data/media/.ndv-media",
+        )
+      )
+        .split(":")
+        .at(-1),
+      m.mediaUUID,
+      "Media UUID",
+    );
+    assert.ok((await maintenance("verify")).ready, "Media integrity");
+  }
+  const safe = async (work) => {
+    try {
+      await work();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  async function diagnose(active, previous, pending) {
+    const reasons = [];
+    const check = async (reason, work) => {
+      const ok = await safe(work);
+      if (!ok) reasons.push(reason);
+      return ok;
+    };
+    const report = await services().catch(() => ({}));
+    const states = Object.fromEntries(
+      ["db", "web", "api", "caddy"].map((r) => [
+        r,
+        report[r]?.health ?? "unknown",
+      ]),
+    );
+    if (!active)
+      return {
+        services: states,
+        postgres: false,
+        media: false,
+        api: false,
+        https: false,
+        site: false,
+        rollback: false,
+        reasons: ["uninitialized"],
+        operator: true,
+      };
+    const postgres = await check("postgres", () =>
+      exec("db", "ndv-db", "ready"),
+    );
+    const api = await safe(apiCheck);
+    const https = await safe(async () => {
+      await client(await options())("/", { timeout: 3000 });
+    });
+    const site =
+      https &&
+      (await safe(async () =>
+        readback(await options(), await hydrate(dir, active), 1),
+      ));
+    if (pending) reasons.push("pending");
+    if (!previous) reasons.push("no-previous");
+    const target = previous ?? active;
+    if (previous)
+      await check("incompatible", () => plan(active, previous, true));
+    const resources = await check("resources", () =>
+      ownership(active, pending?.candidate),
+    );
+    await check("capacity-config", () => platform(target));
+    const images = await check("images", () => checkImages(docker, target));
+    await check("index", () => hydrate(dir, target));
+    const db = postgres && (await check("state", () => checkState(target)));
+    const storage = !!(
+      db &&
+      images &&
+      resources &&
+      (await check("media", () => media(target)))
+    );
+    return {
+      services: states,
+      postgres,
+      api,
+      https,
+      site,
+      media: storage,
+      rollback: !reasons.length,
+      reasons,
+      operator:
+        !!pending ||
+        reasons.some((r) => r !== "no-previous") ||
+        !api ||
+        !site ||
+        Object.values(states).some((s) => s !== "healthy"),
+    };
+  }
+  const userData = async () =>
+    sql(
+      "select " +
+        [
+          "users",
+          "libraries",
+          "saved_works",
+          "release_bookmarks",
+          "library_folders",
+          "folder_members",
+          "library_versions",
+          "library_receipts",
+        ]
+          .map((t) => "(select count(*) from " + t + ")")
+          .join(","),
+    );
+  async function recoverable(m, other) {
+    await platform(m);
+    const report = await ownership(m, other);
+    await exec("db", "ndv-db", "ready");
+    await canRestore(m);
+    await hydrate(dir, m);
+    await media(m);
+    return report;
+  }
+  async function preflight(active, m, rollback) {
     if (!active) {
+      await platform(m);
       assert.equal(
         await docker([
           "volume",
@@ -187,20 +392,45 @@ export function machine({
         ]),
         "",
       );
-      return;
+      return [];
     }
-    await live(active);
-    await exec("db", "ndv-db", "ready");
-    await checkImages(docker, active);
-    await configure(active);
-    assert.ok((await maintenance("verify")).ready);
+    if (!rollback) {
+      await ownership(active);
+      await platform(m);
+      await live(active);
+      await exec("db", "ndv-db", "ready");
+      await checkImages(docker, active);
+      await media(active);
+      await readback(await options(), await hydrate(dir, active));
+      return [];
+    }
+    const stats = await recoverable(m, active);
+    const force = ["api", "web", "caddy"].filter(
+      (r) => stats[r].health !== "healthy",
+    );
+    if (!force.includes("api") && !(await safe(apiCheck))) force.push("api");
+    const website = await safe(async () =>
+      readback(await options(), await hydrate(dir, active), 1),
+    );
+    if (!website && !force.includes("web")) force.push("web");
+    if (!website && stats.web.health === "healthy" && !force.includes("caddy"))
+      force.push("caddy");
+    if (
+      !(await safe(() => checkImages(docker, active))) &&
+      !force.includes("web")
+    )
+      force.push("web");
+    return force;
   }
+
   async function load(m, path) {
     await verifyArchive(path, m);
+    await storeIndex(dir, m, path);
     await docker(["image", "load", "-i", path], discard);
     await checkImages(docker, m);
   }
   async function stage(m, old, change) {
+    m = await hydrate(dir, m);
     await configure(m);
     await checkState(m, !old);
     assert.equal(
@@ -244,9 +474,15 @@ export function machine({
  node -e 'let n=0;setInterval(async()=>{if(++n>80)process.exit(1);try{const r=await fetch("http://127.0.0.1:3000/health/ready");if(r.ok)process.exit(0)}catch{}},250)'`,
       );
   }
-  async function switchTo(m, old, change) {
+  async function switchTo(m, old, change, force = []) {
     let fallback;
-    if (old && old.publication === m.publication && change.includes("web")) {
+    if (
+      old &&
+      !force.length &&
+      old.publication === m.publication &&
+      change.includes("web") &&
+      (await safe(() => checkImages(docker, old)))
+    ) {
       fallback = await mkdtemp(dir + "/adjacent-");
       // Only the two hashed namespaces reachable through NDV-041 nginx.
       await docker([
@@ -266,13 +502,36 @@ export function machine({
         "cp -R /srv/assets /srv/social /out/ && chmod 755 /out",
       ]);
     }
-    await configure(m, fallback);
+    await configure(m, fallback, true);
     await checkState(m, !old);
     // Compose can stop dependents together before waiting for API readiness.
     // Keep serving the old site throughout unrelated service health checks.
-    for (const role of change) await up(role);
+    for (const role of change)
+      await up(...(force.includes(role) ? ["--force-recreate"] : []), role);
+    await cleanup();
+  }
+  async function cleanup() {
+    const ids = await docker(["ps", "-aq"]);
+    const mounted = ids
+      ? (
+          await docker([
+            "inspect",
+            "--format",
+            "{{range .Mounts}}{{println .Source}}{{end}}",
+            ...ids.split(/\s+/),
+          ])
+        ).split("\n")
+      : [];
+    for (const item of await readdir(dir, { withFileTypes: true })) {
+      if (!item.isDirectory() || !/^adjacent-[a-zA-Z0-9]{6}$/.test(item.name))
+        continue;
+      const path = dir + "/" + item.name;
+      if (!mounted.some((p) => p === path || p.startsWith(path + "/")))
+        await rm(path, { recursive: true });
+    }
   }
   async function verify(m) {
+    m = await hydrate(dir, m);
     await live(m);
     await readback(await options(), m);
     await browser(m.sha, selected(m));
@@ -291,6 +550,10 @@ export function machine({
     generation,
     journal,
     preflight,
+    diagnose,
+    userData,
+    recoverable,
+    cleanup,
     current,
     load,
     canRestore,

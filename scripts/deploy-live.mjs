@@ -1,8 +1,19 @@
+import { pathToFileURL } from "node:url";
+import {
+  transfer,
+  maxArchive,
+  maxIndex,
+  maxManifest,
+  finiteJSON,
+  checkManifest,
+  storeIndex,
+  readIndex,
+} from "./deploy-index.mjs";
+import { createReadStream } from "node:fs";
+import { verifyArchive } from "./deploy-release.mjs";
 // Installed and reviewed by the operator. Never check out a caller-supplied tree on the host.
 import assert from "node:assert/strict";
-import { createWriteStream } from "node:fs";
 import { readFile, mkdtemp, rm, stat } from "node:fs/promises";
-import { pipeline } from "node:stream/promises";
 import {
   engine,
   fileHash,
@@ -19,28 +30,42 @@ const dir = "/var/lib/ndv/releases";
 const secrets = "/etc/ndv/db";
 const read = async (file) =>
   (await readFile("/etc/ndv/" + file, "utf8")).trim();
-async function receive(get, target, tmp) {
+export async function receive(get, target, tmp) {
   const a = await gate(get, target);
   assert.ok(a && a.size > 0 && a.size < 2 ** 31);
   await capacity(tmp, 2 * a.size + 1024 ** 3);
   const zip = tmp + "/release.zip";
-  await pipeline(
+  await transfer(
     await get("actions/artifacts/" + a.id + "/zip", true),
-    createWriteStream(zip, { flags: "wx" }),
+    zip,
+    maxArchive,
+    a.size,
   );
-  assert.equal((await stat(zip)).size, a.size);
   assert.equal("sha256:" + (await fileHash(zip)), a.digest);
-  const release = JSON.parse(
-    await command("unzip", ["-p", zip, "release.json"]),
-  );
+  return unpack(zip, tmp, target, a.build);
+}
+export async function unpack(zip, tmp, target, build) {
+  const names = await command("unzip", ["-Z1", zip]);
+  assert.deepEqual(names.split("\n").sort(), [
+    "images.tar.gz",
+    "release.json",
+    "site.index",
+  ]);
+  const extract = (name, limit, exact) =>
+    command("unzip", ["-p", zip, name], {
+      consume: (s) => transfer(s, tmp + "/" + name, limit, exact),
+    });
+  await extract("release.json", maxManifest);
+  const release = checkManifest(await finiteJSON(tmp + "/release.json"));
   assert.equal(release.sha, target);
-  assert.equal(release.build, String(a.build));
+  assert.equal(release.build, String(build));
   assert.deepEqual(release.archive.roles, roles);
   assert.equal(release.config, await configVersion());
   const path = tmp + "/images.tar.gz";
-  await command("unzip", ["-p", zip, "images.tar.gz"], {
-    consume: (s) => pipeline(s, createWriteStream(path, { flags: "wx" })),
-  });
+  await extract("site.index", maxIndex, release.site.bytes);
+  await readIndex(createReadStream(tmp + "/site.index"), release.site);
+  await extract("images.tar.gz", maxArchive, release.archive.bytes);
+  await verifyArchive(path, release);
   return { release, path };
 }
 async function main() {
@@ -97,8 +122,9 @@ async function main() {
       if (adopt) {
         // Root-only commissioning of a previously provisioned and independently verified stack.
         assert.ok(!state.active && !state.pending);
-        const { release } = await receive(get, req.target, tmp);
+        const { release, path } = await receive(get, req.target, tmp);
         await checkImages(docker, release);
+        await storeIndex(dir, release, path);
         release.mediaUUID = await host.binding();
         release.generation = await host.generation();
         await host.verify(release);
@@ -129,13 +155,14 @@ async function main() {
     }
   });
 }
-main()
-  .then((result) => console.log(JSON.stringify(result)))
-  .catch((error) => {
-    const frame = error.stack
-      .split("\n")
-      .find((x) => x.includes("/scripts/deploy-"))
-      ?.match(/deploy-[\w-]+\.mjs:\d+/)?.[0];
-    console.error("Deployment blocked", frame ?? "preflight");
-    process.exitCode = 1;
-  });
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)
+  main()
+    .then((result) => console.log(JSON.stringify(result)))
+    .catch((error) => {
+      const frame = error.stack
+        .split("\n")
+        .find((x) => x.includes("/scripts/deploy-"))
+        ?.match(/deploy-[\w-]+\.mjs:\d+/)?.[0];
+      console.error("Deployment blocked", frame ?? "preflight");
+      process.exitCode = 1;
+    });

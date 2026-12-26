@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { client } from "./edge-http.mjs";
-import { fingerprint } from "./deploy-release.mjs";
+
 import { setTimeout as delay } from "node:timers/promises";
 export const selected = (m) =>
   Object.keys(m.site.files)
     .find((k) => k.startsWith("wallpapers/") && k.endsWith("/index.html"))
     .slice(0, -10);
-export async function ready(opts, sha) {
+export async function ready(opts, sha, attempts = 40) {
   const get = client(opts);
-  for (let n = 0; n < 40; n++) {
+  for (let n = 0; n < attempts; n++) {
     try {
       const r = await get("/revision.json", { keep: true });
       if (r.status === 200 && JSON.parse(r.text).revision === sha) return get;
@@ -17,12 +17,11 @@ export async function ready(opts, sha) {
   }
   throw Error("HTTPS revision unavailable");
 }
-export async function readback(opts, m) {
-  const get = await ready(opts, m.sha);
+export async function readback(opts, m, attempts) {
+  const get = await ready(opts, m.sha, attempts);
   const site = "https://ndverse.net/";
   const urls = [];
-  const { files, sha256 } = m.site;
-  assert.equal(fingerprint(files), sha256);
+  const { files } = m.site;
   for (const [key, digest] of Object.entries(files)) {
     const path = key.replace(/(^|\/)index\.html$/, "$1");
     const r = await get("/" + path, { keep: key.endsWith(".html") });
@@ -43,7 +42,8 @@ export async function readback(opts, m) {
     );
     assert.ok(r.text.includes('name="twitter:image" content="' + image + '"'));
   }
-  const xml = (await get("/sitemap.xml", { keep: true })).text;
+  const xml = (await get("/sitemap.xml", { keep: true, limit: 32 * 1024 ** 2 }))
+    .text;
   assert.deepEqual(
     [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((x) => x[1]).sort(),
     urls.sort(),
