@@ -57,7 +57,6 @@ export function client(opts) {
             elapsed: performance.now() - started,
             ttfb,
             tls,
-            reused: req.reusedSocket,
             digest: hash?.digest("hex"),
             text: Buffer.concat(chunks).toString(),
           }),
@@ -65,7 +64,7 @@ export function client(opts) {
       });
       req.on("socket", (socket) => {
         onSocket?.(socket);
-        if (req.reusedSocket) return;
+        if (!socket.connecting) return;
         socket.once("connect", () => {
           tcp = performance.now();
         });

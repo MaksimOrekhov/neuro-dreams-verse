@@ -108,6 +108,7 @@ export async function benchmark(opts, plan, exec) {
           const parallel = (work) =>
             Promise.all(Array.from({ length: clients }, work));
           const rounds = Math.max(4, Math.ceil(100 / clients));
+          const warmed = new Set();
           const samples = [],
             sockets = new Set();
           let errors = 0,
@@ -115,7 +116,15 @@ export async function benchmark(opts, plan, exec) {
           try {
             if (!cold)
               await parallel(async () =>
-                assert.equal((await request(path, data)).status, expected),
+                assert.equal(
+                  (
+                    await request(path, {
+                      ...data,
+                      onSocket: (s) => warmed.add(s),
+                    })
+                  ).status,
+                  expected,
+                ),
               );
             const start = await snapshot();
             const then = performance.now();
@@ -137,7 +146,10 @@ export async function benchmark(opts, plan, exec) {
             });
             const seconds = (performance.now() - then) / 1000;
             const end = await snapshot();
-            const reused = samples.filter((r) => r.reused).length;
+            // Node can hand a busy socket straight to a queued request without
+            // setting reusedSocket. Compare the actual socket identities.
+            const fresh = [...sockets].filter((s) => !warmed.has(s)).length;
+            const reused = samples.length - fresh;
             const handshakes = samples.filter((r) => r.tls > 0);
             const record = [
               via,
@@ -161,8 +173,9 @@ export async function benchmark(opts, plan, exec) {
             lines.push(record.join(","));
             console.log("EDGE41", lines.at(-1));
             assert.equal(errors + timeouts, 0);
-            if (cold) assert.equal(handshakes.length, tls ? samples.length : 0);
-            else assert.equal(reused, samples.length);
+            assert.equal(sockets.size, cold ? samples.length : clients);
+            assert.equal(handshakes.length, cold && tls ? samples.length : 0);
+            assert.equal(reused, cold ? 0 : samples.length);
           } finally {
             if (agent) agent.destroy();
           }

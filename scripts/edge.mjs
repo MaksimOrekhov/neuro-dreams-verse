@@ -329,8 +329,8 @@ async function integration(first) {
   await up("web");
   assert.equal((await request("/")).status, 200);
   await forwarded(request);
-  await browser(second.opts.ca);
   await release(request);
+  await browser(second.opts.ca);
 }
 // Observe request headers inside nginx only during this disposable probe.
 async function forwarded(request) {

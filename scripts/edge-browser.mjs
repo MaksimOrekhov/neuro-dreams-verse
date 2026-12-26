@@ -30,20 +30,33 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
     const profile = "/tmp/profile-" + engine + width;
     if (engine === "firefox") trust(profile);
     log("TLS");
+    const violations = [];
     await checkWeb(base, plan, "baseline", "app/public", {
+      firefox: engine === "firefox",
       launch: () =>
         engines[engine].launchPersistentContext(profile, {
+          acceptDownloads: true,
           viewport: { width, height: 900 },
           hasTouch: width === 390,
           ...(engine === "firefox"
-            ? { firefoxUserPrefs: { "network.trr.mode": 5 } }
+            ? {
+                firefoxUserPrefs: {
+                  "network.trr.mode": 5,
+                  "browser.helperApps.neverAsk.saveToDisk":
+                    "image/webp,image/jpeg",
+                },
+              }
             : { isMobile: width === 390 }),
         }),
       prepare: async (page) => {
-        const violations = [];
-        await page.exposeFunction("recordCsp", (directive) =>
-          violations.push(directive),
-        );
+        page.on("popup", () => log("popup"));
+        page.on("download", () => log("download"));
+        page.on("pageerror", (e) => log("pageerror " + e.name));
+        page.on("requestfailed", (r) => log("failed " + r.resourceType()));
+        await page.exposeFunction("recordCsp", (directive) => {
+          violations.push(directive);
+          log("csp " + directive);
+        });
         await page.addInitScript(() =>
           document.addEventListener("securitypolicyviolation", (e) =>
             window.recordCsp(e.effectiveDirective),
@@ -86,6 +99,7 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
         log("downloads");
       },
     });
+    assert.deepEqual(violations, []);
     log("passed");
   }
 }

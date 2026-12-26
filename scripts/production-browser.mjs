@@ -15,7 +15,7 @@ export async function checkWeb(
   { works, editions, paths, pages, selected },
   tag,
   root = "app/public",
-  { launch = () => chromium.launch(), prepare } = {},
+  { launch = () => chromium.launch(), prepare, firefox = false } = {},
 ) {
   const site = "https://ndverse.net/";
   const get = async (path) => {
@@ -84,9 +84,20 @@ export async function checkWeb(
       if (!r.ok() && r.status() >= 400) errors.push(r.status());
     });
     if (prepare) await prepare(page);
-    await page.route("**/*", (route) =>
-      route.request().url().startsWith(base) ? route.continue() : route.abort(),
-    );
+    if (prepare) {
+      // The isolated HTTPS client only has an internal bridge. Preserve
+      // actual HTTP cache, blob downloads and native browser network behavior.
+      page.on("request", (r) => {
+        if (/^https?:/.test(r.url()) && !r.url().startsWith(base))
+          errors.push("external");
+      });
+    } else {
+      await page.route("**/*", (route) =>
+        route.request().url().startsWith(base)
+          ? route.continue()
+          : route.abort(),
+      );
+    }
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "share", {
         value: (data) => sessionStorage.setItem("shared", data.url),
@@ -109,15 +120,30 @@ export async function checkWeb(
         [site + path, site + path],
       );
       if (!work) continue;
+      const downloads = [
+        page
+          .waitForEvent("download")
+          .then(async (file) => readFile(await file.path())),
+      ];
+      // As in the gallery WebP test, Firefox can open the saved file in
+      // a tab. Both paths must return the actual byte-identical download.
+      if (firefox)
+        downloads.push(
+          page.waitForEvent("popup").then(async (tab) => {
+            await tab.waitForURL(
+              (u) => u.protocol === "file:" && u.pathname.endsWith(".webp"),
+            );
+            const bytes = await readFile(new URL(tab.url()));
+            await tab.close();
+            await page.bringToFront();
+            return bytes;
+          }),
+        );
       const [file] = await Promise.all([
-        page.waitForEvent("download"),
+        Promise.race(downloads),
         page.locator("button.download").click(),
       ]);
-      assert.ok(
-        (await readFile(await file.path())).equals(
-          await original(work.variants.download, root),
-        ),
-      );
+      assert.ok(file.equals(await original(work.variants.download, root)));
       await button("Preview").press("Enter");
       const [jpg] = await Promise.all([
         page.waitForEvent("download"),
