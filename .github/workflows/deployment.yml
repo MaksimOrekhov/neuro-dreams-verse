@@ -11,36 +11,6 @@ concurrency:
   group: deployment-verification-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  reproduce:
-    if: github.head_ref == 'feature/ndv-042-vps-deployment'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/browsers
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 78953981407d801d4f1abce1ab67bf41f4bdbfb1
-          path: .local/baseline
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: '22.22.0'
-      - run: |
-          cp scripts/deploy-lab.mjs scripts/deploy-race.test.mjs .local/baseline/scripts/
-          cd .local/baseline
-          export GITHUB_SHA=$(git rev-parse HEAD)
-          test "$GITHUB_SHA" = 78953981407d801d4f1abce1ab67bf41f4bdbfb1
-          git diff --exit-code -- scripts/deploy-state.mjs scripts/deploy-host.mjs server
-          node --test scripts/deploy-race.test.mjs
-          node --experimental-strip-types scripts/deploy-build.mjs
-          sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends libnss3-tools
-          (cd app && npm ci --no-fund --ignore-scripts && npm exec -- playwright install --only-shell chromium)
-          node --experimental-strip-types scripts/deploy-lab.mjs 96
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -72,7 +42,7 @@ jobs:
       matrix:
         clients: [1, 10, 25, 50]
         trial: [1, 2, 3]
-        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/ndv-042-vps-deployment') && '[{"clients":0,"trial":1},{"clients":98,"trial":1},{"clients":99,"trial":1},{"clients":97,"trial":1}]' || '[{"clients":0,"trial":1},{"clients":98,"trial":1}]') }}
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/ndv-042-vps-deployment') && '[{"clients":0,"trial":1},{"clients":98,"trial":1},{"clients":99,"trial":1},{"clients":97,"trial":1},{"clients":96,"trial":1}]' || '[{"clients":0,"trial":1},{"clients":98,"trial":1}]') }}
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/browsers
     steps:

@@ -1,3 +1,4 @@
+import { libraryGuard } from "./deploy-integrity.mjs";
 import { client } from "./edge-http.mjs";
 import { hydrate, storeIndex } from "./deploy-index.mjs";
 import { plan } from "./deploy-state.mjs";
@@ -592,6 +593,7 @@ export function machine({
     ownership,
     diagnose,
     userData,
+    guard: libraryGuard(dir, docker, name("db")),
     recoverable,
     cleanup,
     current,

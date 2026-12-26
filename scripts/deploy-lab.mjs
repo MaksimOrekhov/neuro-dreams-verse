@@ -1112,46 +1112,48 @@ async function reproduce() {
  })().catch(()=>console.log(JSON.stringify({step,code})))`,
       ),
     );
-  for (let i = 1; i <= 3; i++) {
-    const start = ms();
-    await assert.rejects(
-      op(back, {
-        event: async (phase) => {
-          if (phase === "switch" && i === 1) {
-            checkpoint = (await readState(dir)).pending.users;
-            assert.ok(checkpoint);
-            console.log("R3_INTENT", ms());
-            const write = await api();
-            console.log("R3_SAVE", write, ms());
-            assert.equal(write.http, 200);
-          }
-        },
-      }),
-      /Data verification failed/,
-    );
-    const { pending } = await readState(dir);
-    assert.equal(pending.phase, "repair");
-    assert.equal(pending.users, checkpoint);
-    assert.notEqual(await host.userData(), checkpoint);
-    assert.equal(
-      await sql(
-        "select count(*) from library_receipts r join login_identities l on l.user_id=r.owner where subject='review' and r.revision=1",
-      ),
-      "1",
-    );
-    console.log(
-      "R3_REPRO",
-      JSON.stringify({
-        attempt: i,
-        start,
-        end: ms(),
-        error: "Data verification failed",
-        pending: pending.phase,
-        stale: true,
-        receipts: 1,
-      }),
-    );
-  }
+
+  const result = await op(back, {
+    event: async (phase) => {
+      if (phase === "switch") {
+        checkpoint = (await readState(dir)).pending.users;
+        assert.equal(checkpoint.version, 1);
+        console.log("R3_INTENT", ms());
+        const write = await api();
+        assert.equal(write.http, 200);
+        console.log("R3_SAVE", write, ms());
+      }
+    },
+  });
+  assert.equal(result, "committed");
+  assert.equal(await op(back), "unchanged");
+  assert.equal(
+    await sql(
+      "select count(*) from library_receipts r join login_identities l on l.user_id=r.owner where subject='review' and r.revision=1",
+    ),
+    "1",
+  );
+  console.log("R3_FIXED", ms());
+  await op(b);
+  await compose(["stop", "web"]);
+  const q =
+    " where owner=(select user_id from login_identities where subject='review')";
+  await assert.rejects(
+    op(back, {
+      event: async (phase) => {
+        if (phase === "switched")
+          await sql("update saved_works set rank=rank+1" + q);
+      },
+    }),
+    /integrity/,
+  );
+  const broken = (await readState(dir)).pending;
+  assert.equal(broken.phase, "repair");
+  await assert.rejects(op(back), /integrity/);
+  assert.deepEqual((await readState(dir)).pending.users, broken.users);
+  await sql("update saved_works set rank=rank-1" + q);
+  assert.equal(await op(back), "recovered");
+  console.log("R3_CORRUPTION blocked, proof unchanged, recovered");
 }
 try {
   await setup();

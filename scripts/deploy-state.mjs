@@ -136,6 +136,15 @@ export async function transition(host, request) {
     const { active, pending, previous } = state;
     const { mode, expected, target, metrics = {} } = request;
     const started = performance.now();
+    const guard = async (proof) => {
+      const t = performance.now();
+      try {
+        return await host.guard(proof);
+      } finally {
+        metrics.guardMs =
+          (metrics.guardMs ?? 0) + Math.round(performance.now() - t);
+      }
+    };
     const save = async (phase, sha) => {
       state.history.push({
         phase,
@@ -195,6 +204,7 @@ export async function transition(host, request) {
         );
         plan(active, candidate, true);
         await host.recoverable(candidate, active);
+        await resumeGuard(pending);
         await host.stage(candidate, active, change);
         await publish();
         return "recovered";
@@ -214,18 +224,31 @@ export async function transition(host, request) {
       await host.stage(candidate, active, change);
       return publish();
     }
+    async function resumeGuard(p) {
+      if (p.users?.version === 1) return guard(p.users);
+      // Old R2 records have no per-entity evidence. Never rebase a mismatched aggregate.
+      if (p.users !== undefined) {
+        if (typeof p.users !== "string" || p.users !== (await host.userData()))
+          throw Error("Legacy reconciliation required");
+      } else if (p.mode === "rollback")
+        throw Error("Missing rollback checkpoint");
+      p.users = await guard();
+      await save("upgraded", p.candidate.sha);
+    }
     async function restore() {
       const p = state.pending;
       assert.ok(active && !p.migration, "Operator recovery required");
       p.phase = "restore";
       await save("restore", active.sha);
       await host.recoverable(active, p.candidate);
+      await resumeGuard(p);
       await host.stage(active, p.candidate, p.change);
       metrics.preflightMs = Math.round(performance.now() - started);
       const switchStart = performance.now();
       await host.switchTo(active, p.candidate, p.change, [], true);
       metrics.switchMs = Math.round(performance.now() - switchStart);
       await host.verify(active);
+      await guard(p.users);
       state.pending = null;
       await save("restored", active.sha);
     }
@@ -248,12 +271,7 @@ export async function transition(host, request) {
         await host.verify(candidate, () => {
           metrics.readyMs = Math.round(performance.now() - started);
         });
-        if (p.users)
-          assert.equal(
-            await host.userData(),
-            p.users,
-            "Data verification failed",
-          );
+        if (p.users) await guard(p.users);
       } catch (error) {
         if (error instanceof Interrupted) throw error;
         await save("failed", candidate.sha);
@@ -327,7 +345,7 @@ export async function transition(host, request) {
       force,
       phase: "migrate",
     };
-    if (rollback) intent.users = await host.userData();
+    if (active && !migration) intent.users = await guard();
     if (migration) {
       if (!first) await host.drill(active);
       state.pending = intent;

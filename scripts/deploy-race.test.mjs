@@ -59,6 +59,10 @@ test("R3 Save committed between intent and verification", async (t) => {
     recoverable: ok,
     verify: ok,
     userData: async () => revision,
+    guard: async (p) => {
+      if (p) assert.equal(p.digest, "0");
+      else return { version: 1, digest: revision };
+    },
     event: async (phase) => {
       if (phase === "switch") revision = "1";
     },
@@ -68,16 +72,56 @@ test("R3 Save committed between intent and verification", async (t) => {
     target: previous.sha,
     expected: active.sha,
   };
-  for (let i = 1; i <= 3; i++) {
-    await assert.rejects(transition(host, request), /Data verification failed/);
-    const { pending } = await readState(dir);
-    assert.equal(pending.phase, "repair");
-    assert.equal(pending.users, "0");
-    assert.equal(revision, "1");
-    console.log(
-      "R3_UNIT",
-      i,
-      "Data verification failed, repair, intent=0, actual=1",
-    );
+
+  assert.equal(await transition(host, request), "committed");
+  assert.equal(revision, "1");
+  assert.equal((await readState(dir)).pending, null);
+  assert.equal(await transition(host, request), "unchanged");
+  const pending = {
+    candidate: { ...previous, previous: active.sha },
+    change: ["web"],
+    force: ["web"],
+    mode: "rollback",
+    phase: "repair",
+    users: "0",
+  };
+  await persist(dir, "state.json", { active, previous, pending, history: [] });
+  await assert.rejects(transition(host, request), /Legacy reconciliation/);
+  assert.equal((await readState(dir)).pending.users, "0");
+  revision = "0";
+  assert.equal(await transition(host, request), "recovered");
+});
+test("protect immutable receipt, generation and unchanged entity even if another key advances", async (t) => {
+  const { compareProof } = await import("./deploy-integrity.mjs");
+  const dir = await fs.mkdtemp(join(tmpdir(), "proof-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const row = (k, id, clock, gen, val) =>
+    ["a".repeat(64), k, id.repeat(64), clock, gen, val.repeat(64), "t"].join(
+      "|",
+    ) + "\n";
+  const u = row(0, "1", 2, 3, "a"),
+    r = row(2, "2", 2, 0, "c"),
+    v = row(3, "3", 1, 0, "f");
+  const before = dir + "/a",
+    after = dir + "/b";
+  await fs.writeFile(before, u + r + v + "END\n");
+  for (const s of [
+    u + r,
+    u + v,
+    u + r + row(3, "3", 2, 0, "b"),
+    row(0, "1", 3, 2, "a") + r + v,
+    u + r.replace("cc", "ab") + v,
+    row(0, "1", 3, 3, "a") + r + v.replace("ff", "dd"),
+    u + r + v + v,
+  ]) {
+    await fs.writeFile(after, s + "END\n");
+    await assert.rejects(compareProof(before, after), /integrity/);
   }
+  await fs.writeFile(
+    after,
+    row(0, "1", 3, 4, "a") + r + row(3, "3", 3, 0, "b") + "END\n",
+  );
+  await compareProof(before, after);
+  await fs.writeFile(after, u + r + v);
+  await assert.rejects(compareProof(before, after), /integrity/);
 });
