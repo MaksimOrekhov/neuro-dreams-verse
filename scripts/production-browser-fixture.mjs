@@ -5,13 +5,19 @@ import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { checkWeb } from "./production-browser.mjs";
 import { planGallery } from "./production-catalog.mjs";
-import { fixture } from "./production-catalog-fixture.mjs";
+import { fixture, renameEdition } from "./production-catalog-fixture.mjs";
+import { scanSite } from "./production-archive.mjs";
 import { command } from "./production-command.mjs";
 
 const fromApp = createRequire(new URL("../app/package.json", import.meta.url));
 const sharp = fromApp("sharp");
 const { preview } = fromApp("vite");
 const entries = fixture(2, 5, "synthetic").reverse();
+renameEdition(entries[1], "winter-watchers", [
+  "holly-archers",
+  "holly-archer-returns",
+  "the-holly-archer",
+]);
 await mkdir("app/.e2e-local", { recursive: true });
 const cwd = await mkdtemp(resolve("app/.e2e-local/ndv40-"));
 const root = join(cwd, "public");
@@ -84,6 +90,11 @@ try {
     ["--experimental-strip-types", "static.mjs"],
     { cwd, env },
   );
+  await command("tar", ["--format", "ustar", "-cf", "-", "-C", "origin", "."], {
+    cwd,
+    consume: (stream) => scanSite(stream, { required: plan.required }),
+  });
+  console.log("Verified winter-watchers production build and streamed archive");
   const server = await preview({
     root: cwd,
     configFile: false,

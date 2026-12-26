@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { planGallery, projection } from "./production-catalog.mjs";
 import { manifest as demos } from "../app/src/content/manifest.ts";
 
-import { fixture } from "./production-catalog-fixture.mjs";
+import { fixture, renameEdition } from "./production-catalog-fixture.mjs";
 
 function verify(entries, n, m) {
   const { works, releases, pages, paths, selected, required } =
@@ -75,14 +75,15 @@ test("shared work is counted once even when reused as a cover", () => {
 test("retired editions are absent, empty and malformed sources fail closed", () => {
   const entries = fixture(2, 3);
   const retired = fixture(1, 1, "winter")[0];
-  retired.release.id = retired.release.slug = "winter-watch";
+  renameEdition(retired, "winter-watch", ["holly-archer"]);
   retired.release.number = 9;
   retired.release.cover = 999;
   retired.release.members = [999];
   retired.works[0].id = 999;
-  for (const v of Object.values(retired.works[0].variants))
-    v.url = v.url.replace("/winter-0/", "/winter-watch/");
   verify([retired, ...entries], 2, 3);
+  const republished = fixture(1, 1);
+  renameEdition(republished[0], "winter-watchers", ["holly-archer"]);
+  assert.throws(() => planGallery(republished));
   for (const invalid of [
     [],
     [retired],

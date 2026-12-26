@@ -5,6 +5,11 @@ import { scanSite } from "./production-archive.mjs";
 import { command, collect, Failed } from "./production-command.mjs";
 import { fixture, header } from "./production-archive-fixture.mjs";
 import { localDocker } from "./acceptance-docker.mjs";
+import {
+  fixture as catalog,
+  renameEdition,
+} from "./production-catalog-fixture.mjs";
+import { planGallery } from "./production-catalog.mjs";
 
 const end = Buffer.alloc(1024);
 const entry = (name, body, type = "0") => {
@@ -22,6 +27,121 @@ const chunks = (data, n) =>
   })();
 const asset = "assets/item-12345678.js";
 const token = "synthetic-" + "a".repeat(55);
+const hash = "0123456789abcdef";
+
+test("catalog, paths and text accept whole slugs sharing pilot substrings", async () => {
+  for (const slug of [
+    "winter-guardians",
+    "winter-watchers",
+    "winter-watch-returns",
+    "the-winter-watch",
+    "winter-watching",
+    "holly-archers",
+    "holly-archer-returns",
+    "the-holly-archer",
+    "holly-archer-v1-thumb",
+    "winter-watch-0123456789abcdef",
+    "the-holly-archer" + "-era".repeat(11),
+  ]) {
+    const entries = catalog(1, 1);
+    renameEdition(entries[0], slug, [slug]);
+    const { required, pages, paths, works } = planGallery(entries);
+    const cards = pages.map(
+      ({ path }) => "social/" + path.replaceAll("/", "-") + hash + ".jpg",
+    );
+    const refs = [
+      slug,
+      ...paths,
+      ...cards,
+      ...Object.values(works[0].variants).map((v) => v.url),
+    ];
+    const records = [];
+    for (const name of [...required, ...cards, asset]) {
+      const body = /\.(webp|jpg)$/.test(name)
+        ? Buffer.from([255, 0, 254])
+        : name.endsWith(".html")
+          ? refs.map((r) => '<a href="' + r + '">').join("")
+          : JSON.stringify(refs);
+      if (name.length > 100)
+        records.push(entry("././@LongLink", name + "\0", "L"));
+      records.push(entry(name.slice(0, 100), body));
+    }
+    // Single bytes make both sides of each apparent match chunk boundaries.
+    const stream = chunks(Buffer.concat([...records, end]), 1);
+    assert.equal(
+      await scanSite(stream, { required }),
+      required.length + cards.length + 1,
+      slug,
+    );
+  }
+});
+
+test("pilot pages, nested directories, variants and social cards stay excluded even if listed", async () => {
+  for (const name of [
+    "collections/winter-watch/index.html",
+    "wallpapers/holly-archer/index.html",
+    "releases/winter-watch/other-v1-download.webp",
+    "nested/holly-archer/index.html",
+    "nested/winter-watch/index.html",
+    "nested/holly-archer.webp",
+    ...["thumb", "preview", "download"].map(
+      (role) => "media/holly-archer-v1-" + role + ".webp",
+    ),
+    "releases/new/holly-archer-v27-download.webp",
+    "social/collections-winter-watch-" + hash + ".jpg",
+    "social/wallpapers-holly-archer-" + hash + ".jpg",
+    "assets/holly-archer-12345678.js",
+    "art0.webp",
+  ]) {
+    await assert.rejects(
+      scanSite([revision, entry(name, "content"), end], { required: [name] }),
+      /Forbidden static path/,
+      name,
+    );
+    for (const file of ["index.html", asset, "revision.json"]) {
+      const body = JSON.stringify({
+        url: "https://ndverse.net/" + name + "?v=2#link",
+      });
+      const bytes = Buffer.concat([
+        ...(file === "revision.json" ? [] : [revision]),
+        entry(file, body),
+        end,
+      ]);
+      await assert.rejects(
+        scanSite(chunks(bytes, 2), { required: [file] }),
+        /Forbidden marker/,
+        file + " " + name,
+      );
+    }
+  }
+  for (const slug of ["winter-watch", "holly-archer"])
+    await assert.rejects(
+      scanSite([revision, header("nested/" + slug + "/", 0, "5"), end]),
+      /Forbidden static path/,
+    );
+});
+
+test("only the JS exclusion comparison can mention the exact pilot ID", async () => {
+  const guard = 'e.filter(({release:t})=>t.id!=="winter-watch")';
+  const js = (body) =>
+    chunks(Buffer.concat([revision, entry(asset, body), end]), 1);
+  assert.equal(
+    await scanSite(js(guard + " ".repeat(200) + '"smart0.webp /api/v10"')),
+    2,
+  );
+  for (const ref of [
+    '"winter-watch"',
+    'r.id==="winter-watch"',
+    'r.id!=="holly-archer"',
+    '"#/collections/winter-watch"',
+    '"#/wallpapers?art=holly-archer"',
+  ])
+    await assert.rejects(scanSite(js(guard + ";" + ref)), /Forbidden marker/);
+  await assert.rejects(
+    scanSite([entry("revision.json", guard), end]),
+    /Forbidden marker/,
+  );
+});
 
 test("real child stdout above 16 MiB and mixed binary/text", async () => {
   const source = fileURLToPath(
@@ -64,6 +184,10 @@ test("forbidden signatures at start, middle, end and across every split", async 
     "APPROVE-TEST-",
     "art0.webp",
     "holly-archer",
+    "winter-watch",
+    "holly-archer-v1-preview.webp",
+    "wallpapers-holly-archer-" + hash + ".jpg",
+    "collections-winter-watch-" + hash + ".jpg",
     "sourceMappingURL=",
   ]) {
     for (const offset of [0, 511, 8192]) {

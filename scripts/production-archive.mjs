@@ -1,3 +1,5 @@
+import { forbiddenReference, textScanner } from "./production-exclusions.mjs";
+
 // Keep only enough bytes to detect matches spanning any number of chunks.
 export function rejectMatches(strings) {
   const needles = strings.map((value) => Buffer.from(value));
@@ -23,14 +25,6 @@ export function rejectMatches(strings) {
 }
 
 const zero = Buffer.alloc(512);
-const textMarkers = [
-  "PGPASSWORD",
-  "APPROVE-TEST-",
-  "/api/v1",
-  "art0.webp",
-  "holly-archer",
-  "sourceMappingURL=",
-];
 function valid(condition) {
   if (!condition) throw Error("Invalid or incomplete static archive");
 }
@@ -74,8 +68,8 @@ function checkName(path, directory, required, missing, tokens) {
   );
   if (
     tokens.some((t) => name.includes(t)) ||
-    textMarkers.some((t) => name.includes(t)) ||
-    /^(?:audit|design-system|test|tests|src|private|node_modules)(?:\/|$)|\.map$|art0\.webp|holly-archer|winter-watch/i.test(
+    forbiddenReference("\0" + name + "\0") ||
+    /^(?:audit|design-system|test|tests|src|private|node_modules)(?:\/|$)|\.map$/i.test(
       name,
     )
   )
@@ -84,7 +78,7 @@ function checkName(path, directory, required, missing, tokens) {
   if (required.has(name)) valid(missing.delete(name));
   else
     valid(
-      /^assets\/[\w.-]+-[\w-]{8}\.(css|js|woff2)$|^social\/[a-z0-9-]+\.jpg$/.test(
+      /^assets\/[\w.-]+-[\w-]{8}\.(css|js|woff2)$|^social\/(collections|wallpapers)-[a-z0-9-]+-[a-f0-9]{16}\.jpg$/.test(
         name,
       ),
     );
@@ -113,7 +107,7 @@ export async function scanSite(stream, { required = [], tokens = [] } = {}) {
         const n = Math.min(remaining, chunk.length - offset);
         const part = chunk.subarray(offset, offset + n);
         if (longBytes) part.copy(longBytes, longBytes.length - remaining);
-        else scanText?.(part);
+        else scanText?.(part, n === remaining);
         remaining -= n;
         offset += n;
         if (!remaining && longBytes) {
@@ -154,7 +148,8 @@ export async function scanSite(stream, { required = [], tokens = [] } = {}) {
           count++;
           if (files.has(path.replace(/^\.\//, ""))) valid(size > 0);
         }
-        scanText = directory || binary ? undefined : rejectMatches(textMarkers);
+        scanText =
+          directory || binary ? undefined : textScanner(path.endsWith(".js"));
       }
     }
   }

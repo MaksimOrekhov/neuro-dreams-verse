@@ -3,12 +3,13 @@ import { validateEditorial } from "../app/src/content/editorial.ts";
 import { validateManifest } from "../app/src/content/schema.ts";
 import { publicCatalog } from "../app/src/content/publicCatalog.ts";
 import { wallpaperPath, collectionPath } from "../app/src/publicLinks.ts";
+import { retiredRelease, retiredWork } from "./production-exclusions.mjs";
 
 // Check the projection against the publication ledger, independently of the
 // sample manifest. A shared work belongs to its first edition exactly once.
 export function planGallery(history) {
   validateEditorial(history);
-  const editions = history.filter((e) => e.release.id !== "winter-watch");
+  const editions = history.filter((e) => e.release.id !== retiredRelease);
   const gallery = publicCatalog(history);
   validateManifest(gallery);
   assert.deepEqual(
@@ -22,11 +23,11 @@ export function planGallery(history) {
   const { works, releases } = gallery;
   const retired = new Set(
     history
-      .filter((e) => e.release.id === "winter-watch")
+      .filter((e) => e.release.id === retiredRelease)
       .flatMap((e) => e.works.map((w) => w.id)),
   );
   for (const w of works) {
-    assert.ok(!retired.has(w.id) && w.slug !== "holly-archer");
+    assert.ok(!retired.has(w.id) && w.slug !== retiredWork);
     for (const file of Object.values(w.variants))
       assert.ok(file.url.startsWith("./releases/"));
   }

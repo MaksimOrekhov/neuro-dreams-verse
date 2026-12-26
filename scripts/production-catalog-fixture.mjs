@@ -1,3 +1,14 @@
+export function renameEdition(entry, slug, workSlugs) {
+  entry.release.id = entry.release.slug = slug;
+  entry.release.title = "Collection " + slug;
+  for (const [i, work] of entry.works.entries()) {
+    work.slug = workSlugs[i];
+    work.title = "Illustration " + work.slug;
+    for (const [role, variant] of Object.entries(work.variants))
+      variant.url = `./releases/${slug}/${work.slug}-v${variant.version}-${role}.webp`;
+  }
+}
+
 export function fixture(count, total, prefix = "edition") {
   let index = 0;
   return Array.from({ length: count }, (_, i) => {

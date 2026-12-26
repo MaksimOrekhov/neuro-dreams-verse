@@ -222,11 +222,32 @@ The publication ledger is the sole source of expected live entries. As in the ND
 
 The structural suite uses synthetic 1/1, 1/4, 2/5, 5/20 and 10/100 release/work counts. It covers order changes, renamed entries, sparse IDs through Number.MAX_SAFE_INTEGER, shared works, retired entries, empty and invalid catalogs. The additional Chromium test builds an isolated two-release edition with five generated works, reordered entries and a repeated membership. This is the smallest required multi-release case and exercises the original page-index error. Checking every synthetic route structurally avoids repeating hundreds of expensive browser exports. The real gallery has no browser sampling cap. Neither fixture writes to the tracked ledger. The build still validates the combined historical manifest, which reserves the demonstration IDs. The zero-ID test therefore runs at the projection boundary.
 
+### Retired identifiers in the static archive
+
+On `a3f714acc43f988d25030cdc27080e29e4c9182b` a synthetic two-work edition passed catalog validation with each of the seven new identifiers below. The old archive check treated substrings as retired slugs. Separate probes checked the page path with a neutral body and an isolated JSON slug.
+
+| Slug | Old path | Old JSON | Current path and JSON |
+|---|---|---|---|
+| winter-guardians | pass | pass | pass |
+| winter-watchers | blocked | pass | pass |
+| winter-watch-returns | blocked | pass | pass |
+| the-winter-watch | blocked | pass | pass |
+| winter-watching | blocked | pass | pass |
+| holly-archers | blocked | blocked | pass |
+| holly-archer-returns | blocked | blocked | pass |
+| the-holly-archer | blocked | blocked | pass |
+| winter-watch | blocked | pass | blocked |
+| holly-archer | blocked | blocked | blocked |
+
+The smoke catalog and archive share the retired identities in `scripts/production-exclusions.mjs`. The catalog assertion independently checks the application's `publicEditions` projection. Hyphens belong to the slug. The scanner recognizes complete identifiers, versioned WebP variants, Vite asset names and social cards with their 16-digit hexadecimal digest. The generated JavaScript includes the exclusion comparison `.id!=="winter-watch"`. Only that negative ID comparison is permitted in JS. URLs and serialized entries remain forbidden. A change to the bundler's comparison syntax or the generated filename formats may require adjusting this check.
+
+The isolated production build creates `winter-watchers` with three generated works alongside a second collection. System tar streams the resulting origin directly into the scanner before Chromium visits it. The regression fixtures include single-byte chunks, long paths, embedded references and the historical pages, WebP variants and social cards. Neither Docker nor the scanner needs a temporary archive file.
+
 ### Stream and cleanup audit
 
 The local Docker guard still owns every Docker invocation, including the streaming callback. It checks the endpoint, builder and daemon identity. The driver validates resource ownership before teardown. Its child wrapper drains both pipes, checks exit status, enforces a deadline and kills the Linux process group on interruption or scanner failure. Diagnostics omit raw streams. Only small control replies use a bounded 1 MiB collector. Build output, aggregate logs and image save go through a streaming canary scan. Migration diagnostics read a short tail. Image save no longer writes a temporary tar file. The separate development smoke uses synchronous Git inventory and short command replies, with no production archive on that path.
 
-The static reader accepts the uncompressed USTAR stream produced by the web container and bounded GNU long names. It checks header checksum, type, octal size, path, padding, two end blocks and the required inventory. It never extracts files. Memory depends on stream buffers, signatures and the expected catalog inventory. No list of arbitrary archive entries is accumulated. Only header fields are decoded. The longest signature minus one byte is retained across chunks. Text-only markers reset per file. Filename checks are independent of binary bytes. Secret canaries are checked even in binary files. Tar checksums cover headers only. Independent browser and API byte checks cover the work assets. Links, unsupported extensions and malformed or truncated streams fail closed.
+The static reader accepts the uncompressed USTAR stream produced by the web container and bounded GNU long names. It checks header checksum, type, octal size, path, padding, two end blocks and the required inventory. It never extracts files. Memory depends on stream buffers, signatures and the expected catalog inventory. No list of arbitrary archive entries is accumulated. The reader decodes header fields and scans text in windows of up to 64 KiB with 128 bytes of overlap for references and their boundaries. It resets text state per file. The raw secret scan retains the longest signature minus one byte across chunks. Filename checks are independent of binary bytes. Secret canaries are checked even in binary files. Tar checksums cover headers only. Independent browser and API byte checks cover the work assets. Links, unsupported extensions and malformed or truncated streams fail closed.
 
 ### Streaming benchmark
 
