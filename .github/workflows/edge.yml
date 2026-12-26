@@ -24,7 +24,7 @@ jobs:
       - run: node --experimental-strip-types scripts/edge.mjs ${{ matrix.suite }}
       - run: node scripts/edge-report.mjs
         if: matrix.suite == 'benchmark'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.suite == 'benchmark'
         with:
           name: edge-benchmark

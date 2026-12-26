@@ -145,10 +145,11 @@ Schedule a short outage and stop only the proxy with `edge stop caddy`. Locate b
 set -eu
 umask 077
 mountpoint -q "$VAULT"
+backup=$(mktemp -d "$VAULT/ndv-edge.XXXXXXXX")
 for v in ndv-production_certificates ndv-production_edgeconfig; do
   src=$(docker volume inspect --format '{{.Mountpoint}}' "$v")
   test -n "$src" && test -d "$src"
-  tar --numeric-owner -cpf "$VAULT/$v-$NDV_TAG.tar" -C "$src" .
+  tar --numeric-owner -cpf "$backup/$v-$NDV_TAG.tar" -C "$src" .
 done
 # Start the existing approved service after the copy
 edge start caddy
@@ -189,9 +190,9 @@ The steady limits including DB and API total **1.70 vCPU and 1952 MiB**. A singl
 
 ### Recorded runner sample
 
-[Ubuntu 24.04 job 160616973931](https://github.com/MaksimOrekhov/neuro-dreams-verse/actions/runs/51949173284/job/160616973931) at `243aba3938433d0d213e3fc63eda7c7626c7d5ea` · [168 trial rows](edge-results/benchmark.csv). Regenerate both charts with `node scripts/edge-report.mjs docs/backend/edge-results`. Each subsequent CI run publishes its own results.
+[Ubuntu 24.04 job 160620796863](https://github.com/MaksimOrekhov/neuro-dreams-verse/actions/runs/51950402716/job/160620796863) at `d3138b85a1833356420730ea80242441ff9b1cf9` · [168 trial rows](edge-results/benchmark.csv). Regenerate both charts with `node scripts/edge-report.mjs docs/backend/edge-results`. Each subsequent CI run publishes its own results.
 
-All 21,000 measured requests succeeded with zero timeouts. For one warm client median HTML p95 was 0.44 ms direct and 1.11 ms via Caddy. Cold HTTPS HTML p95 was 4.07 ms with a 1.57 ms handshake p95. At 50 clients the median p95 for HTML increased from 87.90 to 113.92 ms with HTTPS. Preview went from 108.32 to 294.60 ms. The original WebP went from 185.27 to 510.68 ms and throughput fell from 491 to 149 requests/s. The proxy's highest memory sample was 25.68 MiB, nginx's was 6.53 MiB. The highest interval CPU estimate for Caddy was 24.01% of a core, close to the 25% ceiling. Expect throttling on bursts, especially for images and new handshakes. Scheduler quotas and loopback variance can even invert small differences. Check real peak concurrency before adjusting caps.
+All 21,000 measured requests succeeded with zero timeouts. For one warm client median HTML p95 was 0.34 ms direct and 0.61 ms via HTTPS. Cold HTTPS HTML p95 was 2.59 ms with a 1.02 ms handshake p95. At 50 clients the median p95 for HTML increased from 8.50 to 84.52 ms with HTTPS. Preview went from 79.42 to 187.89 ms. The original WebP went from 93.31 to 297.34 ms and throughput fell from 970 to 285 requests/s. The proxy's highest memory sample was 25.58 MiB, nginx's was 4.34 MiB. Short-interval CPU estimates reached 26.25% of a core for Caddy around its 25% quota. Sampling boundaries and quota periods differ. Expect throttling on bursts, especially for images and new handshakes. The [earlier runner](https://github.com/MaksimOrekhov/neuro-dreams-verse/actions/runs/51949173284/job/160616973931) measured 511 ms p95 on the original download at 50 HTTPS clients. Check real peak concurrency before adjusting caps.
 
 ![Origin and HTTPS latency](edge-results/latency_p95_ms.svg)
 
