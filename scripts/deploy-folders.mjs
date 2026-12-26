@@ -15,7 +15,11 @@ export async function folderChecks(ctx) {
       u = v.users[0];
     const query = " from library_folders where folder_id='" + folderId + "'";
     const write = async (type, name) => {
-      const r = await v.write(u, { type, folderId, ...(name ? { name } : {}) });
+      const command =
+        type === "undo"
+          ? { type, target: u.last.request.operationId }
+          : { type, folderId, ...(name ? { name } : {}) };
+      const r = await v.write(u, command);
       assert.equal(r.status, 200);
       assert.equal(r.changed, true);
       console.log("R4_HTTP", type, r.status, "rev", r.revision);
@@ -35,14 +39,48 @@ export async function folderChecks(ctx) {
           "' order by entity",
       );
     const ledger = () => sql("select count(*) from library_receipts");
-    const before = [await clocks(), await ledger()];
-    assert.equal(await sql("delete" + query), "DELETE 1");
-    assert.equal(await sql("select count(*)" + query), "0");
-    assert.deepEqual([await clocks(), await ledger()], before);
-    await host.guard(proof);
-    console.log(
-      "R4_REPRO missing folder accepted with unchanged versions and receipts",
+    // Retain a copy only inside the disposable fixture. No edits to clocks or receipts.
+    const restore = await sql(
+      "select format('insert into library_folders(owner,folder_id,name,rank) values(%L,%L,%L,%L)',owner,folder_id,name,rank)" +
+        query,
     );
+    const reject = async () => {
+      await assert.rejects(host.guard(proof), /Library integrity failure/);
+    };
+    const missing = async () => {
+      const before = [await clocks(), await ledger()];
+      assert.equal(await sql("delete" + query), "DELETE 1");
+      assert.equal(await sql("select count(*)" + query), "0");
+      assert.deepEqual([await clocks(), await ledger()], before);
+      await reject();
+      await sql(restore);
+      await host.guard(proof);
+    };
+    await missing();
+    await write("renameFolder", "C");
+    await host.guard(proof);
+    await write("undo");
+    assert.equal(await sql("select name" + query), "B");
+    await missing();
+    await write("deleteFolder");
+    await host.guard(proof);
+    await sql(restore);
+    await reject();
+    await sql("delete" + query);
+    await write("undo");
+    await missing();
+    const ids = u.state.saved.slice(0, 2);
+    assert.ok(ids.length);
+    const add = await v.write(u, { type: "add", folderId, ids });
+    assert.equal(add.changed, true);
+    await write("renameFolder", "D");
+    await host.guard(proof);
+    await write("deleteFolder");
+    await host.guard(proof);
+    await write("undo");
+    await host.guard(proof);
+    await v.audit();
+    console.log("R4_PASS rename, deletion, Undo, missing and unexpected folders");
   } finally {
     await v.close();
   }

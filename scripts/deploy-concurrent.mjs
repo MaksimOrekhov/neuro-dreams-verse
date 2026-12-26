@@ -1,5 +1,6 @@
 // Linux CI only. Each sample has an independent DB, login population and deployment journal.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdir, readdir, stat, readFile, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { viewers } from "./deploy-viewers.mjs";
@@ -264,6 +265,24 @@ export async function concurrent(ctx) {
               await v.start();
             } else await delay(150);
             await v.marker();
+            if (!old && ["normal", "web", "interrupted"].includes(scenario)) {
+              // This account is reserved for the switch writer. Keep the
+              // independent client model and receipts in the final audit.
+              const u = v.users[5];
+              const folderId = randomUUID();
+              for (const command of [
+                { type: "createFolder", folderId, name: "First" + round },
+                { type: "renameFolder", folderId, name: "Next" + round },
+                { type: "deleteFolder", folderId },
+                { type: "undo" },
+              ]) {
+                if (command.type === "undo")
+                  command.target = u.last.request.operationId;
+                const row = await v.write(u, command);
+                assert.equal(row.changed, true);
+                win.folderEnd = row.end;
+              }
+            }
           };
           await Promise.all([
             host.switchTo(...args).then(() => (win.end = clock())),
@@ -465,6 +484,7 @@ export async function concurrent(ctx) {
       (r) => r.phase === "switch" || r.phase === "restore",
     );
     for (const w of windows) {
+      if (w.folderEnd !== undefined) assert.ok(w.folderEnd <= w.end);
       const entered = actual.filter((r) => r.t <= w.start).at(-1);
       assert.ok(entered);
       w.overlap = committed.filter(

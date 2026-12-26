@@ -44,6 +44,19 @@ with receipts as (
 ), recent as (
  select distinct on (owner,entity) owner,entity,revision,present
  from mutations order by owner,entity,revision desc
+), expected as (
+ -- Both rename and delete carry the previous folder in the inverse.
+ -- Only delete advances life at that revision. Resolve this after
+ -- selecting the latest mutation: life is not a historical clock.
+ select m.owner,m.entity,m.revision,
+ case when m.entity like 'f:%' then
+   case when life.revision <= m.revision then
+     coalesce(m.present,life.revision < m.revision)
+   end
+ else m.present end present
+ from recent m left join library_versions life
+ on m.entity like 'f:%' and life.owner=m.owner
+ and life.entity='life:'||substr(m.entity,3)
 ), checks as (
  select h.owner,'0' kind,'' entity,rev clock,generation gen,created_at::text val,
  rev=last_revision as valid from heads h
@@ -64,9 +77,9 @@ with receipts as (
  select owner,'3',entity,v.revision,0,coalesce(l.val,'deleted'),
  v.revision<=h.rev and
  (entity like 'life:%' or entity like 'contents:%' or
- (v.revision=m.revision and (m.present is null or m.present=(l.val is not null))))
+ (v.revision=m.revision and m.present=(l.val is not null)))
  from library_versions v full join live l using(owner,entity)
- full join recent m using(owner,entity) left join heads h using(owner)
+ full join expected m using(owner,entity) left join heads h using(owner)
 )
 select encode(sha256(convert_to(owner::text,'UTF8')),'hex') as account,kind,
  encode(sha256(convert_to(entity,'UTF8')),'hex') as token,clock,gen,
