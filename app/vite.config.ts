@@ -6,6 +6,8 @@ import editions from './src/content/published.json' with { type: 'json' }
 import type { Edition } from './src/content/live.ts'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { generate } from './scripts/pages.ts'
+import { site } from './src/publicLinks.ts'
 
 import { validateAssets } from './scripts/validateAssets.ts'
 import { live as manifest } from './src/content/live.ts'
@@ -14,6 +16,7 @@ const syncEnabled =
   process.env.NDV_IDENTITY === 'loopback' &&
   process.env.NDV_ACCOUNT_SYNC === '1' &&
   process.env.VITE_CATALOG_MODE === 'api'
+let publicSite = site
 export default defineConfig({
   resolve: syncEnabled
     ? {
@@ -45,6 +48,24 @@ export default defineConfig({
     : undefined,
   plugins: [
     vue(),
+    {
+      name: 'public-pages',
+      apply: (_, env) => env.command === 'build' && env.mode !== 'regression',
+      config(config) {
+        config.build!.rollupOptions!.input = [
+          'index.html',
+          'design-system/index.html',
+          'audit/index.html',
+          'landing.html',
+        ]
+      },
+      configResolved(config) {
+        publicSite = config.env.VITE_PUBLIC_SITE || site
+      },
+      async writeBundle(options) {
+        await generate(options.dir!, publicSite)
+      },
+    },
     {
       name: 'local-identity',
       configureServer(server) {

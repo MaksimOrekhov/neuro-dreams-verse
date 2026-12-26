@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { atmosphere } from '../atmosphere'
+import { canonical, wallpaperPath } from '../publicLinks'
 import { useMediaEvents } from '../snapshot'
 import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
 import {
@@ -189,7 +190,7 @@ function keys(e: KeyboardEvent) {
   e.preventDefault()
 }
 async function share() {
-  const url = new URL(props.sharePath ?? '#/wallpapers?art=' + props.item.slug, location.href)
+  const url = new URL(props.sharePath ?? canonical(wallpaperPath(props.item.slug)), location.href)
   try {
     await navigator.clipboard.writeText(url.href)
     message.value = 'Link copied'

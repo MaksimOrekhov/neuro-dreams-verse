@@ -12,6 +12,7 @@ export function publicCatalog(history: Edition[]): Manifest {
   const entries = publicEditions(history)
   const releases = entries.map(({ release }) => release)
   const newest = [...releases].reverse()
+  const featured = new Set<number>()
   return {
     version: 1,
     works: entries.flatMap(({ works }) => works),
@@ -24,6 +25,7 @@ export function publicCatalog(history: Edition[]): Manifest {
             release: id,
           })),
         )
+        .filter(({ work }) => !featured.has(work) && featured.add(work))
         .slice(0, 8),
       collections: newest.slice(0, 2).map((r) => r.id),
       latestCount: 4,

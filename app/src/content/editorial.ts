@@ -26,6 +26,7 @@ export function safeText(value: unknown) {
   )
 }
 export function validateEditorial(entries: Edition[]) {
+  const previous = new Set<number>()
   for (const entry of entries) {
     fields(entry, 'release works')
     const { release: r, works } = entry
@@ -36,10 +37,13 @@ export function validateEditorial(entries: Edition[]) {
       'Invalid release identity',
     )
     check(
-      JSON.stringify(r.members) === JSON.stringify(works.map((w) => w.id)),
+      Array.isArray(r.members) &&
+        JSON.stringify(r.members.filter((id) => !previous.has(id))) ===
+          JSON.stringify(works.map((w) => w.id)),
       'Unexpected work order',
     )
     for (const w of works) {
+      previous.add(w.id)
       fields(
         w,
         'id slug title alt theme publishedAt portrait landscape tags palette hair light tint variants',

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { live } from "../app/src/content/live.ts";
 import { publicEditions } from "../app/src/content/publicCatalog.ts";
 import history from "../app/src/content/published.json" with { type: "json" };
@@ -13,11 +14,40 @@ for (const work of live.works)
     copies.add(variant.url.replace(/^\.\//, ""));
 const generated = new Set([
   "index.html",
+  "sitemap.xml",
   "audit/index.html",
   "design-system/index.html",
   "revision.json",
   "assets/licenses.md",
 ]);
+const site = process.env.VITE_PUBLIC_SITE || "https://maksimorekhov.github.io/neuro-dreams-verse/";
+if (new URL(site).pathname === "/") generated.add("robots.txt");
+const urls = [site];
+const titles = new Set();
+for (const {release, works} of publicEditions(history)) {
+  for (const item of [release, ...works]) {
+    const path = (item === release ? "collections/" : "wallpapers/") + item.slug + "/";
+    const file = path + "index.html";
+    generated.add(file);
+    urls.push(site + path);
+    const html = await readFile(join("dist", file), "utf8");
+    const title = html.match(/<title>(.+?)<\/title>/)?.[1];
+    assert.ok(title && !titles.has(title));
+    titles.add(title);
+    assert.ok(html.includes('rel="canonical" href="' + site + path + '"'));
+    assert.ok(html.includes("<h1") && html.includes(item.title));
+    assert.doesNotMatch(html, /prompt|seed|workflow|file:\/\/|localhost|[A-Z]:\\/i);
+    const image = html.match(/property="og:image" content="([^"]+)"/)?.[1];
+    assert.ok(image.startsWith(site));
+    const name = image.slice(site.length);
+    assert.match(name, /^social\/[a-z0-9-]+\.jpg$/);
+    const jpg = await readFile(join("dist", name));
+    assert.equal(name, "social/" + path.replaceAll("/", "-") + createHash("sha256").update(jpg).digest("hex").slice(0,16) + ".jpg");
+    generated.add(name);
+  }
+}
+const xml = await readFile("dist/sitemap.xml", "utf8");
+assert.deepEqual([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]).sort(), urls.sort());
 async function scan(dir = "") {
   for (const entry of await readdir(join("dist", dir), {
     withFileTypes: true,
@@ -26,7 +56,7 @@ async function scan(dir = "") {
     if (entry.isDirectory()) {
       assert.match(
         file,
-        /^(assets|audit|design-system|media|releases(?:\/[a-z0-9-]+)?)$/,
+        /^(assets|audit|design-system|media|social|(?:collections|wallpapers|releases)(?:\/[a-z0-9-]+)?)$/,
       );
       await scan(file + "/");
       continue;

@@ -1,5 +1,8 @@
 # GitHub Pages release runbook
 
+See [public landing pages](public-pages.md) for generation, canonical URLs,
+domain configuration, social cards and static verification.
+
 ## State before migration
 
 The public site is [NeuroDreamsVerse](https://maksimorekhov.github.io/neuro-dreams-verse/).

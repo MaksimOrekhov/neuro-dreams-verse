@@ -4,6 +4,9 @@ import GalleryHeading from '../components/GalleryHeading.vue'
 import WallpaperGrid from '../components/WallpaperGrid.vue'
 import CollectionCover from '../components/CollectionCover.vue'
 import MoonCard from '../ui/MoonCard.vue'
+import PublicShare from '../components/PublicShare.vue'
+import { collectionPath } from '../publicLinks'
+const published = import.meta.env.MODE === 'production'
 
 const { volume, term, library, visible, navigate, open } = useGallery()
 </script>
@@ -19,6 +22,7 @@ const { volume, term, library, visible, navigate, open } = useGallery()
       :saved="library.bookmarks.includes(volume.id)"
       @save="library.bookmark(volume.id)"
     />
+    <PublicShare v-if="published" :path="collectionPath(volume.slug)" :title="volume.name" />
     <GalleryHeading grid secondary title="Wallpapers" :count="visible.length" />
     <WallpaperGrid />
     <section v-if="!term && volume.related.length" class="related" aria-labelledby="related">
