@@ -24,8 +24,7 @@ export async function measure(
     peakMiB = 0,
     cpuPeak = 0,
     downtimeMs = 0,
-    failed = 0,
-    requests = 0;
+    failed = 0;
   await mkdir(".local/metrics", { recursive: true });
   const trace = createWriteStream(".local/metrics/" + scenario + ".trace.csv");
   trace.write("client,endpoint,startMs,endMs,code,valid\n");
@@ -100,7 +99,6 @@ export async function measure(
         );
         samples.push(row);
         const ok = row.code === 200;
-        requests++;
         if (!ok) failed++;
         if (i === 0) {
           if (!ok) outage ??= now;
@@ -150,6 +148,7 @@ export async function measure(
   const independent = summarize(probe?.rows ?? [], end);
   return {
     elapsedMs,
+    observationMs: +end.toFixed(2),
     downtimeMs: ca ? Math.round(downtimeMs) : null,
     recoveryMs: scenario === "recovery" ? elapsedMs : 0,
     ...availability,

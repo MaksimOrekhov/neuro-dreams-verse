@@ -10,5 +10,6 @@ def diagnostic:
   and (.services|exact(["db","web","api","caddy"]) and all(.[];health))
   and all(.postgres,.media,.api,.https,.site,.rollback,.operator;type=="boolean")
   and (.reasons|type=="array" and all(.[];reason));
+select(length==1) | .[0] |
 if env.MODE=="status" then select(diagnostic)
 else select(exact(["active","previous","result"]) and (.active|sha) and (.previous|sha) and (.result|IN("committed","recovered","unchanged"))) end

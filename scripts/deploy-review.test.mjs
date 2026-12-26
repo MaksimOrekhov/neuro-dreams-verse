@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import {
   readIndex,
-  bounded,
   transfer,
   finiteJSON,
   maxManifest,
@@ -72,6 +71,7 @@ test("timeouts, TLS, invalid content and connection errors", () => {
 test("recovery followed by a second failure", () => {
   const r = summarize([bad(0, 5), ok(0, 10), bad(0, 15), ok(0, 23)], 2000);
   assert.equal(r.observedMs, 13);
+  assert.equal(r.maxObservedMs, 8);
   assert.equal(r.stableMs, 23);
   assert.equal(r.afterFaultMs, 10);
 });

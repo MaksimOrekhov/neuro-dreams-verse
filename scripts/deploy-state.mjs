@@ -2,7 +2,7 @@ import { finiteJSON, encode, digest, checkManifest } from "./deploy-index.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { open, readFile, rename } from "node:fs/promises";
+import { open, rename } from "node:fs/promises";
 import { validSHA } from "./deploy-release.mjs";
 
 // A host lock independent of Actions concurrency. The pipe releases flock on process death.
@@ -179,6 +179,7 @@ export async function transition(host, request) {
           "Rebuilt revision",
         );
       }
+      await host.preflight(active, active, false);
       await host.verify(active);
       await save("unchanged", target);
       return "unchanged";
@@ -278,6 +279,7 @@ export async function transition(host, request) {
     if (!rollback) await host.current(target);
     const { change, first, migration } = plan(active, m, rollback);
     if (!change.length) {
+      await host.preflight(active, active, false);
       assert.equal(m.archive.sha256, active.archive.sha256, "Rebuilt revision");
       await host.verify(active);
       metrics.preflightMs = Math.round(performance.now() - started);

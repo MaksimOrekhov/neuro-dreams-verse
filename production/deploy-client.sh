@@ -16,7 +16,7 @@ request() {
 case "$MODE" in
   deploy|rollback)
     if [[ $EXPECTED == auto && $GITHUB_EVENT_NAME == workflow_run ]]; then
-      EXPECTED=$(request status | jq -er .active)
+      EXPECTED=$(request status | MODE=status jq -sce -f production/deploy-reply.jq | jq -er 'select(.pending == null and (.operator|not)) | .active')
     fi
     [[ $EXPECTED =~ ^[a-f0-9]{40}$ && $TARGET =~ ^[a-f0-9]{40}$ ]]
     result=$(request "$MODE $TARGET $EXPECTED")
@@ -24,5 +24,5 @@ case "$MODE" in
   status) result=$(request status) ;;
   *) exit 2 ;;
 esac
-jq -ce -f production/deploy-reply.jq <<<"$result" > operation.json
+jq -sce -f production/deploy-reply.jq <<<"$result" > operation.json
 cat operation.json >> "$GITHUB_STEP_SUMMARY"

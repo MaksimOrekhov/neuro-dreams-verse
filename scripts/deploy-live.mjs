@@ -13,7 +13,7 @@ import { createReadStream } from "node:fs";
 import { verifyArchive } from "./deploy-release.mjs";
 // Installed and reviewed by the operator. Never check out a caller-supplied tree on the host.
 import assert from "node:assert/strict";
-import { readFile, mkdtemp, rm, stat } from "node:fs/promises";
+import { readFile, mkdtemp, rm, readdir } from "node:fs/promises";
 import {
   engine,
   fileHash,
@@ -147,6 +147,13 @@ async function main() {
     const state = await readState(dir);
     if (state.active) assert.equal(state.machine, sha(machineID));
     if (req.mode === "status") return transition(host, req);
+    // Only the controller owns this root-only directory. The outer lock covers downloads.
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (entry.isDirectory() && /^incoming-[a-zA-Z0-9]{6}$/.test(entry.name))
+        await rm(dir + "/" + entry.name, { recursive: true });
+      if (entry.isFile() && /^[a-f0-9]{64}\.index\.partial$/.test(entry.name))
+        await rm(dir + "/" + entry.name);
+    }
     const tmp = await mkdtemp(dir + "/incoming-");
     try {
       if (adopt) {
@@ -155,8 +162,10 @@ async function main() {
         const { release, path } = await receive(get, req.target, tmp);
         await checkImages(docker, release);
         await storeIndex(dir, release, path);
+        await host.ownership(release);
         release.mediaUUID = await host.binding();
         release.generation = await host.generation();
+        await host.recoverable(release);
         await host.verify(release);
         state.machine = sha(machineID);
         state.active = release;

@@ -7,7 +7,13 @@ from pathlib import Path
 name = sys.argv[1]
 assert re.fullmatch(r"ndv42[a-f0-9]{20}\.slice", name)
 root = Path("/sys/fs/cgroup") / name
-pids = {p for f in root.glob("*/cgroup.procs") for p in f.read_text().split()}
+pids = set()
+for file in root.glob("*/cgroup.procs"):
+    try:
+        pids.update(file.read_text().split())
+    except FileNotFoundError:
+        # A short-lived Compose run can exit between listing and opening.
+        continue
 fds = connections = rss = 0
 seen = set()
 for pid in pids:

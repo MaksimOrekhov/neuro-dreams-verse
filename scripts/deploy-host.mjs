@@ -1,9 +1,17 @@
 import { client } from "./edge-http.mjs";
 import { hydrate, storeIndex } from "./deploy-index.mjs";
 import { plan } from "./deploy-state.mjs";
-import { readdir, rm } from "node:fs/promises";
+
 import assert from "node:assert/strict";
-import { statfs, readFile, writeFile, mkdtemp, lstat } from "node:fs/promises";
+import {
+  readdir,
+  rm,
+  statfs,
+  readFile,
+  writeFile,
+  mkdtemp,
+  lstat,
+} from "node:fs/promises";
 
 import {
   checkImages,
@@ -239,13 +247,23 @@ export function machine({
         );
     }
     assert.equal(report.db.health, "healthy", "PostgreSQL unavailable");
-    const dbMount = await docker([
-      "inspect",
-      "--format",
-      '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}',
-      name("db"),
-    ]);
-    assert.equal(dbMount, id + "_pgdata");
+    for (const [role, destination, volume] of [
+      ["db", "/var/lib/postgresql/data", "pgdata"],
+      ["api", "/data/media", "media"],
+      ["caddy", "/data", "certificates"],
+      ["caddy", "/config", "edgeconfig"],
+    ]) {
+      if (!report[role].image) continue;
+      const mount = await docker([
+        "inspect",
+        "--format",
+        '{{range .Mounts}}{{if eq .Destination "' +
+          destination +
+          '"}}{{.Name}}{{end}}{{end}}',
+        name(role),
+      ]);
+      assert.equal(mount, id + "_" + volume, "Foreign mount");
+    }
     return report;
   }
   const apiCheck = () =>
@@ -307,10 +325,15 @@ export function machine({
         reasons: ["uninitialized"],
         operator: true,
       };
-    const postgres = await check("postgres", () =>
-      exec("db", "ndv-db", "ready"),
-    );
-    const api = await safe(apiCheck);
+    const trusted = (role) =>
+      [active, pending?.candidate].some(
+        (m) => m && report[role]?.image === m.images[service[role]].digest,
+      );
+    const postgres = await check("postgres", async () => {
+      assert.ok(trusted("db"));
+      await exec("db", "ndv-db", "ready");
+    });
+    const api = trusted("api") && (await safe(apiCheck));
     const https = await safe(async () => {
       await client(await options())("/", { timeout: 3000 });
     });
@@ -348,6 +371,7 @@ export function machine({
       reasons,
       operator:
         !!pending ||
+        !(await safe(() => checkImages(docker, active))) ||
         reasons.some((r) => r !== "no-previous") ||
         !api ||
         !site ||
@@ -367,7 +391,12 @@ export function machine({
           "library_versions",
           "library_receipts",
         ]
-          .map((t) => "(select count(*) from " + t + ")")
+          .map(
+            (t) =>
+              "(select row(count(*),bit_xor(hashtextextended(i::text,0)))::text from " +
+              t +
+              " i)",
+          )
           .join(","),
     );
   async function recoverable(m, other) {
@@ -450,6 +479,8 @@ export function machine({
       await docker([
         "run",
         "--rm",
+        "--pull",
+        "never",
         "--network",
         "none",
         "--cap-drop=ALL",
@@ -488,6 +519,8 @@ export function machine({
       await docker([
         "run",
         "--rm",
+        "--pull",
+        "never",
         "--network",
         "none",
         "--cap-drop=ALL",
@@ -556,6 +589,7 @@ export function machine({
     generation,
     journal,
     preflight,
+    ownership,
     diagnose,
     userData,
     recoverable,

@@ -1,4 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
 export function classify(error) {
   const msg = error.code + " " + error.message;
   return /timeout|timedout|aborted by timeout/i.test(msg)
@@ -18,23 +17,21 @@ export function summarize(samples, end, witness = []) {
     longestStreak = 0,
     firstBad = Number.MAX_SAFE_INTEGER;
   const point = (t, d) => points.set(t, (points.get(t) ?? 0) + d);
-  function intervals(rows, probe) {
+  function intervals(rows) {
     let streak = 0,
       out;
     for (const r of rows.sort((a, b) => a.end - b.end)) {
-      if (!probe) {
-        latency.push(r.end - r.start);
-        codes[r.code] = (codes[r.code] ?? 0) + 1;
-        if (r.ok) success.push(r.end);
-        else {
-          failed++;
-          bad.add(r.id);
-          firstBad = Math.min(firstBad, r.start);
-        }
+      latency.push(r.end - r.start);
+      codes[r.code] = (codes[r.code] ?? 0) + 1;
+      if (r.ok) success.push(r.end);
+      else {
+        failed++;
+        bad.add(r.id);
+        firstBad = Math.min(firstBad, r.start);
       }
       if (!r.ok) {
-        if (!probe) longestStreak = Math.max(longestStreak, ++streak);
-        out ??= probe ? r.end : r.start;
+        longestStreak = Math.max(longestStreak, ++streak);
+        out ??= r.start;
       } else {
         streak = 0;
         if (out !== undefined) {
@@ -53,7 +50,7 @@ export function summarize(samples, end, witness = []) {
     if (!groups.has(r.id)) groups.set(r.id, []);
     groups.get(r.id).push(r);
   }
-  for (const rows of groups.values()) intervals(rows, false);
+  for (const rows of groups.values()) intervals(rows);
   // A full outage needs overlapping evidence from every client AND the independent probe.
   const witnessPoints = new Map();
   if (witness.length) {
@@ -68,6 +65,8 @@ export function summarize(samples, end, witness = []) {
     last = 0,
     all = 0,
     any = 0,
+    maxObserved = 0,
+    continuous = 0,
     maxFull = 0,
     run = 0,
     observed = false,
@@ -77,7 +76,9 @@ export function summarize(samples, end, witness = []) {
     if (count > 0) {
       any += dt;
       finalFailure = t;
-    }
+      continuous += dt;
+      maxObserved = Math.max(maxObserved, continuous);
+    } else continuous = 0;
     if (count === groups.size && count > 0 && observed) {
       all += dt;
       run += dt;
@@ -108,6 +109,7 @@ export function summarize(samples, end, witness = []) {
     codes: Object.entries(codes)
       .map(([k, v]) => k + ":" + v)
       .join("|"),
+    maxObservedMs: round(maxObserved),
     maxFullMs: round(maxFull),
     fullMs: round(all),
     observedMs: round(any),
@@ -125,12 +127,18 @@ export function schedule(period, read, clock) {
   let missed = 0,
     index = 0,
     timer,
+    failure,
     stopped = false;
   const pending = new Set(),
     rows = [];
   const tick = () => {
     if (stopped) return;
-    const target = Math.floor(clock() / period);
+    const now = clock();
+    if (now < index * period) {
+      timer = setTimeout(tick, Math.ceil(index * period - now));
+      return;
+    }
+    const target = Math.floor(now / period);
     if (target > index) {
       missed += target - index;
       index = target;
@@ -138,6 +146,9 @@ export function schedule(period, read, clock) {
     if (pending.size < 32) {
       const p = read(index)
         .then((r) => rows.push(r))
+        .catch((e) => {
+          failure ??= e;
+        })
         .finally(() => pending.delete(p));
       pending.add(p);
     } else missed++;
@@ -149,6 +160,7 @@ export function schedule(period, read, clock) {
     stopped = true;
     clearTimeout(timer);
     await Promise.all(pending);
+    if (failure) throw failure;
     return { rows, missed };
   };
 }

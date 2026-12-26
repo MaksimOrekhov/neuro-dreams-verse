@@ -3,7 +3,13 @@ import { writeFileSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { seal } from "./deploy-build.mjs";
 import { unpack } from "./deploy-live.mjs";
-import { sha, inspect, discard, verifyArchive } from "./deploy-release.mjs";
+import {
+  sha,
+  inspect,
+  discard,
+  verifyArchive,
+  checkImages,
+} from "./deploy-release.mjs";
 import { hydrate } from "./deploy-index.mjs";
 import { command } from "./production-command.mjs";
 
@@ -22,6 +28,9 @@ export async function scale({
   confirm,
 }) {
   await mkdir(".local/metrics", { recursive: true });
+  await verifyArchive(initial.path, base);
+  await docker(["image", "load", "-i", initial.path], discard);
+  await checkImages(docker, base);
   const results = [];
   for (const n of [0, 10, 100, 1000, 2000, 5000, 10000]) {
     const tmp = await mkdtemp(dir + "/incoming-");

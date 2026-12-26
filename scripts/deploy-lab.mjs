@@ -563,7 +563,7 @@ async function diagnostic() {
   await writeFile(dir + "/status.json", JSON.stringify(status));
   const filtered = await command(
     "jq",
-    ["-ce", "-f", "production/deploy-reply.jq", dir + "/status.json"],
+    ["-sce", "-f", "production/deploy-reply.jq", dir + "/status.json"],
     { env: { ...process.env, MODE: "status" } },
   );
   assert.deepEqual(JSON.parse(filtered), status);
@@ -665,11 +665,38 @@ async function regressions() {
     console.log("Fault", i + 1, role, kind);
     if (kind === "image") {
       await damage("web", "missing");
+      await docker([
+        "image",
+        "tag",
+        b.release.images.web.ref,
+        id + "-held:current",
+      ]);
       await docker(["image", "rm", b.release.images.web.ref]);
     } else await damage(role, kind);
     const status = await diagnostic();
     console.log("Diagnostic", JSON.stringify(status));
     assert.ok(status.rollback && status.operator);
+    if (i === 0) {
+      const reject = async (obj) => {
+        await writeFile(dir + "/invalid-reply", obj);
+        await assert.rejects(
+          command(
+            "jq",
+            [
+              "-sce",
+              "-f",
+              "production/deploy-reply.jq",
+              dir + "/invalid-reply",
+            ],
+            { env: { ...process.env, MODE: "status" } },
+          ),
+          Failed,
+        );
+      };
+      await reject(JSON.stringify({ ...status, extra: "unexpected" }));
+      await reject(JSON.stringify({ ...status, reasons: ["invalid"] }));
+      await reject(JSON.stringify(status) + "\n" + JSON.stringify(status));
+    }
     assert.equal(status.active, b.target);
     assert.equal(status.previous, base.sha);
     if (["stopped", "missing", "unhealthy"].includes(kind))

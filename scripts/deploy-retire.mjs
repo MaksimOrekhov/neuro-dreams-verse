@@ -1,3 +1,4 @@
+import { finiteJSON, checkManifest } from "./deploy-index.mjs";
 // Operator console only. Fail closed if recovery inventory is absent.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -40,7 +41,9 @@ if (process.argv[2] === "--retire") {
   const docker = await engine();
   await locked(dir, async () => {
     const state = await readState(dir);
-    const archive = JSON.parse(await readFile(dir + "/" + target + ".json"));
+    const archive = checkManifest(
+      await finiteJSON(dir + "/" + target + ".json", 2 * 1024 ** 2),
+    );
     assert.equal(archive.sha, target);
     await checkImages(docker, archive);
     const pins = JSON.parse(await readFile("/etc/ndv/recovery-images.json"));

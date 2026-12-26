@@ -82,6 +82,8 @@ export async function staticTree(docker, image, required) {
       [
         "run",
         "--rm",
+        "--pull",
+        "never",
         "--network",
         "none",
         "--read-only",

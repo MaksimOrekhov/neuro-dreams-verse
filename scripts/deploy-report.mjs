@@ -56,9 +56,16 @@ for (const scenario of names)
     }
     const range = { scenario, n };
     for (const k of columns) {
-      const values = samples.map((r) => r[k]).sort((a, b) => a - b);
-      for (const [i, suffix] of ["Min", "Median", "Max"].entries())
-        range[k + suffix] = values[i];
+      const values = samples
+        .map((r) => r[k])
+        .filter(Number.isFinite)
+        .sort((a, b) => a - b);
+      range[k + "Min"] = values[0] ?? null;
+      range[k + "Median"] =
+        values.length === 2
+          ? (values[0] + values[1]) / 2
+          : (values[Math.floor(values.length / 2)] ?? null);
+      range[k + "Max"] = values.at(-1) ?? null;
     }
     ranges.push(range);
   }
