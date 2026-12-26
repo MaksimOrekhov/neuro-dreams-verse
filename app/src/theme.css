@@ -290,7 +290,7 @@ article {
   position: absolute;
   inset: 0;
 }
-.tile span {
+.tile-caption {
   position: absolute;
   inset: auto 0 0;
   padding: 72px 14px 14px;
@@ -298,7 +298,25 @@ article {
   letter-spacing: -0.02em;
   font: 600 clamp(21px, 5vw, 28px)/1.06 var(--serif);
 }
-.tile small {
+.tile-title {
+  font-weight: inherit;
+}
+.releases:has(.tile-caption.extended) article {
+  container-type: inline-size;
+}
+@container (max-width:155px) {
+  :is(.releases, .grid):has(.tile-caption.extended) .tile-caption {
+    padding-inline: 9px;
+    font-size: 13cqw;
+  }
+}
+:is(.releases, .grid):has(.tile-caption.extended) .tile-title {
+  display: block;
+  min-height: 2lh;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.tile-caption small {
   display: block;
   color: #efe2ff;
   font-size: 9px;
@@ -313,12 +331,57 @@ article .favorite svg {
   width: 18px;
   height: 18px;
 }
-.dense .tile span {
+.dense .tile-caption {
   display: none;
 }
-.dense .favorite {
-  top: 3px;
-  right: 3px;
+.dense .catalog {
+  display: grid;
+  grid-template-columns: min(44px, 50%) 1fr;
+  align-content: start;
+}
+.dense .tile {
+  grid-column: 1/-1;
+}
+.dense .catalog .favorite {
+  position: static;
+  width: 100%;
+  height: 44px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.dense .catalog .file {
+  grid-column: 2;
+  padding: 0;
+  justify-content: end;
+}
+.dense .catalog .file small {
+  display: none;
+}
+.dense .catalog .file a {
+  width: min(44px, 100%);
+}
+.dense .favorite:focus-visible {
+  outline-offset: -3px;
+}
+@media (min-width: 800px) {
+  .library:has(> .heading + .toolbar > .actions:only-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: center;
+  }
+  .library:has(> .heading + .toolbar > .actions:only-child) > :not(.heading, .toolbar) {
+    grid-column: 1/-1;
+  }
+  .library > .heading:has(+ .toolbar > .actions:only-child) {
+    grid-column: 1;
+    margin-bottom: 18px;
+  }
+  .library > .heading + .toolbar:has(> .actions:only-child) {
+    grid-column: 2;
+  }
 }
 
 .empty {
@@ -371,7 +434,7 @@ article .favorite svg {
   .feature + .library {
     margin-top: 32px;
   }
-  .tile span {
+  .tile-caption {
     padding: 70px 20px 20px;
   }
 }

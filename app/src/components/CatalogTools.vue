@@ -20,6 +20,10 @@ const availableThemes = computed(() =>
   themes.filter((theme) => snapshot.value.artworks.some((w) => w.theme === theme)),
 )
 const count = computed(() => results(props.pool, props.tag, draft.value).length)
+// A palette chip adds an alternative, so count it independently of the other colors.
+const palettePool = computed(() =>
+  results(props.pool, props.tag, { ...(mobile.value ? draft.value : props.criteria), palette: [] }),
+)
 const chips = computed(() => {
   const { palette, hair, light } = props.criteria
   return [
@@ -68,6 +72,7 @@ function applyDraft() {
         v-if="mobile"
         v-model="expanded"
         sheet
+        split
         title="Filters"
         description="Combine colors, lighting and hair color."
       >
@@ -76,7 +81,9 @@ function applyDraft() {
             <SlidersHorizontal /> Filters {{ chips.length || '' }}
           </button></template
         >
-        <FilterFields v-model="draft" />
+        <div class="options" role="region" aria-label="Filter options" tabindex="0">
+          <FilterFields v-model="draft" :pool="palettePool" />
+        </div>
         <div class="bottom">
           <button @click="draft = { ...defaults(), sort: criteria.sort }">Reset</button>
           <MoonButton @click="applyDraft"
@@ -102,7 +109,11 @@ function applyDraft() {
     </div>
   </div>
   <div v-if="!mobile" v-show="expanded" id="advanced">
-    <FilterFields :model-value="criteria" @update:model-value="(v) => emit('apply', tag, v)" />
+    <FilterFields
+      :pool="palettePool"
+      :model-value="criteria"
+      @update:model-value="(v) => emit('apply', tag, v)"
+    />
   </div>
   <div v-if="chips.length || (!locked && tag !== 'All')" class="chips">
     <button
@@ -183,14 +194,19 @@ function applyDraft() {
   color: var(--accent);
   background: none;
 }
+.options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline: -6px;
+  padding: 6px;
+  scroll-padding: 6px;
+}
 .bottom {
-  position: sticky;
-  bottom: 0;
-  padding: 14px 0 0;
+  padding: 10px 0 0;
   background: var(--surface);
   justify-content: space-between;
   border-top: 1px solid var(--line);
-  margin-top: 14px;
+  margin-top: 4px;
 }
 .bottom > button:first-child {
   color: var(--accent);

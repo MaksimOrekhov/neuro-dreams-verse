@@ -123,6 +123,15 @@ export function defineLibraryStore(access?: () => StorageAccess) {
       requests.value = record(requests.value, id, format, size)
     }
 
+    // Unavailable records survive ordinary history edits, including offline fallback.
+    function clearUnavailableDownloads() {
+      announce(
+        'Unavailable requests cleared',
+        null,
+        actions.clearHistory('downloads', (id) => !snapshot.value.byId.has(id)),
+      )
+    }
+
     function clearHistory(scope: 'recent' | 'downloads') {
       announce(
         scope === 'recent' ? 'Recent views cleared' : 'History cleared',
@@ -154,6 +163,7 @@ export function defineLibraryStore(access?: () => StorageAccess) {
       visit,
       request,
       clearHistory,
+      clearUnavailableDownloads,
       load,
     }
   })

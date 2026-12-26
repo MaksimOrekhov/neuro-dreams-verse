@@ -10,7 +10,13 @@ import {
   DialogTrigger,
 } from 'reka-ui'
 import { X } from '@lucide/vue'
-defineProps<{ title: string; description: string; sheet?: boolean; branded?: boolean }>()
+defineProps<{
+  title: string
+  description: string
+  sheet?: boolean
+  split?: boolean
+  branded?: boolean
+}>()
 const open = defineModel<boolean>({ default: false })
 </script>
 <template>
@@ -18,7 +24,7 @@ const open = defineModel<boolean>({ default: false })
     <DialogTrigger as-child><slot name="trigger" /></DialogTrigger>
     <DialogPortal>
       <DialogOverlay class="veil" />
-      <DialogContent class="panel" :class="{ sheet, branded }">
+      <DialogContent class="panel" :class="{ sheet, branded, split }">
         <DialogTitle class="title"
           ><img v-if="branded" src="/logo.svg" width="36" height="36" alt="" />{{
             title
@@ -64,6 +70,33 @@ const open = defineModel<boolean>({ default: false })
   border-radius: 26px 26px 0 0;
   padding-bottom: calc(24px + env(safe-area-inset-bottom));
   animation: up var(--motion);
+}
+.split {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top)));
+  padding: 18px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+.split .description {
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+@media (max-height: 420px) {
+  .split {
+    padding-top: 10px;
+  }
+  .split .title {
+    font-size: 25px;
+    margin-bottom: 4px;
+  }
+  .split .description {
+    margin-bottom: 6px;
+  }
+  .split .close {
+    top: 5px;
+  }
 }
 .title {
   font: 600 32px/1.1 var(--serif);

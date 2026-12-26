@@ -75,6 +75,50 @@ async function folder(page: Page, name: string) {
   await button(page, 'Create').click()
   await expect(page).toHaveURL(/view=/)
 }
+test('mixed downloads survive withdrawal, filtering, clear, Undo and republication @critical', async ({
+  page,
+}) => {
+  const state = await mock(page, true)
+  await page.goto(base + 'logo.svg')
+  const history = [polarId, 0, polarId].map((id, i) => ({
+    id,
+    format: 'JPG',
+    width: 320,
+    height: 568,
+    time: 1000 - i,
+  }))
+  await page.evaluate(
+    (entries) => localStorage.setItem('ndv.requests', JSON.stringify(entries)),
+    history,
+  )
+  const url = base + '#/favorites?view=downloads'
+  await page.goto(url)
+  const rows = page.locator('.request-log button')
+  await expect(rows).toHaveCount(3)
+  state.data = { ...fixture(), revision: '3' }
+  await refresh(page)
+  await expect(rows).toHaveCount(1)
+  await expect(page.locator('.missing')).toContainText('2 unavailable requests')
+  await expect(page.locator('.count')).toHaveText('3')
+  await page.goto(url + '&q=polar')
+  await expect(page.locator('.empty')).toContainText('No matching requests')
+  await button(page, 'Show all').click()
+  await button(page, 'Clear history').click()
+  await expect(page.locator('.empty')).toContainText('2 unavailable requests')
+  await button(page, 'Undo').click()
+  await button(page, 'Clear unavailable').click()
+  await expect(rows).toHaveCount(1)
+  await expect(page.locator('.missing')).toHaveCount(0)
+  await button(page, 'Undo').click()
+  await expect(page.locator('.missing')).toBeVisible()
+  state.data = { ...fixture(true), revision: '4' }
+  await refresh(page)
+  await expect(rows).toHaveCount(3)
+  await expect(rows.first()).toContainText('Polar Light')
+  await expect(page.locator('.missing')).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(localStorage['ndv.requests']))).toEqual(history)
+})
+
 test('production gallery never contacts backend @critical', async ({ page }) => {
   const requests: string[] = []
   page.on('request', (r) => {

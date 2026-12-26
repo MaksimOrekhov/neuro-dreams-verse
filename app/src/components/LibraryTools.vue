@@ -127,7 +127,7 @@ function discard() {
           description="Wallpapers stay in Favorites and can belong to several folders."
         >
           <template #trigger>
-            <button :disabled="selecting && !picked.length">
+            <button class="create" :disabled="selecting && !picked.length">
               <FolderInput v-if="selecting" :size="18" /><FolderPlus v-else :size="18" />{{
                 selecting ? 'Add to folder' : 'New folder'
               }}
@@ -288,6 +288,20 @@ button {
 }
 .line button:last-child {
   margin-left: auto;
+}
+.line .create:only-child {
+  margin-left: 0;
+  padding: 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+}
+.folders button {
+  max-width: 100%;
+  text-align: left;
+}
+.folders button svg {
+  flex: none;
 }
 .folders {
   flex-wrap: wrap;

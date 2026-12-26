@@ -278,6 +278,11 @@ nav a[aria-current] svg {
   }
 }
 @media (min-width: 800px) and (max-width: 1199px) {
+  /* No expanded state here. Reserve the rail before the media query watcher runs. */
+  .rail {
+    width: 82px;
+    transition: none;
+  }
   .fold {
     display: none;
   }

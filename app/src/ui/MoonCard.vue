@@ -33,7 +33,7 @@ function retry() {
 <template>
   <article :class="{ catalog }" :aria-busy="state === 'pending'">
     <div v-if="state === 'failed'" class="tile failed" role="status">
-      <ImageOff /><span>Image unavailable</span>
+      <ImageOff /><span class="tile-error">Image unavailable</span>
       <button :aria-label="'Retry ' + item.name" @click="retry">
         <RotateCw :size="14" /> Retry
       </button>
@@ -59,8 +59,9 @@ function retry() {
         @load="loaded"
         @error="state = 'failed'"
       />
-      <span
-        ><small class="eyebrow">{{ item.theme }}</small> {{ item.name }}</span
+      <span class="tile-caption" :class="{ extended: item.name.length > 14 }"
+        ><small class="eyebrow">{{ item.theme }}</small
+        ><b class="tile-title">{{ ' ' + item.name }}</b></span
       >
       <b v-if="selecting" class="mark"><Check v-if="checked" :size="18" /></b>
       <i v-else-if="catalog" class="glass" aria-hidden="true"><Eye :size="19" /></i>
@@ -77,7 +78,7 @@ function retry() {
         :download="item.name + '.webp'"
         :title="'Download WebP · ' + dimensions + ' px · ' + item.variants.download.bytes + ' B'"
         :aria-label="
-          'Download ' +
+          (error ? 'Retry download ' : 'Download ') +
           item.name +
           ' · WebP · ' +
           dimensions +
@@ -87,7 +88,7 @@ function retry() {
         "
         :aria-busy="pending"
         @click.prevent="downloadOriginal"
-        ><Download :size="17"
+        ><RotateCw v-if="error" :size="17" /><Download v-else :size="17"
       /></a>
     </div>
   </article>
@@ -129,11 +130,11 @@ article:has(.tile[aria-pressed='true']) {
   animation: loading 1.6s linear infinite;
 }
 .pending img,
-.pending span {
+.pending .tile-caption {
   opacity: 0;
 }
 .tile img,
-.tile span {
+.tile-caption {
   transition:
     opacity var(--motion),
     transform var(--slow) var(--ease);
@@ -190,13 +191,10 @@ article:has(.tile[aria-pressed='true']) {
   text-align: center;
   color: var(--muted);
 }
-.tile.failed span {
-  position: static;
-  background: none;
+.tile-error {
   font:
     13px 'DM Sans',
     sans-serif;
-  padding: 0;
 }
 .failed button {
   gap: 5px;
@@ -211,13 +209,13 @@ article:has(.tile[aria-pressed='true']) {
   }
   .file small,
   .tile i,
-  .tile.failed span {
+  .tile-error {
     display: none;
   }
   .file a {
     width: 100%;
   }
-  .tile span {
+  .tile-caption {
     padding-inline: 10px;
     font-size: 19px;
   }
