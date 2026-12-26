@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { readFile, lstat, open, rename, rm } from "node:fs/promises";
+import { pipeline } from "node:stream/promises";
+import { createReadStream, createWriteStream } from "node:fs";
+import { readFile, lstat, rename, rm } from "node:fs/promises";
 
 import { dirname } from "node:path";
 export const maxIndex = 64 * 1024 ** 2,
@@ -22,17 +23,26 @@ export async function* bounded(stream, limit, exact) {
 }
 export async function transfer(stream, path, limit, exact) {
   const tmp = path + ".partial";
-  const handle = await open(tmp, "wx", 0o600);
+  // Attach before awaiting the file open. On exit Node resumes unread child pipes.
+  let owned = false;
+  const output = createWriteStream(tmp, {
+    flags: "wx",
+    mode: 0o600,
+    flush: true,
+  });
+  const closed = new Promise((resolve) => output.once("close", resolve));
+  output.once("open", () => {
+    owned = true;
+  });
   try {
-    try {
-      await handle.writeFile(bounded(stream, limit, exact));
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
+    await pipeline(bounded(stream, limit, exact), output);
+    await closed;
     await rename(tmp, path);
-  } finally {
-    await rm(tmp, { force: true });
+  } catch (error) {
+    // A source error can precede both open and close on the destination.
+    await closed;
+    if (owned) await rm(tmp, { force: true });
+    throw error;
   }
 }
 export const digest = (value) =>

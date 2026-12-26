@@ -177,3 +177,17 @@ test("finite JSON, cancellation, disk failure and clean retry", async () => {
     await rm(dir, { recursive: true });
   }
 });
+test("short child output survives exit while the destination opens", async (t) => {
+  const dir = await mkdtemp(tmpdir() + "/output-");
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = dir + "/release.json";
+  const stdout = Readable.from([Buffer.from('{"id":1}\n')]);
+  const writing = transfer(stdout, file, 100, 9);
+  // Node resumes child stdio on exit, even if open() has not resolved.
+  process.nextTick(() => stdout.resume());
+  await writing;
+  assert.deepEqual(await finiteJSON(file), { id: 1 });
+  await writeFile(file + ".partial", "owned by another writer");
+  await assert.rejects(transfer(feed("x"), file, 10), { code: "EEXIST" });
+  assert.ok((await readdir(dir)).includes("release.json.partial"));
+});
