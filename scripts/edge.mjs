@@ -323,7 +323,13 @@ async function integration(first) {
   const request = client(second.opts);
   console.log("Unavailable upstream");
   await compose(["stop", "web"]);
-  assert.ok([502, 503, 504].includes((await request("/")).status));
+  const failure = await request("/?sensitive=" + canary, {
+    headers: { Cookie: "viewer=" + canary, Authorization: "Bearer " + canary },
+    keep: true,
+  });
+  assert.ok([502, 503, 504].includes(failure.status));
+  assert.ok(!failure.text.includes(canary));
+  assert.equal(failure.headers["cache-control"], "no-store");
   await logs();
   await compose(["start", "web"]);
   await up("web");
@@ -390,7 +396,24 @@ async function forwarded(request) {
   assert.ok(!(await request("/")).headers["x-test-client"]);
 }
 async function release(request) {
-  const baseline = await assets(request, plan, "baseline");
+  async function inventory(revision) {
+    const active = await assets(request, plan, revision);
+    // Include lazy chunks and fonts that the initial HTML does not preload.
+    for (const dir of ["assets", "social"]) {
+      for (const name of (await exec("web", "ls", "-1", "/srv/" + dir)).split(
+        "\n",
+      )) {
+        if (name === "licenses.md") continue;
+        const path = "/" + dir + "/" + name;
+        const r = await request(path);
+        assert.equal(r.status, 200, path);
+        assert.match(r.headers["cache-control"], /immutable/);
+        active.hashes.set(path, r.digest);
+      }
+    }
+    return active;
+  }
+  const baseline = await inventory("baseline");
   console.log("Candidate and compatible rollback");
   await logs();
   tag = "candidate";
@@ -425,7 +448,7 @@ async function release(request) {
     await build("web");
     await owned(docker, id);
     await up("--force-recreate", "web");
-    const currentAssets = await assets(request, plan, current);
+    const currentAssets = await inventory(current);
     assert.notEqual(currentAssets.js, previousAssets.js);
     for (const [path, digest] of previousAssets.hashes)
       assert.equal((await request(path)).digest, digest);

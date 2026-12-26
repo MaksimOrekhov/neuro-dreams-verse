@@ -24,82 +24,90 @@ function trust(dir) {
 trust("/root/.pki/nssdb");
 trust("/root/.local/share/pki/nssdb");
 
+let failed = false;
 for (const engine of ["chromium", "firefox", "webkit"]) {
   for (const width of [1440, 390]) {
     const log = (step) => console.log("EDGE_BROWSER", engine, width, step);
     const profile = "/tmp/profile-" + engine + width;
     if (engine === "firefox") trust(profile);
-    log("TLS");
-    const violations = [];
-    await checkWeb(base, plan, "baseline", "app/public", {
-      firefox: engine === "firefox",
-      launch: () =>
-        engines[engine].launchPersistentContext(profile, {
-          acceptDownloads: true,
-          viewport: { width, height: 900 },
-          hasTouch: width === 390,
-          ...(engine === "firefox"
-            ? {
-                firefoxUserPrefs: {
-                  "network.trr.mode": 5,
-                  "browser.helperApps.neverAsk.saveToDisk":
-                    "image/webp,image/jpeg",
-                },
-              }
-            : { isMobile: width === 390 }),
-        }),
-      prepare: async (page) => {
-        page.on("popup", () => log("popup"));
-        page.on("download", () => log("download"));
-        page.on("pageerror", (e) => log("pageerror " + e.name));
-        page.on("requestfailed", (r) => log("failed " + r.resourceType()));
-        await page.exposeFunction("recordCsp", (directive) => {
-          violations.push(directive);
-          log("csp " + directive);
-        });
-        await page.addInitScript(() =>
-          document.addEventListener("securitypolicyviolation", (e) =>
-            window.recordCsp(e.effectiveDirective),
-          ),
-        );
-        const res = await page.goto("http://www.ndverse.net/#/home");
-        assert.ok(res.ok() && page.url() === base + "#/home");
-        assert.ok(await page.evaluate(() => isSecureContext));
-        await page
-          .getByRole("button", { name: "Next wallpaper", exact: true })
-          .click();
-        await page.evaluate(() => document.fonts.ready.then(() => true));
-        assert.ok(
-          await page.evaluate(() =>
-            Array.from(document.fonts).some((f) => f.status === "loaded"),
-          ),
-        );
-        log("routes");
-        for (const section of ["collections", "wallpapers"]) {
-          await page.goto(base + "#/" + section);
-          await page.reload();
-          await page.locator("#app h1").first().waitFor();
-        }
-        if (engine === "chromium") {
-          await page
-            .context()
-            .grantPermissions(["clipboard-read", "clipboard-write"], {
-              origin: base,
-            });
-          await page.goto(base + plan.selected.path + "?q=private");
-          await page
-            .getByRole("button", { name: "Copy link", exact: true })
-            .click();
-          await page.waitForFunction(
-            async (url) => (await navigator.clipboard.readText()) === url,
-            base + plan.selected.path,
+    try {
+      log("TLS");
+      const violations = [];
+      await checkWeb(base, plan, "baseline", "app/public", {
+        firefox: engine === "firefox",
+        launch: () =>
+          engines[engine].launchPersistentContext(profile, {
+            acceptDownloads: true,
+            viewport: { width, height: 900 },
+            hasTouch: width === 390,
+            ...(engine === "firefox"
+              ? {
+                  firefoxUserPrefs: {
+                    "network.trr.mode": 5,
+                    "browser.helperApps.neverAsk.saveToDisk":
+                      "image/webp,image/jpeg",
+                  },
+                }
+              : { isMobile: width === 390 }),
+          }),
+        prepare: async (page) => {
+          page.on("popup", () => log("popup"));
+          page.on("download", () => log("download"));
+          page.on("pageerror", (e) => log("pageerror " + e.name));
+          page.on("requestfailed", (r) => log("failed " + r.resourceType()));
+          await page.exposeFunction("recordCsp", (directive) => {
+            violations.push(directive);
+            log("csp " + directive);
+          });
+          await page.addInitScript(() =>
+            document.addEventListener("securitypolicyviolation", (e) =>
+              window.recordCsp(e.effectiveDirective),
+            ),
           );
-        }
-        assert.deepEqual(violations, []);
-        log("downloads");
-      },
-    });
-    assert.deepEqual(violations, []);
-    log("passed");
+          const res = await page.goto("http://www.ndverse.net/#/home");
+          assert.ok(res.ok() && page.url() === base + "#/home");
+          assert.ok(await page.evaluate(() => isSecureContext));
+          await page
+            .getByRole("button", { name: "Next wallpaper", exact: true })
+            .click();
+          await page.evaluate(() => document.fonts.ready.then(() => true));
+          assert.ok(
+            await page.evaluate(() =>
+              Array.from(document.fonts).some((f) => f.status === "loaded"),
+            ),
+          );
+          log("routes");
+          for (const section of ["collections", "wallpapers"]) {
+            await page.goto(base + "#/" + section);
+            await page.reload();
+            await page.locator("#app h1").first().waitFor();
+          }
+          if (engine === "chromium") {
+            await page
+              .context()
+              .grantPermissions(["clipboard-read", "clipboard-write"], {
+                origin: base,
+              });
+            await page.goto(base + plan.selected.path + "?q=private");
+            await page
+              .getByRole("button", { name: "Copy link", exact: true })
+              .click();
+            await page.waitForFunction(
+              async (url) => (await navigator.clipboard.readText()) === url,
+              base + plan.selected.path,
+            );
+          }
+          assert.deepEqual(violations, []);
+          log("downloads");
+        },
+      });
+      assert.deepEqual(violations, []);
+      log("passed");
+    } catch (error) {
+      failed = true;
+      log("failed " + error.name);
+      console.error(error.stack);
+    }
   }
 }
+if (failed) process.exitCode = 1;

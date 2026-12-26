@@ -165,6 +165,8 @@ df -i
 
 ## Edge contract for NDV-041
 
+The [NDV-041 runbook](edge.md) implements this contract with an explicit Compose overlay. The commands above remain private origin operations. Include the approved overlays consistently when managing a live project.
+
 Join only `ndv-production_origin` plus a separate edge uplink. Use private HTTP `web:8080` for the static root. Preserve directory indexes, relative redirects, hash navigation, `robots.txt`, sitemap, social JPEGs and immutable variant names. Unknown paths remain 404. Keep `api:3000` private. Any later API exposure needs an explicit GET/HEAD allowlist for catalog and verified media, same-origin policy, bounded timeouts, rate limits and sanitized forwarded headers. Keep health, account, author and administration routes private. Verify TLS renewal, IPv4/IPv6 exposure, Host handling and rollback at the edge before accepting traffic.
 
 ## Reproducing the checks

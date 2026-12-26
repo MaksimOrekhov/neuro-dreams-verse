@@ -144,7 +144,11 @@ export async function checkWeb(
         page.locator("button.download").click(),
       ]);
       assert.ok(file.equals(await original(work.variants.download, root)));
-      await button("Preview").press("Enter");
+      // Firefox may still be tracking the external saved-file navigation.
+      // Begin the keyboard preview from a fresh, fully hydrated page.
+      if (firefox) await page.reload();
+      await button("Preview").press("Enter", { noWaitAfter: firefox });
+      await page.locator("dialog[open]").waitFor();
       const [jpg] = await Promise.all([
         page.waitForEvent("download"),
         page.locator("dialog .primary").click(),

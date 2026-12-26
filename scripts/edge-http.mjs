@@ -185,7 +185,9 @@ export async function verify(opts, plan, secret) {
   }
   for (const method of ["POST", "PUT", "DELETE", "OPTIONS"])
     assert.equal((await request("/", { method })).status, 405);
-  assert.equal((await request("/", { method: "HEAD" })).bytes, 0);
+  const head = await request("/", { method: "HEAD" });
+  assert.equal(head.status, 200);
+  assert.equal(head.bytes, 0);
   assert.equal(
     (
       await request("/", {

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="760" viewBox="0 0 1100 760" role="img" aria-labelledby="title">
+<title id="title">Successful requests per second · Linux CI</title>
+<rect width="1100" height="760" fill="#f7fafc" rx="14"/>
+<g fill="#183149" font-family="Arial, sans-serif" font-size="16">
+<text x="30" y="46" font-size="26" font-weight="700">Successful requests per second</text>
+<text x="30" y="77">Linux CI  /  requests/s  /  median of three trials</text>
+<rect x="742" y="35" width="18" height="12" rx="3" fill="#2479ac"/><text x="768" y="47">nginx HTTP</text>
+<rect x="902" y="35" width="18" height="12" rx="3" fill="#b53d55"/><text x="928" y="47">Caddy HTTPS</text>
+<text x="204" y="121" font-weight="700">1 client</text>
+<text x="424" y="121" font-weight="700">10 clients</text>
+<text x="644" y="121" font-weight="700">25 clients</text>
+<text x="864" y="121" font-weight="700">50 clients</text>
+<path d="M30 134 H1070" stroke="#cfdae2"/><text x="30" y="176" font-weight="600">HTML</text>
+<rect x="204" y="151" width="87" height="13" rx="3" fill="#2479ac"/><text x="297" y="163" font-size="14">963</text>
+<rect x="204" y="175" width="67" height="13" rx="3" fill="#b53d55"/><text x="277" y="187" font-size="14">738</text>
+<rect x="424" y="151" width="91" height="13" rx="3" fill="#2479ac"/><text x="521" y="163" font-size="14">1001</text>
+<rect x="424" y="175" width="72" height="13" rx="3" fill="#b53d55"/><text x="502" y="187" font-size="14">796</text>
+<rect x="644" y="151" width="91" height="13" rx="3" fill="#2479ac"/><text x="741" y="163" font-size="14">1002</text>
+<rect x="644" y="175" width="91" height="13" rx="3" fill="#b53d55"/><text x="741" y="187" font-size="14">1006</text>
+<rect x="864" y="151" width="96" height="13" rx="3" fill="#2479ac"/><text x="966" y="163" font-size="14">1063</text>
+<rect x="864" y="175" width="123" height="13" rx="3" fill="#b53d55"/><text x="993" y="187" font-size="14">1356</text>
+<path d="M30 214 H1070" stroke="#cfdae2"/><text x="30" y="256" font-weight="600">JavaScript</text>
+<rect x="204" y="231" width="123" height="13" rx="3" fill="#2479ac"/><text x="333" y="243" font-size="14">1152</text>
+<rect x="204" y="255" width="66" height="13" rx="3" fill="#b53d55"/><text x="276" y="267" font-size="14">619</text>
+<rect x="424" y="231" width="100" height="13" rx="3" fill="#2479ac"/><text x="530" y="243" font-size="14">938</text>
+<rect x="424" y="255" width="52" height="13" rx="3" fill="#b53d55"/><text x="482" y="267" font-size="14">492</text>
+<rect x="644" y="231" width="106" height="13" rx="3" fill="#2479ac"/><text x="756" y="243" font-size="14">989</text>
+<rect x="644" y="255" width="77" height="13" rx="3" fill="#b53d55"/><text x="727" y="267" font-size="14">717</text>
+<rect x="864" y="231" width="112" height="13" rx="3" fill="#2479ac"/><text x="982" y="243" font-size="14">1046</text>
+<rect x="864" y="255" width="62" height="13" rx="3" fill="#b53d55"/><text x="932" y="267" font-size="14">577</text>
+<path d="M30 294 H1070" stroke="#cfdae2"/><text x="30" y="336" font-weight="600">CSS</text>
+<rect x="204" y="311" width="49" height="13" rx="3" fill="#2479ac"/><text x="259" y="323" font-size="14">935</text>
+<rect x="204" y="335" width="38" height="13" rx="3" fill="#b53d55"/><text x="248" y="347" font-size="14">720</text>
+<rect x="424" y="311" width="55" height="13" rx="3" fill="#2479ac"/><text x="485" y="323" font-size="14">1048</text>
+<rect x="424" y="335" width="50" height="13" rx="3" fill="#b53d55"/><text x="480" y="347" font-size="14">961</text>
+<rect x="644" y="311" width="58" height="13" rx="3" fill="#2479ac"/><text x="708" y="323" font-size="14">1096</text>
+<rect x="644" y="335" width="123" height="13" rx="3" fill="#b53d55"/><text x="773" y="347" font-size="14">2344</text>
+<rect x="864" y="311" width="57" height="13" rx="3" fill="#2479ac"/><text x="927" y="323" font-size="14">1084</text>
+<rect x="864" y="335" width="44" height="13" rx="3" fill="#b53d55"/><text x="914" y="347" font-size="14">845</text>
+<path d="M30 374 H1070" stroke="#cfdae2"/><text x="30" y="416" font-weight="600">WebP preview</text>
+<rect x="204" y="391" width="112" height="13" rx="3" fill="#2479ac"/><text x="322" y="403" font-size="14">750</text>
+<rect x="204" y="415" width="44" height="13" rx="3" fill="#b53d55"/><text x="254" y="427" font-size="14">295</text>
+<rect x="424" y="391" width="123" height="13" rx="3" fill="#2479ac"/><text x="553" y="403" font-size="14">823</text>
+<rect x="424" y="415" width="61" height="13" rx="3" fill="#b53d55"/><text x="491" y="427" font-size="14">407</text>
+<rect x="644" y="391" width="81" height="13" rx="3" fill="#2479ac"/><text x="731" y="403" font-size="14">545</text>
+<rect x="644" y="415" width="49" height="13" rx="3" fill="#b53d55"/><text x="699" y="427" font-size="14">331</text>
+<rect x="864" y="391" width="102" height="13" rx="3" fill="#2479ac"/><text x="972" y="403" font-size="14">686</text>
+<rect x="864" y="415" width="43" height="13" rx="3" fill="#b53d55"/><text x="913" y="427" font-size="14">286</text>
+<path d="M30 454 H1070" stroke="#cfdae2"/><text x="30" y="496" font-weight="600">WebP original</text>
+<rect x="204" y="471" width="123" height="13" rx="3" fill="#2479ac"/><text x="333" y="483" font-size="14">502</text>
+<rect x="204" y="495" width="39" height="13" rx="3" fill="#b53d55"/><text x="249" y="507" font-size="14">159</text>
+<rect x="424" y="471" width="114" height="13" rx="3" fill="#2479ac"/><text x="544" y="483" font-size="14">466</text>
+<rect x="424" y="495" width="39" height="13" rx="3" fill="#b53d55"/><text x="469" y="507" font-size="14">159</text>
+<rect x="644" y="471" width="117" height="13" rx="3" fill="#2479ac"/><text x="767" y="483" font-size="14">477</text>
+<rect x="644" y="495" width="45" height="13" rx="3" fill="#b53d55"/><text x="695" y="507" font-size="14">182</text>
+<rect x="864" y="471" width="120" height="13" rx="3" fill="#2479ac"/><text x="990" y="483" font-size="14">491</text>
+<rect x="864" y="495" width="37" height="13" rx="3" fill="#b53d55"/><text x="907" y="507" font-size="14">149</text>
+<path d="M30 534 H1070" stroke="#cfdae2"/><text x="30" y="576" font-weight="600">304 validator</text>
+<rect x="204" y="551" width="48" height="13" rx="3" fill="#2479ac"/><text x="258" y="563" font-size="14">972</text>
+<rect x="204" y="575" width="75" height="13" rx="3" fill="#b53d55"/><text x="285" y="587" font-size="14">1514</text>
+<rect x="424" y="551" width="53" height="13" rx="3" fill="#2479ac"/><text x="483" y="563" font-size="14">1073</text>
+<rect x="424" y="575" width="112" height="13" rx="3" fill="#b53d55"/><text x="542" y="587" font-size="14">2266</text>
+<rect x="644" y="551" width="56" height="13" rx="3" fill="#2479ac"/><text x="706" y="563" font-size="14">1125</text>
+<rect x="644" y="575" width="123" height="13" rx="3" fill="#b53d55"/><text x="773" y="587" font-size="14">2486</text>
+<rect x="864" y="551" width="99" height="13" rx="3" fill="#2479ac"/><text x="969" y="563" font-size="14">1998</text>
+<rect x="864" y="575" width="49" height="13" rx="3" fill="#b53d55"/><text x="919" y="587" font-size="14">998</text>
+<path d="M30 614 H1070" stroke="#cfdae2"/><text x="30" y="656" font-weight="600">Cold HTML</text>
+<rect x="204" y="631" width="92" height="13" rx="3" fill="#2479ac"/><text x="302" y="643" font-size="14">787</text>
+<rect x="204" y="655" width="25" height="13" rx="3" fill="#b53d55"/><text x="235" y="667" font-size="14">211</text>
+<rect x="424" y="631" width="105" height="13" rx="3" fill="#2479ac"/><text x="535" y="643" font-size="14">896</text>
+<rect x="424" y="655" width="25" height="13" rx="3" fill="#b53d55"/><text x="455" y="667" font-size="14">218</text>
+<rect x="644" y="631" width="123" height="13" rx="3" fill="#2479ac"/><text x="773" y="643" font-size="14">1052</text>
+<rect x="644" y="655" width="27" height="13" rx="3" fill="#b53d55"/><text x="677" y="667" font-size="14">231</text>
+<rect x="864" y="631" width="121" height="13" rx="3" fill="#2479ac"/><text x="991" y="643" font-size="14">1036</text>
+<rect x="864" y="655" width="28" height="13" rx="3" fill="#b53d55"/><text x="898" y="667" font-size="14">241</text>
+<text x="30" y="732" fill="#45647c">Each row has its own linear scale from zero. Cold HTML uses a fresh connection per request.</text></g></svg>
