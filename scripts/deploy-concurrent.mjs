@@ -270,6 +270,7 @@ export async function concurrent(ctx) {
             writer(),
           ]);
           event("post-switch");
+          if (signal === "api") await v.account();
           await v.marker(drop);
           drop = false;
         },
@@ -327,7 +328,13 @@ export async function concurrent(ctx) {
             assert.equal((await readState(dir)).pending.phase, "repair");
             return;
           }
-          if (old && e.message === "Data verification failed") {
+          if (
+            old &&
+            e instanceof assert.AssertionError &&
+            e.code === "ERR_ASSERTION" &&
+            e.operator === "strictEqual" &&
+            /^Data verification failed(?:\n|$)/.test(e.message)
+          ) {
             failures++;
             return;
           }

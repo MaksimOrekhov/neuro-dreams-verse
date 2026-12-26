@@ -294,7 +294,10 @@ export async function viewers({
       return (await http(u, library, null, "read", client)).row;
     return serialize(u, async () => {
       if (slot === "repeat" && u.last) {
-        if (u.last.request.command.type === "bookmark")
+        if (
+          ["bookmark", "save"].includes(u.last.request.command.type) &&
+          u.last.body.changed
+        )
           return write(
             u,
             { type: "undo", target: u.last.request.operationId },
@@ -394,6 +397,35 @@ export async function viewers({
     );
     assert.equal(stale.row.status, 409);
     assert.equal(stale.body.reason, "STALE_REVISION");
+    // An intervening write to the same entity prevents an older inverse from undoing it.
+    await write(control, { type: "bookmark", releaseId });
+    const target = control.last.request.operationId;
+    await write(control, { type: "unbookmark", releaseId });
+    const req = {
+      operationId: randomUUID(),
+      expectedRevision: String(control.rev),
+      command: { type: "undo", target },
+    };
+    const { row, body } = await send(control, req, "undoModified");
+    assert.equal(row.status, 200);
+    assert.deepEqual(body, {
+      operationId: req.operationId,
+      revision: req.expectedRevision,
+      changed: false,
+      undo: {
+        restored: [],
+        skipped: [
+          { item: { kind: "bookmark", releaseId }, reason: "MODIFIED" },
+        ],
+      },
+    });
+    control.receipts.set(req.operationId, { request: req, body });
+    await write(control, { type: "bookmark", releaseId });
+    await write(control, {
+      type: "undo",
+      target: control.last.request.operationId,
+    });
+    await replay(control);
     for (const action of ["logout", "login", "logout-all", "login"])
       await auth(control, action);
   }
