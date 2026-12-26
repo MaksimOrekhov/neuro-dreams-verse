@@ -302,6 +302,16 @@ test('bookmark Undo, rapid toggles, timeout and temporary storage @critical', as
   await heart.click()
   await expect(page.locator('.storage-note')).toContainText('temporary')
   await expect(page.locator('.ndv-notice')).toContainText('saved')
+  await expect(page.locator('.ndv-notice')).toContainText('Temporary storage')
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const warning = document.querySelector('.storage-note')!.getBoundingClientRect()
+        const toast = document.querySelector('.ndv-notice')!.getBoundingClientRect()
+        return toast.top >= warning.bottom || toast.bottom <= warning.top
+      }),
+    )
+    .toBe(true)
   await page.mouse.move(0, 0)
   await expect(page.locator('.ndv-notice')).toHaveCount(0, { timeout: 10000 })
   await page.reload()

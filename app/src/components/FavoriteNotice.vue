@@ -14,15 +14,19 @@ import { useEventListener } from '@vueuse/core'
 
 const props = defineProps<{ dialog?: HTMLDialogElement; landing?: boolean }>()
 const library = useLibraryStore()
+const warning = ref<HTMLElement>()
+const warningBottom = ref(0)
 const below = ref(false)
 function position() {
   if (!props.landing || !open.value || props.dialog) return
+  warningBottom.value = warning.value?.getBoundingClientRect().bottom ?? 0
   const action = document.querySelector('.landing .primary')
-  below.value = !!action && action.getBoundingClientRect().top < 152
+  below.value =
+    !!action && action.getBoundingClientRect().top < Math.max(152, warningBottom.value + 90)
 }
 useEventListener('scroll', position, { passive: true })
 useEventListener('resize', position)
-watch(() => props.dialog, position, { flush: 'post' })
+watch([() => props.dialog, warning], position, { flush: 'post' })
 
 const open = ref(false)
 const version = ref(0)
@@ -41,7 +45,7 @@ watch(
 )
 </script>
 <template>
-  <p v-if="library.temporary || library.recovered" class="storage-note" role="status">
+  <p v-if="library.temporary || library.recovered" ref="warning" class="storage-note" role="status">
     {{
       library.temporary
         ? 'Storage unavailable or incompatible. Changes are temporary and will be lost on reload.'
@@ -55,7 +59,7 @@ watch(
         <ToastTitle class="notice-title"
           ><span :class="{ 'notice-name': saved !== null }">{{ name }}</span>
           {{ saved === null ? '' : saved ? 'saved' : 'removed'
-          }}<span v-if="dialog && library.temporary"> · Temporary storage</span></ToastTitle
+          }}<span v-if="library.temporary"> · Temporary storage</span></ToastTitle
         >
         <ToastAction alt-text="Undo favorite change" @click="library.undo()"
           ><Undo2 :size="15" />Undo</ToastAction
@@ -65,6 +69,7 @@ watch(
       <ToastViewport
         class="ndv-notices"
         :class="{ 'landing-notices': landing, below }"
+        :style="{ '--warning-bottom': warningBottom + 'px' }"
         label="Favorites notifications"
       />
     </ToastProvider>
@@ -157,7 +162,7 @@ dialog .ndv-notices {
   right: max(12px, env(safe-area-inset-right));
   left: auto;
   transform: none;
-  top: calc(70px + env(safe-area-inset-top));
+  top: max(calc(70px + env(safe-area-inset-top)), calc(var(--warning-bottom) + 10px));
   bottom: auto;
 }
 .landing-notices.below {
