@@ -1,0 +1,44 @@
+# Explicit production overlay. Keep it out of origin-only and unapproved runs.
+services:
+  caddy:
+    image: ${COMPOSE_PROJECT_NAME}-edge:${NDV_TAG}
+    build:
+      context: .
+      dockerfile: production.Dockerfile
+      target: edge
+    platform: linux/amd64
+    environment:
+      NDV_ISSUER: acme
+      GOMEMLIMIT: 130MiB
+      GOMAXPROCS: "2"
+    depends_on:
+      web: { condition: service_healthy }
+    ports: ["80:80/tcp", "443:443/tcp"]
+    networks: [uplink, origin]
+    volumes: [certificates:/data, edgeconfig:/config]
+    restart: unless-stopped
+    stop_grace_period: 35s
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "80"
+    read_only: true
+    tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid"]
+    cpus: 0.25
+    mem_limit: 192m
+    pids_limit: 64
+    logging:
+      driver: local
+      options: { max-size: "5m", max-file: "3" }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9080/live"]
+      interval: 5s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+
+networks:
+  uplink: {}
+volumes:
+  certificates:
+  edgeconfig:

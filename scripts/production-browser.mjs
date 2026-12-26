@@ -15,6 +15,7 @@ export async function checkWeb(
   { works, editions, paths, pages, selected },
   tag,
   root = "app/public",
+  { launch = () => chromium.launch(), prepare } = {},
 ) {
   const site = "https://ndverse.net/";
   const get = async (path) => {
@@ -74,7 +75,7 @@ export async function checkWeb(
     assert.equal((await fetch(base + path)).status, 404);
   }
 
-  const browser = await chromium.launch();
+  const browser = await launch();
   try {
     const page = await browser.newPage();
     const errors = [];
@@ -82,6 +83,7 @@ export async function checkWeb(
     page.on("response", (r) => {
       if (!r.ok() && r.status() >= 400) errors.push(r.status());
     });
+    if (prepare) await prepare(page);
     await page.route("**/*", (route) =>
       route.request().url().startsWith(base) ? route.continue() : route.abort(),
     );

@@ -1,0 +1,9 @@
+# Build an adjacent-release web image, using only two reviewed local images.
+services:
+  web:
+    image: ${COMPOSE_PROJECT_NAME}-web-pair:${NDV_TAG}-${NDV_PREVIOUS:?Set previous tag}
+    build:
+      target: compatible
+      args:
+        ACTIVE_WEB: ${COMPOSE_PROJECT_NAME}-web:${NDV_TAG}
+        PRIOR_WEB: ${COMPOSE_PROJECT_NAME}-web:${NDV_PREVIOUS}

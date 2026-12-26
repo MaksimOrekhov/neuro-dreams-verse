@@ -1,0 +1,31 @@
+name: Caddy HTTPS
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [integration, benchmark]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: node --test scripts/acceptance-docker.test.mjs
+      - run: node --experimental-strip-types scripts/edge.mjs ${{ matrix.suite }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.suite == 'benchmark'
+        with:
+          name: edge-benchmark
+          path: .local/edge-results/*.csv
+          if-no-files-found: error
+          retention-days: 30
