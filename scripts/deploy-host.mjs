@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import {
-  statfs,
-  readFile,
-  writeFile,
-  mkdir,
-  mkdtemp,
-  lstat,
-} from "node:fs/promises";
-import { command } from "./production-command.mjs";
+import { statfs, readFile, writeFile, mkdtemp, lstat } from "node:fs/promises";
+
 import {
   checkImages,
   configVersion,
@@ -114,13 +107,13 @@ export function machine({
       ),
     );
   const binding = () => sql("select storage_id from media_binding");
-  async function checkState(m) {
+  async function checkState(m, first = false) {
     await docker([
       "volume",
       "inspect",
       "--format",
       "{{.Name}}",
-      ...volumes.map((v) => id + "_" + v),
+      ...(first ? ["pgdata", "media"] : volumes).map((v) => id + "_" + v),
     ]);
     assert.deepEqual(await journal(), schema(m), "Schema drift");
     assert.equal(await binding(), m.mediaUUID);
@@ -203,7 +196,7 @@ export function machine({
   }
   async function stage(m, old, change) {
     await configure(m);
-    await checkState(m);
+    await checkState(m, !old);
     assert.equal(
       (await staticTree(docker, m.images.web.ref, Object.keys(m.site.files)))
         .sha256,

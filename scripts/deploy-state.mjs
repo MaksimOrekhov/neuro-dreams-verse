@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { open, readFile, rename } from "node:fs/promises";
-import { fingerprint, validSHA } from "./deploy-release.mjs";
+import { validSHA } from "./deploy-release.mjs";
 
 // A host lock independent of Actions concurrency. The pipe releases flock on process death.
 export async function locked(dir, work) {

@@ -12,10 +12,8 @@ import {
   inspect,
   pack,
   staticTree,
-  verifyArchive,
-  checkImages,
 } from "./deploy-release.mjs";
-import { machine, volumes } from "./deploy-host.mjs";
+import { machine, volumes, capacity } from "./deploy-host.mjs";
 import { owned } from "./acceptance-docker.mjs";
 import { planGallery } from "./production-catalog.mjs";
 import history from "../app/src/content/published.json" with { type: "json" };
@@ -324,6 +322,138 @@ async function confirm(label) {
   await library("replay");
   console.log("NDV42_PASS", label);
 }
+async function faults() {
+  await op(initial);
+  await confirm("first");
+  const b = await variant(base, "web");
+  const c = await variant(b.release, "next");
+  const reject = async (label, work, match) => {
+    await assert.rejects(work, match);
+    await confirm(label);
+  };
+  const cancel = (point) => ({
+    event: (phase) => {
+      if (phase === point) throw new Interrupted();
+    },
+  });
+  await writeFile(dir + "/invalid", "FROM scratch\nCOPY missing /missing\n");
+  await reject(
+    "build",
+    docker(["build", "-f", dir + "/invalid", dir + "/" + b.target], discard),
+    Failed,
+  );
+  await reject(
+    "stale",
+    op(b, { current: host.current.bind(null, base.sha) }),
+    /Stale SHA/,
+  );
+  await writeFile(dir + "/broken", "truncated");
+  await reject(
+    "archive",
+    op({ ...b, path: dir + "/broken" }),
+    assert.AssertionError,
+  );
+  await reject(
+    "disk",
+    op(b, { preflight: () => capacity(dir, Number.MAX_SAFE_INTEGER) }),
+    /Insufficient/,
+  );
+  await host.compose(["stop", "db"]);
+  await assert.rejects(op(b));
+  await host.up("db");
+  await confirm("postgres offline");
+  await reject("before switch", op(b, cancel("prepared")), Interrupted);
+  await op(b, {
+    event: async (phase) => {
+      if (phase === "prepared")
+        await assert.rejects(op(b), /Concurrent operation/);
+    },
+  });
+  await confirm("parallel + B");
+  await op(c);
+  await confirm("C");
+  const current = await active();
+  const next = await variant(current, "update");
+  const back = { mode: "rollback", expected: c.target, target: b.target };
+  await reject(
+    "publication fence",
+    op({ ...next, release: { ...next.release, publication: sha("revoked") } }),
+    /Publication/,
+  );
+  await reject(
+    "migration",
+    op(await variant(current, "bad-migration")),
+    Failed,
+  );
+  await reject("readiness", op(await variant(current, "bad-api")), Failed);
+  await reject("caddy", op(await variant(current, "bad-edge")), Failed);
+  const broken = {
+    event: async (phase) => {
+      if (phase === "switched") await host.compose(["stop", "web"]);
+    },
+  };
+  await reject("nginx / automatic rollback", op(next, broken));
+  assert.equal((await active()).sha, c.target);
+  await host.verify(current);
+  await reject("interrupted switch", op(next, cancel("switched")), Interrupted);
+  await host.compose(["restart", "db", "api", "web", "caddy"]);
+  await host.up("db", "api", "web", "caddy");
+  assert.equal(await op(next), "recovered");
+  await confirm("restart");
+  await assert.rejects(
+    op(next, {
+      event: async (phase) => {
+        if (phase === "switched") throw Error("postcheck");
+        if (phase === "restore") throw new Interrupted();
+      },
+    }),
+    Interrupted,
+  );
+  assert.equal(await op(next), "recovered");
+  await confirm("interrupted rollback");
+  await assert.rejects(
+    op(next, {
+      event: async (phase) => {
+        if (phase === "switched") throw Error("postcheck");
+        if (phase === "restore")
+          await docker(["image", "rm", current.images.web.ref]);
+      },
+    }),
+    Failed,
+  );
+  assert.equal((await readState(dir)).pending.phase, "restore");
+  await host.load(c.release, c.path);
+  assert.equal(await op(next), "recovered");
+  await confirm("rollback failure + resume");
+  await docker(["image", "rm", b.release.images.web.ref]);
+  await reject("missing previous", op(back), Failed);
+  await host.load(b.release, b.path);
+  await op(back);
+  await confirm("manual rollback");
+  const migration = await variant(await active(), "migration");
+  await reject(
+    "unverified restore",
+    op(migration, {
+      drill: async () => {
+        throw Error("Unverified");
+      },
+    }),
+    /Unverified/,
+  );
+  await assert.rejects(op(migration, cancel("migrated")), Interrupted);
+  const journal = await host.journal();
+  await op(migration);
+  assert.deepEqual(await host.journal(), journal);
+  await confirm("migration resumed once");
+  await reject(
+    "incompatible rollback",
+    op({ mode: "rollback", expected: migration.target, target: b.target }),
+    /Incompatible/,
+  );
+  await library("undo");
+  console.log("NDV42_PASS undo");
+}
+
 async function bench(n) {
   let ca;
   const sample = async (scenario, r, action = () => op(r)) => {
