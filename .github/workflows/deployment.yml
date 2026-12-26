@@ -1,0 +1,161 @@
+name: Deployment verification
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: deployment-verification-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.22.0'
+      - run: |
+          node --test scripts/deploy*.test.mjs scripts/acceptance-docker.test.mjs
+          for script in production/deploy-*.sh; do bash -n "$script"; done
+          node --experimental-strip-types scripts/deploy-build.mjs
+          jq -r '"## Release " + .sha, "Static SHA-256 `" + .site.sha256 + "`", "Archive SHA-256 `" + .archive.sha256 + "`"' .local/release/release.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ github.sha }}
+          path: .local/release/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+  concurrent:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/ndv-042-vps-deployment'
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [after, before]
+        clients: [1, 10, 25, 50]
+        trial: [1, 2, 3]
+        include:
+          - {version: after, clients: 25, trial: soak}
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/browsers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.version == 'before'
+        with:
+          persist-credentials: false
+          ref: 78953981407d801d4f1abce1ab67bf41f4bdbfb1
+          path: .local/baseline
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.22.0'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-${{ github.sha }}
+          path: .local/release
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libnss3-tools
+          (cd app && npm ci --no-fund --ignore-scripts && npm exec -- playwright install --only-shell chromium)
+      - name: Verify the same HTTP workload with independent fixtures
+        env:
+          VERSION: ${{ matrix.version }}
+          CLIENTS: ${{ matrix.clients }}
+          TRIAL: ${{ matrix.trial }}
+        run: |
+          mkdir -p .local/concurrent
+          if [[ $VERSION == before ]]; then
+            cp scripts/deploy-{lab,concurrent,viewers}.mjs .local/baseline/scripts/
+            mkdir -p .local/baseline/.local
+            ln -s "$PWD/app/node_modules" .local/baseline/app/node_modules
+            ln -s "$PWD/.local/release" "$PWD/.local/concurrent" .local/baseline/.local/
+            cd .local/baseline
+            test "$(git rev-parse HEAD)" = 78953981407d801d4f1abce1ab67bf41f4bdbfb1
+            git diff --exit-code -- scripts/deploy-state.mjs scripts/deploy-host.mjs server
+          fi
+          cases=(web api normal caddy auto interrupted retry)
+          if [[ $TRIAL == soak ]]; then cases=(soak); fi
+          for case_name in "${cases[@]}"; do
+            node --experimental-strip-types scripts/deploy-lab.mjs 95 "$CLIENTS" "$case_name" "$VERSION"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: concurrent-${{ matrix.version }}-${{ matrix.clients }}-${{ matrix.trial }}
+          path: .local/concurrent/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+  rehearsal:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        clients: [1, 10, 25, 50]
+        trial: [1, 2, 3]
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/ndv-042-vps-deployment') && '[{"clients":0,"trial":1},{"clients":98,"trial":1},{"clients":99,"trial":1},{"clients":97,"trial":1},{"clients":96,"trial":1}]' || '[{"clients":0,"trial":1},{"clients":98,"trial":1}]') }}
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/browsers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.22.0'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-${{ github.sha }}
+          path: .local/release
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libnss3-tools
+          cd app
+          npm ci --no-fund --ignore-scripts
+          npm exec -- playwright install --only-shell chromium
+      - run: node --experimental-strip-types scripts/deploy-lab.mjs ${{ matrix.clients }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && matrix.clients != 0
+        with:
+          name: metrics-${{ matrix.clients }}-${{ matrix.trial }}
+          path: .local/metrics/
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
+  report:
+    needs: rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.22.0'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: metrics-*
+          path: .local/input
+      - run: node scripts/deploy-report.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: deployment-results
+          path: .local/deployment/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true

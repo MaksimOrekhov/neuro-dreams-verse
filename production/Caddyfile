@@ -58,6 +58,9 @@ https://ndverse.net {
 		handle @public {
 			encode zstd gzip
 			reverse_proxy web:8080 {
+				# Bridge a short nginx replacement. Only read-only static requests reach this route.
+				lb_try_duration 1200ms
+				lb_try_interval 60ms
 				header_up -Forwarded
 				header_up -X-Real-IP
 				header_up -X-Forwarded-Port
