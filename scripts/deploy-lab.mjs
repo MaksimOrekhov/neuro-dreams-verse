@@ -1045,11 +1045,40 @@ async function bench(n) {
   await emergencyMatrix(sample);
   await sample("migration", await variant(await active(), "migration"));
 }
+async function privateFixture() {
+  assert.equal(process.argv[2], "96");
+  await owned(docker, id);
+  assert.equal(
+    await sql(
+      "select has_column_privilege('ndv_runtime','users','id','INSERT')",
+    ),
+    "f",
+  );
+  await run(
+    "migrate",
+    "node",
+    "-e",
+    `
+ const pool=require("./dist/bootstrap").database()
+ pool.connect().then(async c=>{
+ try {await require("./dist/db/access").enforceAccess(c,"ndv_runtime","ndv",false)}
+ finally {c.release()}
+ }).catch(()=>process.exitCode=1).finally(()=>pool.end())`,
+  );
+  assert.equal(
+    await sql(
+      "select has_column_privilege('ndv_runtime','users','id','INSERT')",
+    ),
+    "t",
+  );
+  console.log("R3_LOOPBACK enabled on fixture only");
+}
 async function reproduce() {
   await op(initial);
   const b = await variant(base, "committed");
   await op(b);
   await confirm("B committed");
+  await privateFixture();
   assert.match(await sql("show server_version"), /^17\./);
   const back = { mode: "rollback", target: base.sha, expected: b.target };
   await compose(["stop", "web"]);
@@ -1066,10 +1095,10 @@ async function reproduce() {
  const assert=require('node:assert/strict')
  const origin="http://127.0.0.1:3000"
  const body={username:"review",password:require("node:crypto").randomBytes(20).toString("hex")}
- let cookie=""
+ let cookie="",step=0,code=0
  async function send(path,payload,status){
  const r=await fetch(origin+"/api/v1/"+path,{method:payload?"POST":"GET",headers:{origin,cookie,"X-NDV-Request":"1","Content-Type":"application/json"},body:JSON.stringify(payload)})
- assert.equal(r.status,status)
+ step++; code=r.status;assert.equal(r.status,status)
  if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0]
  return r.text()
  }
@@ -1080,7 +1109,7 @@ async function reproduce() {
  assert.equal(saved.changed,true)
  assert.equal(JSON.parse(await send("me/library",undefined,200)).revision,"1")
  console.log(JSON.stringify({http:200,revision:saved.revision}))
- })().catch(()=>process.exit(1))`,
+ })().catch(()=>console.log(JSON.stringify({step,code})))`,
       ),
     );
   for (let i = 1; i <= 3; i++) {
@@ -1092,7 +1121,9 @@ async function reproduce() {
             checkpoint = (await readState(dir)).pending.users;
             assert.ok(checkpoint);
             console.log("R3_INTENT", ms());
-            console.log("R3_SAVE", await api(), ms());
+            const write = await api();
+            console.log("R3_SAVE", write, ms());
+            assert.equal(write.http, 200);
           }
         },
       }),
