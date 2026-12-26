@@ -10,8 +10,8 @@ export function runtimeRole(name: string) {
   return name + '_runtime'
 }
 
-async function privileges(client: PoolClient, password: string) {
-  if (!password || password.length < 16 || password.includes('\0'))
+async function privileges(client: PoolClient, password: string | null) {
+  if (password !== null && (password.length < 16 || password.includes('\0')))
     throw Error('Invalid runtime credential')
   const {
     rows: [{ name }],
@@ -26,6 +26,7 @@ shobj_description(r.oid,'pg_authid') as marker from pg_roles r where rolname=$1`
     [role],
   )
   if (!rows.length) {
+    if (password === null) throw Error('Runtime role has not been provisioned')
     // Dedicated local cluster. Restrict PostgreSQL's default PUBLIC TEMP once.
     await client.query('REVOKE TEMPORARY ON DATABASE ' + escapeIdentifier(name) + ' FROM PUBLIC')
     // Bind the credential separately so it never appears in logged SQL text.
@@ -57,10 +58,10 @@ shobj_description(r.oid,'pg_authid') as marker from pg_roles r where rolname=$1`
     )
       throw Error('Unexpected runtime privileges: role attributes, membership or ownership')
   }
-  await enforceAccess(client, role, name)
+  await enforceAccess(client, role, name, password === null)
 }
 
-export async function migrate(client: PoolClient, media: string, password: string) {
+export async function migrate(client: PoolClient, media: string, password: string | null) {
   const db = drizzle(client)
   await client.query('BEGIN')
   try {

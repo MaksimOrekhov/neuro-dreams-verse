@@ -1,0 +1,41 @@
+name: Production Compose
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: |
+          npm ci --prefix app --no-fund
+          npm ci --prefix server --no-fund --ignore-scripts
+          npm audit --prefix app
+          npm audit --prefix server
+          cd app && npm exec -- playwright install --only-shell chromium
+      - run: node --test scripts/acceptance-docker.test.mjs
+      - run: node --experimental-strip-types --test scripts/production-*.test.mjs
+      - run: node --experimental-strip-types scripts/production-browser-fixture.mjs
+      - name: Smoke with two disposable generations of root-owned secrets
+        run: node --experimental-strip-types scripts/production-smoke.mjs --provision
+
+  archive-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: node scripts/production-benchmark.mjs

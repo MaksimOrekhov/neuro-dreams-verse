@@ -4,3 +4,4 @@ app/**/*.png binary
 app/**/*.webp binary
 .github/workflows/*.yml text eol=lf
 server/** text=auto eol=lf
+production/** text eol=lf

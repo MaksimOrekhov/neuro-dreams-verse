@@ -7,6 +7,8 @@ import {
   type DynamicModule,
 } from '@nestjs/common'
 import { assertReady, database, type Config } from '../bootstrap'
+import { LocalStorage } from '../media/local'
+import { assertIdentity } from '../media/storage'
 
 export class Storage {
   readonly pool
@@ -32,7 +34,12 @@ class HealthController {
   @Get('ready')
   async ready() {
     try {
-      await assertReady(this.storage.pool, this.storage.config.media)
+      const { pool, config } = this.storage
+      await assertReady(pool, config.media)
+      if (config.production) {
+        const { rows } = await pool.query('SELECT storage_id FROM public.media_binding')
+        if (rows.length) await assertIdentity(new LocalStorage(config.media), rows[0].storage_id)
+      }
       return { status: 'ready' }
     } catch {
       throw new ServiceUnavailableException()

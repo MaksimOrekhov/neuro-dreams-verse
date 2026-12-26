@@ -38,33 +38,56 @@ const libraryPolicy = {
   },
 }
 
-export async function enforceAccess(client: PoolClient, role: string, database: string) {
+export async function enforceAccess(
+  client: PoolClient,
+  role: string,
+  database: string,
+  publicOnly = false,
+) {
   const user = escapeIdentifier(role)
   const db = escapeIdentifier(database)
-  const tables = Object.values(readPolicy).flat()
+  const tables = publicOnly
+    ? [
+        ...readPolicy.infrastructure,
+        ...readPolicy.media,
+        'works',
+        'releases',
+        'asset_versions',
+        'media_files',
+        'catalog_revisions',
+        'catalog_publication',
+      ]
+    : Object.values(readPolicy).flat()
   const targets = tables.map((t) => 'public.' + escapeIdentifier(t)).join(',')
-  for (const [name, policy] of Object.entries(libraryPolicy)) {
-    const target = 'public.' + escapeIdentifier(name)
-    const columns = policy.columns.map(escapeIdentifier).join(',')
-    const permissions = ['SELECT(' + columns + ')', 'INSERT(' + columns + ')']
-    if ('update' in policy)
-      permissions.push('UPDATE(' + policy.update.map(escapeIdentifier).join(',') + ')')
-    if ('remove' in policy) permissions.push('DELETE')
-    await client.query(
-      'REVOKE ALL ON TABLE ' +
-        target +
-        ' FROM ' +
-        user +
-        '; GRANT ' +
-        permissions.join(',') +
-        ' ON TABLE ' +
-        target +
-        ' TO ' +
-        user,
-    )
-  }
-  // RESTRICT (the default) prevents cascading into grants made to third parties.
-  await client.query(`REVOKE ALL ON DATABASE ${db} FROM ${user};
+  if (publicOnly) {
+    // CONNECT is provisioned by the database owner. The migrator owns only public.
+    await client.query(`REVOKE ALL ON SCHEMA public FROM ${user};
+      REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${user};
+      GRANT USAGE ON SCHEMA public TO ${user};
+      GRANT SELECT ON TABLE ${targets} TO ${user}`)
+  } else {
+    for (const [name, policy] of Object.entries(libraryPolicy)) {
+      const target = 'public.' + escapeIdentifier(name)
+      const columns = policy.columns.map(escapeIdentifier).join(',')
+      const permissions = ['SELECT(' + columns + ')', 'INSERT(' + columns + ')']
+      if ('update' in policy)
+        permissions.push('UPDATE(' + policy.update.map(escapeIdentifier).join(',') + ')')
+      if ('remove' in policy) permissions.push('DELETE')
+      await client.query(
+        'REVOKE ALL ON TABLE ' +
+          target +
+          ' FROM ' +
+          user +
+          '; GRANT ' +
+          permissions.join(',') +
+          ' ON TABLE ' +
+          target +
+          ' TO ' +
+          user,
+      )
+    }
+    // RESTRICT (the default) prevents cascading into grants made to third parties.
+    await client.query(`REVOKE ALL ON DATABASE ${db} FROM ${user};
  REVOKE ALL ON SCHEMA public FROM ${user};
  REVOKE ALL ON TABLE ${targets},public.users,public.login_identities,public.sessions FROM ${user};
  GRANT SELECT(id,generation),INSERT(id),UPDATE(generation) ON public.users TO ${user};
@@ -73,6 +96,7 @@ export async function enforceAccess(client: PoolClient, role: string, database: 
  GRANT CONNECT ON DATABASE ${db} TO ${user};
  GRANT USAGE ON SCHEMA public TO ${user};
  GRANT SELECT ON TABLE ${targets} TO ${user}`)
+  }
 
   // Inspect effective privileges, including PUBLIC and column ACLs. Ignore only
   // PostgreSQL's own namespaces, whose standard functions are required for SELECT.
@@ -82,7 +106,7 @@ export async function enforceAccess(client: PoolClient, role: string, database: 
  ), relations AS (
    SELECT c.oid,c.relkind,n.nspname='public' AND c.relname::text=ANY($2::text[]) AS readable,
    CASE WHEN n.nspname='public' THEN $3::jsonb->c.relname::text END AS policy,
-   CASE WHEN n.nspname='public' AND c.relname IN ('users','login_identities','sessions') THEN c.relname END AS private_table
+   CASE WHEN NOT $4::boolean AND n.nspname='public' AND c.relname IN ('users','login_identities','sessions') THEN c.relname END AS private_table
    FROM pg_class c JOIN namespaces n ON n.oid=c.relnamespace
  ), violations AS (
  SELECT 'database' AS scope WHERE has_database_privilege($1,current_database(),'CREATE,TEMP,CONNECT WITH GRANT OPTION')
@@ -119,7 +143,7 @@ export async function enforceAccess(client: PoolClient, role: string, database: 
  UNION ALL SELECT 'routine' FROM pg_proc p JOIN namespaces n ON p.pronamespace=n.oid
    WHERE has_function_privilege($1,p.oid,'EXECUTE')
  ) SELECT scope FROM violations LIMIT 1`,
-    [role, tables, JSON.stringify(libraryPolicy)],
+    [role, tables, JSON.stringify(publicOnly ? {} : libraryPolicy), publicOnly],
   )
   if (rows.length) throw Error('Unexpected runtime privileges: ' + rows[0].scope)
 }

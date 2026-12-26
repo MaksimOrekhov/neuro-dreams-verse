@@ -3,8 +3,8 @@ import { migrate } from './db/migrate'
 
 async function start() {
   const config = settings()
-  const password = process.env.NDV_RUNTIME_PASSWORD
-  if (!password || password === config.database.password)
+  const password = config.production ? null : process.env.NDV_RUNTIME_PASSWORD
+  if (password !== null && (!password || password === config.database.password))
     throw Error('Missing separate runtime password')
   const pool = database({ ...config, database: { ...config.database, query_timeout: 60000 } })
   try {
@@ -12,6 +12,10 @@ async function start() {
     try {
       await migrate(client, config.media, password)
       console.log('Catalog schema ready')
+      if (password === null) {
+        const { maxRSS, userCPUTime, systemCPUTime } = process.resourceUsage()
+        console.log(JSON.stringify({ maxRSS, cpuUs: userCPUTime + systemCPUTime }))
+      }
     } finally {
       client.release()
     }
@@ -32,6 +36,6 @@ start().catch((error) => {
               error.message?.startsWith('Unexpected runtime privileges:')
             ? error.message
             : 'Check PostgreSQL, volume compatibility and media directory permissions.'
-  console.error('Local migration failed.', reason)
+  console.error('Migration failed.', reason)
   process.exitCode = 1
 })

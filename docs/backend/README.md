@@ -1,5 +1,7 @@
 # Local development
 
+For the isolated Linux production stack, file credentials, startup, measurements and rollback see [NDV-040](production.md).
+
 Run the [Docker acceptance suite](acceptance.md) from a clean checkout. See [Windows prerequisites](docker-windows.md) and [VPS readiness](vps-readiness.md) before choosing a host.
 
 See [private backups](backup.md), [disaster recovery](disaster-recovery.md) and [operational diagnostics and benchmarks](operations.md).
