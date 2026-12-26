@@ -13,6 +13,7 @@
 !app/package-lock.json
 !app/tsconfig.json
 !app/index.html
+!app/landing.html
 !app/vite.config.ts
 !app/scripts/*.ts
 !app/src/**/*.ts

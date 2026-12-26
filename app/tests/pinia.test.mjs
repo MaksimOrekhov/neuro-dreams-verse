@@ -26,6 +26,30 @@ async function deliver(tab) {
 const folder = { id: 'legacy', name: 'Moon', ids: [] }
 const file = (tab, kind, ids) => tab.edit({ kind, ids, id: folder.id }, kind)
 
+test('bookmark Undo keeps order and independent changes, even with delayed events', async () => {
+  const { a, b, open } = tabs({ collections: ['A', 'B', 'C'] })
+  a.bookmark('B')
+  await deliver(b)
+  b.bookmark('D')
+  await nextTick()
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().bookmarks, ['A', 'B', 'C', 'D'])
+})
+
+test('bookmark Undo cannot override a newer remove and re-add in another tab', async () => {
+  const { a, b, open } = tabs()
+  a.bookmark('A')
+  await deliver(b)
+  b.bookmark('A')
+  await nextTick()
+  b.bookmark('A')
+  await nextTick()
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().bookmarks, ['A'])
+})
+
 for (const kind of ['remove', 'delete']) {
   for (const delayed of [false, true]) {
     test(`Undo folder ${kind} respects re-saves with ${delayed ? 'delayed' : 'delivered'} events`, async () => {

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { atmosphere } from '../atmosphere'
+import { useEventListener } from '@vueuse/core'
+import { canonical, wallpaperPath } from '../publicLinks'
 import { useMediaEvents } from '../snapshot'
 import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
 import {
@@ -35,6 +37,7 @@ const emit = defineEmits<{
   open: [Wallpaper]
 }>()
 const modal = ref<HTMLDialogElement>()
+defineExpose({ modal })
 const canvas = ref<HTMLCanvasElement>()
 const image = ref<HTMLImageElement>()
 const ready = ref(false)
@@ -189,7 +192,7 @@ function keys(e: KeyboardEvent) {
   e.preventDefault()
 }
 async function share() {
-  const url = new URL(props.sharePath ?? '#/wallpapers?art=' + props.item.slug, location.href)
+  const url = new URL(props.sharePath ?? canonical(wallpaperPath(props.item.slug)), location.href)
   try {
     await navigator.clipboard.writeText(url.href)
     message.value = 'Link copied'
@@ -219,6 +222,10 @@ function cancelExport() {
   prepared.value = undefined
   shareNow.value = false
 }
+useEventListener('pagehide', () => {
+  cancelOriginal()
+  cancelExport()
+})
 watch(crop, cancelExport, { flush: 'sync' })
 watch(
   ready,
@@ -620,6 +627,7 @@ h2 {
 }
 .multiline h2 {
   display: grid;
+  overflow: hidden;
   align-items: center;
   height: 2.2em;
   font-size: min(8.5cqw, 30px);

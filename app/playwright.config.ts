@@ -31,6 +31,11 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: 'node scripts/static.mjs',
+      url: 'http://127.0.0.1:4191/',
+      reuseExistingServer: false,
+    },
+    {
       command: 'npm run dev -- --host 127.0.0.1 --port 4188 --strictPort',
       env: { VITE_CATALOG_MODE: 'api' },
       url: 'http://127.0.0.1:4188/',
