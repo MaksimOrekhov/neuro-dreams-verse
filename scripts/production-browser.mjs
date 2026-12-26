@@ -107,9 +107,11 @@ export async function checkWeb(
       });
     });
     const button = (name) => page.getByRole("button", { name, exact: true });
-    for (const { path, work } of pages) {
-      await page.goto(base + path + "?q=private");
-      await page.reload();
+    async function checkSharing(path) {
+      await page.evaluate(() => {
+        sessionStorage.removeItem("shared");
+        sessionStorage.removeItem("copied");
+      });
       await button("Share").click();
       await button("Copy link").click();
       assert.deepEqual(
@@ -119,7 +121,19 @@ export async function checkWeb(
         ]),
         [site + path, site + path],
       );
-      if (!work) continue;
+    }
+    for (const { path, work, release } of pages) {
+      await page.goto(base + path + "?q=private");
+      await button("Share").waitFor();
+      await page.reload();
+      await checkSharing(path);
+      if (release) {
+        await page.goto(base + "#/collections/" + release.slug);
+        await button("Share").waitFor();
+        await page.reload();
+        await checkSharing(path);
+        continue;
+      }
       const downloads = [
         page
           .waitForEvent("download")
@@ -157,6 +171,7 @@ export async function checkWeb(
       assert.equal((await readFile(await jpg.path())).readUInt16BE(), 0xffd8);
     }
     await page.goto(base + "#/wallpapers?art=" + selected.work.slug);
+    await button("Copy wallpaper link").waitFor();
     await page.reload();
     await page.evaluate(() => sessionStorage.removeItem("copied"));
     await button("Copy wallpaper link").click();

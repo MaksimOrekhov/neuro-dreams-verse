@@ -6,7 +6,7 @@ import CollectionCover from '../components/CollectionCover.vue'
 import MoonCard from '../ui/MoonCard.vue'
 import PublicShare from '../components/PublicShare.vue'
 import { collectionPath } from '../publicLinks'
-const published = import.meta.env.MODE === 'production'
+const published = import.meta.env.MODE === 'production' || import.meta.env.MODE === 'origin'
 
 const { volume, term, library, visible, navigate, open } = useGallery()
 </script>

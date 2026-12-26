@@ -53,7 +53,14 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
         prepare: async (page) => {
           page.on("popup", () => log("popup"));
           page.on("download", () => log("download"));
-          page.on("pageerror", (e) => log("pageerror " + e.name));
+          page.on("pageerror", (e) =>
+            log(
+              "pageerror " +
+                e.name +
+                " " +
+                e.message.replace(/https?:\S+/g, "[url]").slice(0, 90),
+            ),
+          );
           page.on("requestfailed", (r) => log("failed " + r.resourceType()));
           await page.exposeFunction("recordCsp", (directive) => {
             violations.push(directive);
@@ -79,8 +86,12 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
           log("routes");
           for (const section of ["collections", "wallpapers"]) {
             await page.goto(base + "#/" + section);
+            const heading = page
+              .locator("h1#heading")
+              .filter({ hasText: new RegExp(section, "i") });
+            await heading.waitFor();
             await page.reload();
-            await page.locator("#app h1").first().waitFor();
+            await heading.waitFor();
           }
           if (engine === "chromium") {
             await page
