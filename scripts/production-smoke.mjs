@@ -1,15 +1,29 @@
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { command, collect, Failed } from "./production-command.mjs";
+import { scanSite } from "./production-archive.mjs";
 import { tmpdir } from "node:os";
-import { createReadStream } from "node:fs";
-import { mkdtemp, writeFile, readFile, rm, chmod } from "node:fs/promises";
+import {
+  mkdtemp,
+  writeFile,
+  readFile,
+  rm,
+  stat,
+  rename,
+} from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { localDocker, owned } from "./acceptance-docker.mjs";
-import { checkWeb, works, original } from "./production-browser.mjs";
+import { checkWeb, original } from "./production-browser.mjs";
+import { planGallery, projection } from "./production-catalog.mjs";
+import history from "../app/src/content/published.json" with { type: "json" };
 
 assert.equal(process.platform, "linux");
+assert.equal(
+  process.argv[2],
+  "--provision",
+  "Run on a disposable Linux host with --provision and non-interactive sudo",
+);
+const gallery = planGallery(history);
 const id = "ndv40-" + randomBytes(10).toString("hex");
 const roles = ["owner", "migrator", "runtime"];
 const services = ["db", "api", "web", "migrate"];
@@ -17,11 +31,6 @@ const labels = { "ndv.acceptance": id };
 const tagged = (names) =>
   Object.fromEntries(names.map((name) => [name, { labels }]));
 const tokens = [];
-const generate = () => {
-  const value = randomBytes(32).toString("hex");
-  tokens.push(value);
-  return value;
-};
 function safe(value) {
   if (tokens.some((v) => value.includes(v)))
     throw Error("Credential canary leak");
@@ -40,41 +49,39 @@ const quantiles = (samples) => {
     (q) => +samples[Math.ceil(q * samples.length) - 1].toFixed(2),
   );
 };
-class Failed extends Error {}
 let tag = "baseline";
+let secretDir;
+const controller = new AbortController();
+let cleaning = false;
+const discard = (stream) => collect(stream, tokens, 0);
+const execute = (args, env, consume) =>
+  command("docker", args, {
+    env: { ...env, NDV_TAG: tag, NDV_SECRET_DIR: secretDir },
+    tokens,
+    consume,
+    signal: cleaning ? undefined : controller.signal,
+  });
+const docker = await localDocker(process.env, execute);
 const temp = await mkdtemp(tmpdir() + "/" + id + "-");
 const override = temp + "/probe.json";
-const execute = async (args, env) => {
-  let result;
-  try {
-    result = await promisify(execFile)("docker", args, {
-      env: { ...env, NDV_TAG: tag, NDV_SECRET_DIR: temp },
-      maxBuffer: 16 * 1024 * 1024,
-      timeout: 600000,
-    });
-  } catch (e) {
-    const message = safe((e.stdout ?? "") + (e.stderr ?? ""));
-    if (typeof e.code !== "number" || e.killed)
-      throw Error("Docker unavailable or timed out");
-    throw new Failed(message.slice(-1800));
-  }
-  safe(result.stderr);
-  return safe(result.stdout.trim());
-};
-const docker = await localDocker(process.env, execute);
-const compose = (...args) =>
-  docker([
-    "compose",
-    "--env-file",
-    "scripts/acceptance.env",
-    "-p",
-    id,
-    "-f",
-    "compose.production.yaml",
-    "-f",
-    override,
-    ...args,
-  ]);
+const composeStream = (consume, ...args) =>
+  docker(
+    [
+      "compose",
+      "--env-file",
+      "scripts/acceptance.env",
+      "-p",
+      id,
+      "-f",
+      "compose.production.yaml",
+      "-f",
+      override,
+      ...args,
+    ],
+    consume,
+  );
+const compose = (...args) => composeStream(undefined, ...args);
+const logs = () => composeStream(discard, "logs", "--no-color");
 const exec = (service, ...args) => compose("exec", "-T", service, ...args);
 const api = (code) => exec("api", "node", "-e", code);
 const sql = (query) =>
@@ -92,7 +99,7 @@ const up = (...options) =>
   );
 const down = async () => {
   await owned(docker, id);
-  await compose("logs", "--no-color");
+  await logs();
   await compose("down");
 };
 const maintenance = async (...args) =>
@@ -110,6 +117,7 @@ const library = async (action) =>
     "-e",
     await readFile("scripts/production-library.cjs", "utf8"),
     action,
+    String(gallery.selected.work.id),
   );
 const http = async (path, status) =>
   api(`
@@ -176,13 +184,17 @@ async function isolation() {
       "true",
     );
   await assert.rejects(exec("api", "touch", "/data/media/forbidden"), Failed);
-  const files = await exec("web", "tar", "-cf", "-", "-C", "/srv", ".");
-  assert.ok(files.includes("revision.json"));
-  assert.ok(
-    !/NDV_PRIVATE_CANARY|PGPASSWORD|APPROVE-TEST-|\/api\/v1|art0\.webp|holly-archer|\.map\x00/.test(
-      files,
-    ),
-    "Unexpected private or sample artifact",
+  await composeStream(
+    (stream) => scanSite(stream, { required: gallery.required, tokens }),
+    "exec",
+    "-T",
+    "web",
+    "tar",
+    "-cf",
+    "-",
+    "-C",
+    "/srv",
+    ".",
   );
   await assert.rejects(
     exec("web", "wget", "-T", "2", "-O", "-", "http://db:5432/"),
@@ -239,7 +251,7 @@ async function cgroups() {
 async function benchmark(base) {
   const before = await cgroups();
   const start = performance.now();
-  const path = "wallpapers/" + works[0].slug + "/";
+  const path = gallery.selected.path;
   const samples = [];
   for (let i = 0; i < 105; i++) {
     const t = performance.now();
@@ -274,30 +286,45 @@ async function benchmark(base) {
     await exec("api", "du", "-sk", "/data/media"),
   ].map((x) => parseInt(x));
 }
-async function write(role, value) {
-  const path = temp + "/" + role;
-  // Synthetic only. Private parent, readable through Compose's individual file mounts.
-  await rm(path, { force: true });
-  await writeFile(path, value + "\n");
-  await chmod(path, 0o444);
-}
-async function scanImages(refs) {
-  // Inspect the saved archive, including intermediate layer bytes where uncompressed.
-  // The served filesystem is checked separately, regardless of layer compression.
-  const path = temp + "/images.tar";
-  await docker(["image", "save", "-o", path, ...refs]);
-  const needles = tokens.map((value) => Buffer.from(value));
-  let tail = Buffer.alloc(0);
-  for await (const chunk of createReadStream(path, {
-    highWaterMark: 1024 * 1024,
-  })) {
-    const data = Buffer.concat([tail, chunk]);
-    if (needles.some((needle) => data.includes(needle)))
-      throw Error("Image canary leak");
-    tail = data.subarray(-63);
+// Run only on an isolated Linux runner. The unprivileged driver owns the
+// private directory for cleanup. Each file retains its production uid/gid/mode.
+const sudo = (...args) => command("sudo", ["-n", ...args], { timeout: 15000 });
+async function provision(dir) {
+  try {
+    await sudo("bash", "production/provision.sh", dir);
+  } finally {
+    await sudo("chown", String(process.getuid()), dir);
   }
-  await rm(path);
+  for (const role of roles) {
+    const path = dir + "/" + role;
+    const { mode, uid, gid } = await stat(path);
+    assert.deepEqual([mode & 0o777, uid, gid], [0o440, 0, 19040]);
+    const secret = await sudo("cat", path);
+    if (!/^[a-f0-9]{64}$/.test(secret) || tokens.includes(secret))
+      throw Error("Invalid synthetic secret");
+    tokens.push(secret);
+  }
+  console.log("Verified provisioned files root:19040 0440");
 }
+
+async function rejectCredentials() {
+  const check = () => compose("run", "--rm", "--no-deps", "-T", "db", "check");
+  await check();
+  const file = secretDir + "/runtime";
+  await rename(file, file + ".held");
+  try {
+    await assert.rejects(check, Failed);
+    for (const invalid of ["", "malformed", tokens[1]]) {
+      await writeFile(file, invalid + "\n", { flag: "wx", mode: 0o440 });
+      await sudo("chown", "root:19040", file);
+      await assert.rejects(check, Failed);
+      await rm(file);
+    }
+  } finally {
+    await rename(file + ".held", file);
+  }
+}
+
 async function run() {
   const config = JSON.parse(await compose("config", "--format", "json"));
   assert.equal(config.name, id);
@@ -305,7 +332,7 @@ async function run() {
   for (const name of ["db", "api", "migrate"])
     assert.ok(!config.services[name].ports?.length);
   await durations("buildMs", () =>
-    compose("--profile", "maintenance", "build", "--no-cache"),
+    composeStream(discard, "--profile", "maintenance", "build", "--no-cache"),
   );
   metrics.images = {};
   for (const name of ["db", "api", "web", "maintenance"]) {
@@ -315,20 +342,16 @@ async function run() {
     metrics.images[name] = { bytes: image.Size, id: image.Id };
     await docker(["history", "--no-trunc", ref]);
   }
-  await scanImages(
-    Object.keys(metrics.images).map((name) => id + "-" + name + ":" + tag),
+  await docker(
+    [
+      "image",
+      "save",
+      ...Object.keys(metrics.images).map((name) => id + "-" + name + ":" + tag),
+    ],
+    discard,
   );
   console.log("Credential rejection");
-  const check = () => compose("run", "--rm", "--no-deps", "-T", "db", "check");
-  await check();
-  await rm(temp + "/owner");
-  await assert.rejects(check, Failed);
-  await write("owner", generate());
-  for (const invalid of ["", "malformed", tokens[1]]) {
-    await write("runtime", invalid);
-    await assert.rejects(check, Failed);
-  }
-  await write("runtime", generate());
+  await rejectCredentials();
   await durations("firstMs", () => up());
   metrics.migration = JSON.parse(
     (await compose("logs", "--no-log-prefix", "migrate"))
@@ -355,31 +378,35 @@ async function run() {
   const expected = await state();
   const marker = await exec("api", "cat", "/data/media/.ndv-media");
   assert.ok(expected.includes(marker.split(":").at(-1)));
+  const digests = {};
+  for (const work of gallery.works)
+    digests[work.id] = createHash("sha256")
+      .update(await original(work.variants.download))
+      .digest("hex");
+  const expectedCatalog = createHash("sha256")
+    .update(projection(gallery, digests))
+    .digest("hex");
   const verify = async () => {
     assert.equal(await state(), expected);
     assert.equal(await exec("api", "cat", "/data/media/.ndv-media"), marker);
     assert.ok((await maintenance("verify")).ready);
     await library("replay");
-    const result = JSON.parse(
-      await api(`(async()=>{
+    const result = await api(`(async()=>{
       const base="http://127.0.0.1:3000";
       const {catalog}=await (await fetch(base+"/api/v1/catalog")).json();
+      const {createHash}=require("node:crypto");
       const digests={};
       for(const w of catalog.works){
         const r=await fetch(base+w.variants.download.url);
-        digests[w.id]=require("node:crypto").createHash("sha256").update(Buffer.from(await r.arrayBuffer())).digest("hex");
+        if(!r.ok) throw Error("download failed");
+        const hash=createHash("sha256");
+        for await(const chunk of r.body) hash.update(chunk);
+        digests[w.id]=hash.digest("hex");
       }
-      console.log(JSON.stringify(digests));
-    })()`),
-    );
-    assert.equal(Object.keys(result).length, works.length);
-    for (const w of works)
-      assert.equal(
-        result[w.id],
-        createHash("sha256")
-          .update(await original(w.variants.download))
-          .digest("hex"),
-      );
+      const data=(${projection.toString()})(catalog,digests);
+      console.log(createHash("sha256").update(data).digest("hex"));
+    })()`);
+    assert.equal(result, expectedCatalog);
   };
   await verify();
   console.log("Missing bound marker");
@@ -406,7 +433,7 @@ async function run() {
   }
   await http("/health/ready", 200);
   console.log("Static origin and browser");
-  await checkWeb(await port());
+  await checkWeb(await port(), gallery, tag);
   await benchmark(await port());
   console.log("MEASURED", JSON.stringify(metrics));
   await compose("stop");
@@ -455,7 +482,7 @@ async function run() {
   await verify();
   console.log("Rotate credentials");
   await down();
-  for (const role of roles) await write(role, generate());
+  secretDir = temp + "/second";
   await compose("up", "--no-deps", "-d", "db");
   await assert.rejects(
     compose("run", "--rm", "--no-deps", "-T", "migrate"),
@@ -468,7 +495,7 @@ async function run() {
   const prior = (await inspect("web")).Image;
   const priorApi = (await inspect("api")).Image;
   tag = "candidate";
-  await compose("build", "api", "web");
+  await composeStream(discard, "build", "api", "web");
   await up("--no-deps", "api", "web");
   assert.notEqual((await inspect("web")).Image, prior);
   assert.notEqual((await inspect("api")).Image, priorApi);
@@ -493,33 +520,43 @@ Object.assign(overrideServices.web, {
   networks: ["origin", "probe"],
   ports: ["127.0.0.1::8080"],
 });
-await writeFile(
-  override,
-  JSON.stringify({
-    services: overrideServices,
-    networks: tagged(["origin", "data", "probe"]),
-    volumes: tagged(["pgdata", "media"]),
-  }),
-);
-for (const role of roles) await write(role, generate());
+const interrupt = () => controller.abort();
+process.on("SIGINT", interrupt);
+process.on("SIGTERM", interrupt);
 try {
+  await writeFile(
+    override,
+    JSON.stringify({
+      services: overrideServices,
+      networks: tagged(["origin", "data", "probe"]),
+      volumes: tagged(["pgdata", "media"]),
+    }),
+  );
+  secretDir = temp + "/first";
+  await provision(secretDir);
+  await provision(temp + "/second");
   await owned(docker, id);
-  await run();
+  try {
+    await run();
+  } finally {
+    cleaning = true;
+    await owned(docker, id);
+    try {
+      await logs();
+    } finally {
+      await compose("--profile", "maintenance", "down", "-v", "--rmi", "all");
+      for (const name of ["api", "web"]) {
+        const ref = id + "-" + name + ":candidate";
+        if (await docker(["image", "ls", "-q", ref]))
+          await docker(["image", "rm", ref]);
+      }
+    }
+  }
 } catch (error) {
   console.error(safe(String(error.stack)));
-  console.error((await compose("logs", "--tail", "12")).slice(-2200));
   process.exitCode = 1;
 } finally {
-  try {
-    await owned(docker, id);
-    await compose("logs");
-    await compose("--profile", "maintenance", "down", "-v", "--rmi", "all");
-    for (const name of ["api", "web"]) {
-      const ref = id + "-" + name + ":candidate";
-      if (await docker(["image", "ls", "-q", ref]))
-        await docker(["image", "rm", ref]);
-    }
-  } finally {
-    await rm(temp, { recursive: true, force: true });
-  }
+  process.off("SIGINT", interrupt);
+  process.off("SIGTERM", interrupt);
+  await rm(temp, { recursive: true, force: true });
 }

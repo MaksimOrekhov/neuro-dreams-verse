@@ -11,19 +11,22 @@ const library = new LibraryService({
 });
 async function run() {
   const action = process.argv[1];
+  const id = Number(process.argv[2]);
+  assert.ok(
+    Number.isSafeInteger(id) && id >= 0 && String(id) === process.argv[2],
+  );
   if (action === "save")
     await pool.query("insert into users(id) values($1)", [owner]);
   const request = {
     operationId: target,
     expectedRevision: "0",
-    command: { type: "save", ids: [10002] },
+    command: { type: "save", ids: [id] },
   };
-  if (action !== "save")
-    assert.deepEqual((await library.read()).saved, [10002]);
+  if (action !== "save") assert.deepEqual((await library.read()).saved, [id]);
   const receipt = await library.apply(undefined, request);
   assert.equal(receipt.revision, "1");
   assert.equal(receipt.changed, true);
-  assert.deepEqual((await library.read()).saved, [10002]);
+  assert.deepEqual((await library.read()).saved, [id]);
   if (action === "undo") {
     const result = await library.apply(undefined, {
       operationId: "505da671-2836-4f4e-8040-a1998ef772af",

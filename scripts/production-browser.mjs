@@ -1,30 +1,29 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { publicCatalog } from "../app/src/content/publicCatalog.ts";
-import history from "../app/src/content/published.json" with { type: "json" };
+import { receipt } from "../app/scripts/receipt.ts";
 
 const { chromium } = createRequire(
   new URL("../app/package.json", import.meta.url),
 )("@playwright/test");
-export const { works, releases } = publicCatalog(history);
 export const original = (variant) =>
   readFile(new URL("../app/public/" + variant.url, import.meta.url));
 
-export async function checkWeb(base) {
+export async function checkWeb(
+  base,
+  { works, editions, paths, pages, selected },
+  tag,
+) {
   const site = "https://ndverse.net/";
-  const paths = [
-    "",
-    ...releases.map((r) => "collections/" + r.slug + "/"),
-    ...works.map((w) => "wallpapers/" + w.slug + "/"),
-  ];
   const get = async (path) => {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
     return response;
   };
-  assert.equal(works.length, 4);
-  assert.equal(releases[0].title, "Steel, Flame and Sunlight");
+  assert.deepEqual(await (await get("revision.json")).json(), {
+    revision: tag,
+    releases: editions.map((e) => receipt(e, "app/public")),
+  });
   assert.ok(
     (await (await get("robots.txt")).text()).includes(site + "sitemap.xml"),
   );
@@ -93,7 +92,7 @@ export async function checkWeb(base) {
       });
     });
     const button = (name) => page.getByRole("button", { name, exact: true });
-    for (const path of paths.slice(1)) {
+    for (const { path, work } of pages) {
       await page.goto(base + path + "?q=private");
       await page.reload();
       await button("Share").click();
@@ -105,12 +104,11 @@ export async function checkWeb(base) {
         ]),
         [site + path, site + path],
       );
-      if (path.startsWith("collections/")) continue;
+      if (!work) continue;
       const [file] = await Promise.all([
         page.waitForEvent("download"),
         page.locator("button.download").click(),
       ]);
-      const work = works.find((w) => path === "wallpapers/" + w.slug + "/");
       assert.ok(
         (await readFile(await file.path())).equals(
           await original(work.variants.download),
@@ -124,12 +122,12 @@ export async function checkWeb(base) {
       assert.match(jpg.suggestedFilename(), /\.jpg$/i);
       assert.equal((await readFile(await jpg.path())).readUInt16BE(), 0xffd8);
     }
-    await page.goto(base + "#/wallpapers?art=" + works[0].slug);
+    await page.goto(base + "#/wallpapers?art=" + selected.work.slug);
     await page.reload();
     await button("Copy wallpaper link").click();
     assert.equal(
       await page.evaluate(() => sessionStorage.copied),
-      site + paths[2],
+      site + selected.path,
     );
     assert.deepEqual(errors, []);
   } finally {

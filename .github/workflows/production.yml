@@ -23,4 +23,18 @@ jobs:
           npm audit --prefix server
           cd app && npm exec -- playwright install --only-shell chromium
       - run: node --test scripts/acceptance-docker.test.mjs
-      - run: node --experimental-strip-types scripts/production-smoke.mjs
+      - run: node --experimental-strip-types --test scripts/production-*.test.mjs
+      - name: Smoke with two disposable generations of root-owned secrets
+        run: node --experimental-strip-types scripts/production-smoke.mjs --provision
+
+  archive-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: node scripts/production-benchmark.mjs
