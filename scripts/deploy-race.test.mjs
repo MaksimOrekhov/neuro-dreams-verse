@@ -125,3 +125,36 @@ test("protect immutable receipt, generation and unchanged entity even if another
   await fs.writeFile(after, u + r + v);
   await assert.rejects(compareProof(before, after), /integrity/);
 });
+test(
+  "worker exits after switch, another process resumes the sealed rollback",
+  { skip: process.platform !== "linux" },
+  async (t) => {
+    const dir = await fs.mkdtemp(join(tmpdir(), "ndv-restart-"));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const previous = release("a", null),
+      active = release("b", previous.sha);
+    await persist(dir, "state.json", {
+      active,
+      previous,
+      history: [],
+      pending: null,
+    });
+    const code = `
+ import {transition} from "./scripts/deploy-state.mjs"
+ const ok=async()=>{}
+ const host={dir:process.argv[1],preflight:async()=>["web"],canRestore:ok,stage:ok,switchTo:ok,recoverable:ok,verify:ok,
+ guard:async p=>{if(p&&p.digest!=="initial")throw Error("rebase");return {version:1,digest:"initial"}},
+ event:async p=>{if(p==="switched"&&process.argv[2]==="exit")process.exit(72)}}
+ console.log(await transition(host,{mode:"rollback",expected:"b".repeat(40),target:"a".repeat(40)}))`;
+    const worker = (mode) =>
+      cp.spawnSync(
+        process.execPath,
+        ["--input-type=module", "-e", code, dir, mode],
+        { encoding: "utf8", timeout: 10000 },
+      );
+    assert.equal(worker("exit").status, 72);
+    assert.equal((await readState(dir)).pending.phase, "switch");
+    assert.equal(worker("resume").stdout.trim(), "recovered");
+    assert.equal((await readState(dir)).pending, null);
+  },
+);

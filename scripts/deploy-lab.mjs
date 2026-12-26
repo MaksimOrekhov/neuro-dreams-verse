@@ -1,3 +1,4 @@
+import { concurrent } from "./deploy-concurrent.mjs";
 import { scale } from "./deploy-scale.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { stat, statfs, readdir } from "node:fs/promises";
@@ -114,15 +115,14 @@ const library = async (action) =>
     action,
     String(gallery.selected.work.id),
   );
-const localAPI =
-  process.argv[2] === "96"
-    ? "\n    command: " +
-      JSON.stringify([
-        "node",
-        "-e",
-        "Object.assign(process.env,{NODE_ENV:'test',NDV_BIND:'127.0.0.1',NDV_WEB_PORT:'3000',NDV_IDENTITY:'loopback',PGPASSWORD:require('node:fs').readFileSync(process.env.PGPASSWORD_FILE,'utf8').trim()});require('./dist/main.js')",
-      ])
-    : "";
+const localAPI = ["95", "96"].includes(process.argv[2])
+  ? "\n    command: " +
+    JSON.stringify([
+      "node",
+      "-e",
+      "Object.assign(process.env,{NODE_ENV:'test',NDV_BIND:'127.0.0.1',NDV_WEB_PORT:'3000',NDV_IDENTITY:'loopback',PGPASSWORD:require('node:fs').readFileSync(process.env.PGPASSWORD_FILE,'utf8').trim()});require('./dist/main.js')",
+    ])
+  : "";
 const setup = async () => {
   const labels = "labels: {ndv.acceptance: " + id + "}";
   const group = (names) =>
@@ -1046,7 +1046,7 @@ async function bench(n) {
   await sample("migration", await variant(await active(), "migration"));
 }
 async function privateFixture() {
-  assert.equal(process.argv[2], "96");
+  assert.ok(["95", "96"].includes(process.argv[2]));
   await owned(docker, id);
   assert.equal(
     await sql(
@@ -1158,7 +1158,27 @@ async function reproduce() {
 try {
   await setup();
   const n = Number(process.argv[2]);
-  if (n === 96) await reproduce();
+  if (n === 95)
+    await concurrent({
+      op,
+      initial,
+      variant,
+      base,
+      host,
+      options,
+      dir,
+      slice,
+      sql,
+      compose,
+      docker,
+      id,
+      sudo,
+      freePort,
+      privateFixture,
+      evidence,
+      gallery,
+    });
+  else if (n === 96) await reproduce();
   else if (n === 97)
     await scale({
       dir,
