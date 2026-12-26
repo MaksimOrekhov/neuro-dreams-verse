@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'server/**'
+      - 'compose.edge.yaml'
+      - 'production/Caddyfile'
+      - 'production.Dockerfile*'
       - 'app/src/**'
       - 'app/vite.config.ts'
       - 'app/public/**'

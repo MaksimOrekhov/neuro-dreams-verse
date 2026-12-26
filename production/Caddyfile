@@ -47,7 +47,7 @@ https://ndverse.net {
 		X-Frame-Options DENY
 	}
 	@write not method GET HEAD
-	@body expression `{http.request.content_length} != 0`
+	@body header_regexp Content-Length ^0*[1-9][0-9]*$
 	@public path_regexp static ^/((index[.]html|revision[.]json|robots[.]txt|sitemap[.]xml|logo[.]svg|notices[.]txt|moonlit-valley[.]webp|assets/licenses[.]md)|((collections|wallpapers)/[a-z0-9-]+(/(index[.]html)?)?)|assets/[A-Za-z0-9_.-]+[.](css|js|woff2)|social/[a-z0-9-]+[.]jpg|releases/[a-z0-9-]+/[a-z0-9-]+[.]webp)?$
 	route {
 		respond @write 405
