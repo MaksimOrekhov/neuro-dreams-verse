@@ -49,6 +49,21 @@ export default defineConfig({
   plugins: [
     vue(),
     {
+      // snapshot's regression fallback normally pulls the entire demo manifest into JS.
+      // Keep build-time validation on the full history, ship only current editions.
+      name: 'origin-catalog',
+      apply: (_, env) => env.command === 'build' && env.mode === 'origin',
+      enforce: 'pre',
+      load(id) {
+        if (id.endsWith('/src/content/published.json'))
+          return JSON.stringify(publicEditions(editions as Edition[]))
+        if (id.endsWith('/src/content/live.ts'))
+          return `import entries from './published.json' with { type: 'json' }
+            import { publicCatalog } from './publicCatalog.ts'
+            export const live = publicCatalog(entries)`
+      },
+    },
+    {
       name: 'public-pages',
       apply: (_, env) => env.command === 'build' && env.mode !== 'regression',
       config(config, env) {

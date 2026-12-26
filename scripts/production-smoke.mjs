@@ -3,6 +3,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { tmpdir } from "node:os";
+import { createReadStream } from "node:fs";
 import { mkdtemp, writeFile, readFile, rm, chmod } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { localDocker, owned } from "./acceptance-docker.mjs";
@@ -175,6 +176,14 @@ async function isolation() {
       "true",
     );
   await assert.rejects(exec("api", "touch", "/data/media/forbidden"), Failed);
+  const files = await exec("web", "tar", "-cf", "-", "-C", "/srv", ".");
+  assert.ok(files.includes("revision.json"));
+  assert.ok(
+    !/NDV_PRIVATE_CANARY|PGPASSWORD|APPROVE-TEST-|\/api\/v1|art0\.webp|holly-archer|\.map\x00/.test(
+      files,
+    ),
+    "Unexpected private or sample artifact",
+  );
   await assert.rejects(
     exec("web", "wget", "-T", "2", "-O", "-", "http://db:5432/"),
     Failed,
@@ -190,6 +199,12 @@ async function isolation() {
     "/api/v1/author/publications",
   ])
     await http(path, 404);
+  await api(`(async () => {
+    for (const path of ['/api/v1/auth/register','/api/v1/auth/login','/api/v1/me/library/operations','/api/v1/author/publications']) {
+      const r = await fetch('http://127.0.0.1:3000'+path,{ method:'POST', headers:{Origin:'http://127.0.0.1:5173'} });
+      if (r.status !== 404) throw Error('Unexpected mutation endpoint');
+    }
+  })()`);
   assert.equal(
     await sql(
       "select count(*) from pg_roles where rolname like 'ndv_%' and (rolsuper or rolcreaterole or rolcreatedb or rolbypassrls)",
@@ -266,9 +281,29 @@ async function write(role, value) {
   await writeFile(path, value + "\n");
   await chmod(path, 0o444);
 }
+async function scanImages(refs) {
+  // Inspect the saved archive, including intermediate layer bytes where uncompressed.
+  // The served filesystem is checked separately, regardless of layer compression.
+  const path = temp + "/images.tar";
+  await docker(["image", "save", "-o", path, ...refs]);
+  const needles = tokens.map((value) => Buffer.from(value));
+  let tail = Buffer.alloc(0);
+  for await (const chunk of createReadStream(path, {
+    highWaterMark: 1024 * 1024,
+  })) {
+    const data = Buffer.concat([tail, chunk]);
+    if (needles.some((needle) => data.includes(needle)))
+      throw Error("Image canary leak");
+    tail = data.subarray(-63);
+  }
+  await rm(path);
+}
 async function run() {
   const config = JSON.parse(await compose("config", "--format", "json"));
   assert.equal(config.name, id);
+  assert.equal(config.services.web.ports[0].host_ip, "127.0.0.1");
+  for (const name of ["db", "api", "migrate"])
+    assert.ok(!config.services[name].ports?.length);
   await durations("buildMs", () =>
     compose("--profile", "maintenance", "build", "--no-cache"),
   );
@@ -280,6 +315,9 @@ async function run() {
     metrics.images[name] = { bytes: image.Size, id: image.Id };
     await docker(["history", "--no-trunc", ref]);
   }
+  await scanImages(
+    Object.keys(metrics.images).map((name) => id + "-" + name + ":" + tag),
+  );
   console.log("Credential rejection");
   const check = () => compose("run", "--rm", "--no-deps", "-T", "db", "check");
   await check();
@@ -308,7 +346,9 @@ async function run() {
     const plan = await maintenance(action);
     assert.ok(plan.canApply && plan.token);
     await assert.rejects(maintenance(action, "0".repeat(64)), Failed);
-    assert.ok((await maintenance(action, plan.token)).canApply);
+    const { canApply, maxRSS, cpuUs } = await maintenance(action, plan.token);
+    assert.ok(canApply && maxRSS > 0 && cpuUs > 0);
+    metrics[action + "Apply"] = { maxRSS, cpuUs };
   }
   assert.ok((await maintenance("verify")).ready);
   await library("save");
@@ -342,6 +382,29 @@ async function run() {
       );
   };
   await verify();
+  console.log("Missing bound marker");
+  const moveMarker = (from, to) =>
+    compose(
+      "run",
+      "--rm",
+      "--no-deps",
+      "-T",
+      "--entrypoint",
+      "mv",
+      "maintenance",
+      "/data/media/" + from,
+      "/data/media/" + to,
+    );
+  await moveMarker(".ndv-media", ".held");
+  try {
+    await http("/health/ready", 503);
+    await http("/api/v1/catalog", 503);
+    await assert.rejects(maintenance("init"), Failed);
+    await exec("api", "test", "!", "-e", "/data/media/.ndv-media");
+  } finally {
+    await moveMarker(".held", ".ndv-media");
+  }
+  await http("/health/ready", 200);
   console.log("Static origin and browser");
   await checkWeb(await port());
   await benchmark(await port());
@@ -403,10 +466,12 @@ async function run() {
   await verify();
   console.log("Compatible release and rollback");
   const prior = (await inspect("web")).Image;
+  const priorApi = (await inspect("api")).Image;
   tag = "candidate";
   await compose("build", "api", "web");
   await up("--no-deps", "api", "web");
   assert.notEqual((await inspect("web")).Image, prior);
+  assert.notEqual((await inspect("api")).Image, priorApi);
   const revision = async () =>
     assert.equal(
       (await (await fetch((await port()) + "revision.json")).json()).revision,
@@ -416,6 +481,7 @@ async function run() {
   tag = "baseline";
   await up("--no-deps", "api", "web");
   assert.equal((await inspect("web")).Image, prior);
+  assert.equal((await inspect("api")).Image, priorApi);
   await revision();
   await verify();
   await library("undo");

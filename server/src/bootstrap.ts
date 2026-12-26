@@ -4,20 +4,14 @@ import { access, constants, stat } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import { readFileSync } from 'node:fs'
 
-export function filePassword(path: string) {
+function filePassword(path: string) {
   const raw = readFileSync(path, 'utf8')
-  if (!/^[0-9a-f]{64}\n?$/.test(raw)) throw Error('Invalid database credential file')
+  if (!/^[0-9a-f]{64}\n$/.test(raw)) throw Error('Invalid database credential file')
   return raw.trim()
 }
 
 export function settings(env = process.env) {
   const production = env.NODE_ENV === 'production'
-  if (production && env.NDV_IDENTITY && env.NDV_IDENTITY !== 'off')
-    throw Error('Invalid NDV_IDENTITY')
-  if (production && (!env.PGPASSWORD_FILE || env.PGPASSWORD !== undefined))
-    throw Error('Require database credential file')
-  const password = production ? filePassword(env.PGPASSWORD_FILE!) : env.PGPASSWORD
-  if (!password?.trim()) throw Error('Missing local setting: PGPASSWORD')
   for (const name of ['PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'NDV_MEDIA_ROOT']) {
     if (!env[name]?.trim()) throw Error('Missing local setting: ' + name)
   }
@@ -35,7 +29,12 @@ export function settings(env = process.env) {
   if (!['http', 'https'].includes(protocol)) throw Error('Invalid NDV_WEB_PROTOCOL')
   const media = env.NDV_MEDIA_ROOT!
   if (!isAbsolute(media)) throw Error('NDV_MEDIA_ROOT must be an absolute path')
+  if (production && (!env.PGPASSWORD_FILE || env.PGPASSWORD !== undefined))
+    throw Error('Require database credential file')
+  const password = production ? filePassword(env.PGPASSWORD_FILE!) : env.PGPASSWORD
+  if (!password?.trim()) throw Error('Missing local setting: PGPASSWORD')
   return {
+    production,
     media,
     bind,
     identity: identity === 'loopback',

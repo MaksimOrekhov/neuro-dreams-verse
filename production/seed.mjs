@@ -25,10 +25,9 @@ async function run(action, expect, ...extra) {
   try {
     await query("select pg_advisory_lock(25040)");
     if (action === "init") return await initialize(query, store);
-    await store.identity();
+    const identity = await store.identity();
     const bound = (await query("select storage_id from media_binding")).rows[0];
-    if (bound && bound.storage_id !== (await store.identity()))
-      throw Error("binding");
+    if (bound && bound.storage_id !== identity) throw Error("binding");
     if (action === "catalog")
       return await importCatalog(client, publicCatalog(history), options);
     return await syncMedia(query, store, {
@@ -42,7 +41,10 @@ async function run(action, expect, ...extra) {
 
 run(...process.argv.slice(2))
   .then((report) => {
-    console.log(JSON.stringify(report));
+    const { maxRSS, userCPUTime, systemCPUTime } = process.resourceUsage();
+    console.log(
+      JSON.stringify({ ...report, maxRSS, cpuUs: userCPUTime + systemCPUTime }),
+    );
     if (!report.canApply) process.exitCode = 1;
   })
   .catch(() => {

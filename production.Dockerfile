@@ -37,8 +37,13 @@ ARG REVISION
 ARG VITE_PUBLIC_SITE=https://ndverse.net/
 RUN GITHUB_SHA="$REVISION" ./node_modules/.bin/vite build --mode origin && node --experimental-strip-types static.mjs
 
-FROM server-build AS maintenance
-COPY --from=frontend /opt/app /opt/app
+FROM node AS maintenance
+COPY --from=server-build /opt/server /opt/server
+COPY --from=frontend /opt/app/node_modules /opt/app/node_modules
+COPY --from=frontend /opt/app/origin/releases /opt/app/public/releases
+COPY app/package.json /opt/app/
+COPY app/src /opt/app/src
+COPY app/scripts /opt/app/scripts
 COPY server/scripts/catalog scripts/catalog
 COPY server/drizzle drizzle
 COPY production/seed.mjs ./

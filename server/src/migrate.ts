@@ -3,7 +3,7 @@ import { migrate } from './db/migrate'
 
 async function start() {
   const config = settings()
-  const password = process.env.NODE_ENV === 'production' ? null : process.env.NDV_RUNTIME_PASSWORD
+  const password = config.production ? null : process.env.NDV_RUNTIME_PASSWORD
   if (password !== null && (!password || password === config.database.password))
     throw Error('Missing separate runtime password')
   const pool = database({ ...config, database: { ...config.database, query_timeout: 60000 } })
@@ -36,6 +36,6 @@ start().catch((error) => {
               error.message?.startsWith('Unexpected runtime privileges:')
             ? error.message
             : 'Check PostgreSQL, volume compatibility and media directory permissions.'
-  console.error('Local migration failed.', reason)
+  console.error('Migration failed.', reason)
   process.exitCode = 1
 })
