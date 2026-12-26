@@ -30,7 +30,8 @@ export async function viewers({
   log,
 }) {
   assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
-  const io = dir + "/client";
+  // The loopback SSH fixture reserves "client" for its ephemeral key.
+  const io = dir + "/viewer-socket";
   await mkdir(io, { mode: 0o700 });
   let container;
   async function close() {
