@@ -3,8 +3,8 @@ import { migrate } from './db/migrate'
 
 async function start() {
   const config = settings()
-  const password = process.env.NDV_RUNTIME_PASSWORD
-  if (!password || password === config.database.password)
+  const password = process.env.NODE_ENV === 'production' ? null : process.env.NDV_RUNTIME_PASSWORD
+  if (password !== null && (!password || password === config.database.password))
     throw Error('Missing separate runtime password')
   const pool = database({ ...config, database: { ...config.database, query_timeout: 60000 } })
   try {
@@ -12,6 +12,10 @@ async function start() {
     try {
       await migrate(client, config.media, password)
       console.log('Catalog schema ready')
+      if (password === null) {
+        const { maxRSS, userCPUTime, systemCPUTime } = process.resourceUsage()
+        console.log(JSON.stringify({ maxRSS, cpuUs: userCPUTime + systemCPUTime }))
+      }
     } finally {
       client.release()
     }

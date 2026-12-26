@@ -1,0 +1,144 @@
+name: ndv-production
+
+x-build: &build
+  context: .
+  dockerfile: production.Dockerfile
+  args:
+    REVISION: ${NDV_TAG:?Set the release tag}
+
+x-service: &service
+  platform: linux/amd64
+  restart: unless-stopped
+  stop_grace_period: 35s
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  logging:
+    driver: local
+    options: { max-size: "5m", max-file: "3" }
+
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  start_period: 10s
+  retries: 5
+
+x-node: &node
+  <<: *service
+  image: ${COMPOSE_PROJECT_NAME}-api:${NDV_TAG}
+  init: true
+  read_only: true
+  group_add: ["19040"]
+  networks: [data]
+  volumes: [media:/data/media:ro]
+  depends_on:
+    db: { condition: service_healthy }
+  environment: &connection
+    NODE_ENV: production
+    PGHOST: db
+    PGPORT: "5432"
+    PGDATABASE: ndv
+    PGUSER: ndv_migrator
+    PGPASSWORD_FILE: /run/secrets/migrator
+    NDV_MEDIA_ROOT: /data/media
+    NDV_BIND: 0.0.0.0
+    NDV_IDENTITY: "off"
+  secrets: [migrator]
+  restart: "no"
+  cpus: 0.30
+  mem_limit: 384m
+  pids_limit: 64
+
+services:
+  db:
+    <<: *service
+    image: ${COMPOSE_PROJECT_NAME}-db:${NDV_TAG}
+    build: { <<: *build, target: database }
+    group_add: ["19040"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [data]
+    secrets: [owner, migrator, runtime]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "ndv-db", "ready"]
+    cpus: 0.65
+    mem_limit: 1024m
+    pids_limit: 96
+    shm_size: 128m
+    stop_grace_period: 60s
+
+  migrate:
+    <<: *node
+    pull_policy: never
+    command: ["node", "dist/migrate.js"]
+
+  api:
+    <<: *node
+    build: { <<: *build, target: api }
+    environment:
+      <<: *connection
+      PGUSER: ndv_runtime
+      PGPASSWORD_FILE: /run/secrets/runtime
+    secrets: [runtime]
+    networks: [data, origin]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+    healthcheck:
+      <<: *health
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+    cpus: 0.65
+    mem_limit: 640m
+    pids_limit: 80
+
+  web:
+    <<: *service
+    image: ${COMPOSE_PROJECT_NAME}-web:${NDV_TAG}
+    build:
+      <<: *build
+      target: web
+      args:
+        REVISION: ${NDV_TAG}
+        VITE_PUBLIC_SITE: https://ndverse.net/
+    networks: [origin]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777,noexec,nosuid"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+    cpus: 0.15
+    mem_limit: 96m
+    pids_limit: 32
+
+  maintenance:
+    <<: *node
+    profiles: [maintenance]
+    image: ${COMPOSE_PROJECT_NAME}-maintenance:${NDV_TAG}
+    build: { <<: *build, target: maintenance }
+    volumes: [media:/data/media]
+    tmpfs: ["/tmp:size=32m,mode=1777,noexec,nosuid"]
+    mem_limit: 512m
+
+networks:
+  data: { internal: true }
+  origin: { internal: true }
+
+volumes:
+  pgdata:
+  media:
+
+secrets:
+  owner:
+    file: ${NDV_SECRET_DIR:?Use an absolute private directory}/owner
+  migrator:
+    file: ${NDV_SECRET_DIR}/migrator
+  runtime:
+    file: ${NDV_SECRET_DIR}/runtime

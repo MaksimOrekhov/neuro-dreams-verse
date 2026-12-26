@@ -51,13 +51,11 @@ export default defineConfig({
     {
       name: 'public-pages',
       apply: (_, env) => env.command === 'build' && env.mode !== 'regression',
-      config(config) {
-        config.build!.rollupOptions!.input = [
-          'index.html',
-          'design-system/index.html',
-          'audit/index.html',
-          'landing.html',
-        ]
+      config(config, env) {
+        config.build!.rollupOptions!.input =
+          env.mode === 'origin'
+            ? ['index.html', 'landing.html']
+            : ['index.html', 'design-system/index.html', 'audit/index.html', 'landing.html']
       },
       configResolved(config) {
         publicSite = config.env.VITE_PUBLIC_SITE || site
