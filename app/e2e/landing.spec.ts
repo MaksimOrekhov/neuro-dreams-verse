@@ -26,7 +26,10 @@ test('static HTML and editorial links without JS @critical', async ({ browser })
       await links.nth(release.members.indexOf(work.id)).click()
       await expect(page).toHaveURL(base + art)
       await expect(page.locator('h1')).toHaveText(work.title)
-      await expect(page.locator('img.portrait')).toHaveJSProperty('complete', true)
+      const portrait = page.locator('img.portrait')
+      await expect(portrait).toBeVisible()
+      await expect(portrait).toHaveAttribute('src', work.variants.preview.url)
+      expect((await page.request.get(base + work.variants.preview.url)).status()).toBe(200)
     }
   } finally {
     await page.close()
@@ -35,6 +38,17 @@ test('static HTML and editorial links without JS @critical', async ({ browser })
 test('public layout, keyboard, accessibility and metadata @critical', async ({ page }) => {
   test.setTimeout(90000)
   const errors: string[] = []
+  await page.addInitScript(() => {
+    if (!PerformanceObserver.supportedEntryTypes.includes('layout-shift')) return
+    let shift = 0
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const change = entry as PerformanceEntry & { hadRecentInput: boolean; value: number }
+        if (!change.hadRecentInput) shift += change.value
+      }
+      if (shift > 0.05) console.error('Unexpected layout shift', shift)
+    }).observe({ type: 'layout-shift', buffered: true })
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
@@ -68,8 +82,8 @@ test('public layout, keyboard, accessibility and metadata @critical', async ({ p
         page.locator('meta[name="' + key + '"],meta[property="' + key + '"]'),
       ).toHaveAttribute('content', /.+/)
     }
-    await page.keyboard.press('Tab')
-    await expect(page.locator('header a').first()).toBeFocused()
+    await page.locator('button.primary').press('Tab')
+    await expect(page.locator('button').nth(1)).toBeFocused()
     for (const width of [320, 390, 430, 768, 800, 1024, 1280, 1440, 1920, 844]) {
       await page.setViewportSize({ width, height: width === 844 ? 390 : 850 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
