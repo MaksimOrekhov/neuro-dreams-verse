@@ -55,6 +55,21 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
     })
   }
 
+  function bookmark(id: string) {
+    const { collections } = library
+    const order = collections.value
+    const removing = order.includes(id)
+    const key = 'bookmark:' + id
+    const current = mark([key])
+    collections.value = removing ? order.filter((item) => item !== id) : [...order, id]
+    return undo(() => {
+      if (!current(key)) return
+      collections.value = removing
+        ? restoreOrder(collections.value, order, [id])
+        : collections.value.filter((item) => item !== id)
+    })
+  }
+
   function remove(items: number[]) {
     const order = saved.value
     const removed = order.filter((id) => items.includes(id))
@@ -185,5 +200,5 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
     })
   }
 
-  return { save, remove, edit, clearHistory }
+  return { save, remove, bookmark, edit, clearHistory }
 }

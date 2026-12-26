@@ -8,36 +8,67 @@ import {
   ToastClose,
   ToastViewport,
 } from 'reka-ui'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useLibraryStore } from '../stores/library'
+import { useEventListener } from '@vueuse/core'
+
+const props = defineProps<{ dialog?: HTMLDialogElement; landing?: boolean }>()
+const library = useLibraryStore()
+const below = ref(false)
+function position() {
+  if (!props.landing || !open.value || props.dialog) return
+  const action = document.querySelector('.landing .primary')
+  below.value = !!action && action.getBoundingClientRect().top < 152
+}
+useEventListener('scroll', position, { passive: true })
+useEventListener('resize', position)
+watch(() => props.dialog, position, { flush: 'post' })
 
 const open = ref(false)
 const version = ref(0)
 const name = ref('')
 const saved = ref<boolean | null>(false)
-let undo = () => {}
-function announce(title: string, added: boolean | null, revert: () => void) {
-  name.value = title
-  saved.value = added
-  undo = revert
-  version.value++
-  open.value = true
-}
-defineExpose({ announce })
+watch(
+  () => library.notice,
+  (notice) => {
+    if (!notice) return
+    name.value = notice.title
+    saved.value = notice.added
+    version.value++
+    open.value = true
+    position()
+  },
+)
 </script>
 <template>
-  <ToastProvider :duration="5000">
-    <ToastRoot :key="version" v-model:open="open" class="ndv-notice">
-      <Heart :fill="saved ? 'currentColor' : 'none'" :size="18" />
-      <ToastTitle>{{ name }} {{ saved === null ? '' : saved ? 'saved' : 'removed' }}</ToastTitle>
-      <ToastAction alt-text="Undo favorite change" @click="undo()"
-        ><Undo2 :size="15" />Undo</ToastAction
-      >
-      <ToastClose class="icon" aria-label="Dismiss notification"><X /></ToastClose>
-    </ToastRoot>
-    <Teleport to="body"
-      ><ToastViewport class="ndv-notices" label="Favorites notifications"
-    /></Teleport>
-  </ToastProvider>
+  <p v-if="library.temporary || library.recovered" class="storage-note" role="status">
+    {{
+      library.temporary
+        ? 'Storage unavailable or incompatible. Changes are temporary and will be lost on reload.'
+        : 'Library repaired. Original data is backed up in this browser.'
+    }}
+  </p>
+  <Teleport :to="dialog ?? 'body'">
+    <ToastProvider :duration="5000">
+      <ToastRoot :key="version" v-model:open="open" class="ndv-notice">
+        <Heart :fill="saved ? 'currentColor' : 'none'" :size="18" />
+        <ToastTitle class="notice-title"
+          ><span :class="{ 'notice-name': saved !== null }">{{ name }}</span>
+          {{ saved === null ? '' : saved ? 'saved' : 'removed'
+          }}<span v-if="dialog && library.temporary"> · Temporary storage</span></ToastTitle
+        >
+        <ToastAction alt-text="Undo favorite change" @click="library.undo()"
+          ><Undo2 :size="15" />Undo</ToastAction
+        >
+        <ToastClose class="icon" aria-label="Dismiss notification"><X /></ToastClose>
+      </ToastRoot>
+      <ToastViewport
+        class="ndv-notices"
+        :class="{ 'landing-notices': landing, below }"
+        label="Favorites notifications"
+      />
+    </ToastProvider>
+  </Teleport>
 </template>
 <style>
 /* Reka forwards classes to nested elements without the parent scope attribute. */
@@ -71,6 +102,22 @@ defineExpose({ announce })
 .ndv-notice > svg {
   color: #ffabc8;
 }
+.notice-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notice-name {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.notice-title:not(:has(.notice-name)) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .ndv-notice button:first-of-type {
   flex-shrink: 0;
   display: flex;
@@ -102,6 +149,30 @@ defineExpose({ announce })
     right: 24px;
     bottom: 24px;
     transform: none;
+  }
+}
+.ndv-notices.landing-notices,
+dialog .ndv-notices {
+  width: min(410px, calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  right: max(12px, env(safe-area-inset-right));
+  left: auto;
+  transform: none;
+  top: calc(70px + env(safe-area-inset-top));
+  bottom: auto;
+}
+.landing-notices.below {
+  top: auto;
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
+dialog[open] .ndv-notices {
+  top: calc(68px + env(safe-area-inset-top));
+  bottom: auto;
+}
+@media (min-width: 590px) and (max-height: 500px) {
+  dialog[open] .ndv-notices {
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    width: min(410px, calc(100% - 335px - env(safe-area-inset-left)));
   }
 }
 </style>

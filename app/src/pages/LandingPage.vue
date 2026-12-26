@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
-import { Download, Smartphone } from '@lucide/vue'
+import { nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { Smartphone } from '@lucide/vue'
+import LandingDownload from '../components/LandingDownload.vue'
+import FavoriteNotice from '../components/FavoriteNotice.vue'
 import { useEventListener } from '@vueuse/core'
 import type { Wallpaper } from '../catalog'
 import type { Volume } from '../collections'
@@ -20,6 +22,28 @@ const related = volume.related.filter((w) => !items.includes(w))
 const library = useLibraryStore()
 const ready = ref(false)
 const selected = shallowRef<Wallpaper>()
+const viewer = ref<InstanceType<typeof WallpaperPreview>>()
+const trigger = ref<HTMLButtonElement>()
+const main = ref<HTMLElement>()
+const failed = ref(new Set<HTMLImageElement>())
+function mediaError(event: Event) {
+  const image = event.target
+  if (image instanceof HTMLImageElement && !image.closest('dialog')) failed.value.add(image)
+}
+function retry() {
+  for (const image of failed.value) {
+    const url = new URL(image.src)
+    url.searchParams.set('retry', String(Date.now()))
+    image.src = url.href
+  }
+  failed.value.clear()
+}
+watch(selected, async (item, previous) => {
+  if (!item && previous) {
+    await nextTick()
+    trigger.value?.focus({ preventScroll: true })
+  }
+})
 function show(w: Wallpaper) {
   selected.value = w
   library.visit(w.id)
@@ -31,6 +55,9 @@ function restore() {
 }
 onMounted(() => {
   ready.value = true
+  for (const img of main.value!.querySelectorAll('img')) {
+    if (img.complete && !img.naturalWidth) failed.value.add(img)
+  }
   restore()
 })
 useEventListener('popstate', restore)
@@ -44,11 +71,15 @@ function close() {
 }
 </script>
 <template>
-  <main class="landing">
+  <main ref="main" class="landing" @error.capture="mediaError">
     <header>
       <a href="./"><img :src="'./logo.svg'" alt="" width="31" height="31" />NeuroDreamsVerse</a
       ><a href="./#/collections">Collections</a>
     </header>
+    <FavoriteNotice v-if="ready" landing :dialog="viewer?.modal" />
+    <div v-if="failed.size" role="status" class="storage-note">
+      Image unavailable. <button @click="retry">Retry</button>
+    </div>
     <article v-if="work" :style="{ '--tone': atmosphere(work) }">
       <img
         class="portrait"
@@ -68,21 +99,16 @@ function close() {
         >
         <h1>{{ work.name }}</h1>
         <div class="actions">
-          <button class="primary" @click="preview(work)"><Smartphone /> Preview</button>
+          <button ref="trigger" class="primary" @click="preview(work)">
+            <Smartphone /> Preview
+          </button>
           <FavoriteButton
             :name="work.name"
             :saved="ready && library.saved.includes(work.id)"
             @toggle="library.toggle(work.id)"
           />
         </div>
-        <a
-          class="download"
-          :href="work.variants.download.url"
-          :download="work.name + '.webp'"
-          @click="library.request(work.id, 'WebP', work.size)"
-          ><Download :size="18" /> Download
-          <span>{{ work.size.width }} × {{ work.size.height }} · WebP</span></a
-        >
+        <LandingDownload :work="work" />
         <p>{{ work.alt }}</p>
         <PublicShare :title="work.name" :path="path" />
       </div>
@@ -118,6 +144,7 @@ function close() {
     </template>
     <WallpaperPreview
       v-if="selected"
+      ref="viewer"
       :item="selected"
       :items="items"
       :saved="library.saved.includes(selected.id)"
@@ -132,11 +159,13 @@ function close() {
 .landing {
   max-width: 1220px;
   overflow-wrap: anywhere;
+  padding-top: env(safe-area-inset-top);
+  padding-inline: max(var(--gutter), env(safe-area-inset-left))
+    max(var(--gutter), env(safe-area-inset-right));
 }
 header,
 header a,
-.actions,
-.download {
+.actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -183,21 +212,8 @@ h1 {
 .actions .favorite {
   position: static;
 }
-.download {
-  margin-top: 8px;
-  min-height: 46px;
-  font-size: 14px;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-span,
 p {
   color: #d1cbdc;
-}
-span {
-  font-size: 12px;
-}
-p {
   max-width: 44ch;
   margin: 12px 0;
   line-height: 1.55;

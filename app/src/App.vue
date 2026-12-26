@@ -58,15 +58,9 @@ const { library, page, collection, scope, query, placeholder, selected, open, cl
 const viewerItems = useViewer(gallery)
 const field = ref<InstanceType<typeof SearchField>>()
 const rail = ref<InstanceType<typeof NavigationRail>>()
-const notice = ref<InstanceType<typeof FavoriteNotice>>()
+const viewer = ref<InstanceType<typeof WallpaperPreview>>()
 const searching = ref(!!query.value)
 
-watch(
-  () => library.notice,
-  (value) => {
-    if (value) notice.value?.announce(value.title, value.added, library.undo)
-  },
-)
 watch([page, collection, scope], () => {
   searching.value = !!query.value
 })
@@ -144,13 +138,7 @@ async function search() {
         Dismiss
       </button>
     </div>
-    <p v-if="library.temporary || library.recovered" class="storage-note" role="status">
-      {{
-        library.temporary
-          ? 'Storage unavailable or incompatible. Changes are temporary and will be lost on reload.'
-          : 'Library repaired. Original data is backed up in this browser.'
-      }}
-    </p>
+    <FavoriteNotice :key="library.scopeKey" :dialog="viewer?.modal" />
     <div v-if="degraded || mediaPending" class="catalog-note" role="status">
       <span v-if="refreshing">Checking the gallery…</span>
       <span
@@ -172,9 +160,9 @@ async function search() {
     }}</span>
     <RouterView :key="epoch + '-' + library.scopeKey" />
   </main>
-  <FavoriteNotice :key="library.scopeKey" ref="notice" />
   <WallpaperPreview
     v-if="selected"
+    ref="viewer"
     :key="previewGeneration"
     :item="selected"
     :items="viewerItems"

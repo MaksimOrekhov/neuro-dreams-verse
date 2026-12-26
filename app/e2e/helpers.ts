@@ -30,7 +30,12 @@ export function afterMoonveil(steps = 1) {
   const order = results(artworks, 'All', defaults())
   return order[(order.findIndex((w) => w.id === 0) + steps) % order.length]
 }
-export async function verifyOriginal(page: Page, name: string, path: string) {
+export async function verifyOriginal(
+  page: Page,
+  name: string,
+  path: string,
+  action = page.locator('dialog a[download]'),
+) {
   const saved = Promise.race([
     page.waitForEvent('download').then(async (file) => {
       expect(file.suggestedFilename()).toBe(name + '.webp')
@@ -51,6 +56,6 @@ export async function verifyOriginal(page: Page, name: string, path: string) {
       return bytes
     }),
   ])
-  await page.locator('dialog a[download]').click()
+  await action.click()
   expect((await saved).equals(await readFile(path))).toBe(true)
 }

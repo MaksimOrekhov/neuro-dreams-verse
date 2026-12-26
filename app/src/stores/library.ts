@@ -53,7 +53,12 @@ export function defineLibraryStore(access?: () => StorageAccess) {
         load()
     }
     if (typeof window !== 'undefined' && !access) {
+      const restore = (event: PageTransitionEvent) => {
+        if (event.persisted) load()
+      }
       window.addEventListener('storage', sync)
+      window.addEventListener('pageshow', restore)
+      onScopeDispose(() => window.removeEventListener('pageshow', restore))
       onScopeDispose(() => window.removeEventListener('storage', sync))
     }
 
@@ -106,9 +111,11 @@ export function defineLibraryStore(access?: () => StorageAccess) {
           { type: bookmarks.value.includes(name) ? 'unbookmark' : 'bookmark', releaseId: name },
           bookmarks.value.includes(name) ? 'Collection removed' : 'Collection saved',
         )
-      collections.value = collections.value.includes(name)
-        ? collections.value.filter((item) => item !== name)
-        : [...collections.value, name]
+      announce(
+        snapshot.value.releases.find((release) => release.id === name)?.title ?? 'Collection',
+        !collections.value.includes(name),
+        actions.bookmark(name),
+      )
     }
 
     function visit(id: number) {
