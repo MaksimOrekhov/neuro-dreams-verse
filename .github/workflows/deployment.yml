@@ -114,6 +114,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: ${{ matrix.clients == 1 && matrix.trial == 1 && '0' || '1' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22.22.0'
@@ -131,7 +132,11 @@ jobs:
         if: matrix.clients == 1 && matrix.trial == 1
         run: |
           test "$(git rev-parse HEAD:scripts/deploy-state.mjs)" = 5c248d3452a0c0703522656a2234e5cacb1e6cf7
-          test "$(git rev-parse HEAD:server)" = 86978accc5479368e936d4a9f97f79eed3c23a90
+          # Keep the NDV-042 reference and pin the complete migration tooling revision.
+          baseline=5773dbd60129b96c9a0caaa9b2bbcb2e8dfbefb4
+          test "$(git rev-parse "$baseline:server")" = 86978accc5479368e936d4a9f97f79eed3c23a90
+          test "$(git rev-parse HEAD:server)" = 30777522293b75b5287e4379dceb353e0991f781
+          git diff --exit-code "$baseline" HEAD -- server ':(exclude)server/package.json' ':(exclude)server/scripts/**'
           node --experimental-strip-types scripts/deploy-lab.mjs 94
       - run: node --experimental-strip-types scripts/deploy-lab.mjs ${{ matrix.clients }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
