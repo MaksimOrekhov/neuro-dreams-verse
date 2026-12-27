@@ -1,0 +1,73 @@
+name: NDV-048 isolated comparison
+on:
+  push:
+    branches: [feature/ndv-048-ci]
+    paths: ['.github/workflows/ndv048-lab.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - run: npm ci --prefix app --no-fund
+      - working-directory: app
+        run: npm exec -- vite build
+        env:
+          PGPASSWORD: NDV_PRIVATE_CANARY
+      - working-directory: app
+        run: node --experimental-strip-types ../scripts/acceptance-pages.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: isolated-site
+          path: app/dist/
+          retention-days: 2
+          if-no-files-found: error
+  compare:
+    needs: build
+    timeout-minutes: 15
+    runs-on: ${{ matrix.project == 'visual' && 'windows-2025' || 'ubuntu-24.04' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit, visual]
+        workers: [2]
+        shard: ['1/1']
+        include:
+          - {project: chromium, workers: 3, shard: '1/2'}
+          - {project: chromium, workers: 3, shard: '2/2'}
+          - {project: firefox, workers: 3, shard: '1/1'}
+          - {project: webkit, workers: 3, shard: '1/1'}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: isolated-site
+          path: app/dist
+      - run: npm ci --no-fund
+      - run: npm exec -- playwright install --only-shell ${{ matrix.project == 'visual' && 'chromium' || matrix.project }}
+      - run: npm run test:e2e -- --project=${{ matrix.project }} --workers=${{ matrix.workers }} --shard=${{ matrix.shard }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trace-${{ strategy.job-index }}
+          path: app/test-results/
+          retention-days: 5
+      - if: matrix.project == 'chromium' && matrix.workers == 2
+        run: node --experimental-strip-types scripts/check-preview.mjs
