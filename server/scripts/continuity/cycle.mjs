@@ -82,6 +82,7 @@ export async function cycle({ config, root, storage, remote, recipient, cleanup 
       Object.assign(state, {
         external: m.created,
         receipt: result,
+        verificationFailed: false,
         failed: false,
         stage: 'retention',
       })

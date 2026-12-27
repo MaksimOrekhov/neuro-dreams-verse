@@ -64,7 +64,11 @@ async function run() {
   })
   if (['check', 'tick', 'observe', 'monitor-status', 'test-alert', 'report'].includes(operation))
     return watch(operation, env)
-  const storage = z.uuid().parse(env.NDV_STORAGE_UUID)
+  requireSafe(
+    z.uuid().safeParse(env.NDV_STORAGE_UUID).success && env.NDV_BACKUP_ROOT,
+    'configure_storage_uuid_and_vault',
+  )
+  const storage = env.NDV_STORAGE_UUID
   const root = await privateRoot(env.NDV_BACKUP_ROOT)
   if (env.NDV_MEDIA_ROOT) distinct(root, env.NDV_MEDIA_ROOT)
   if (operation === 'status')
@@ -74,7 +78,10 @@ async function run() {
     requireSafe(health.media && health.postgres && health.migrations, 'diagnostics')
     return health
   }
-  const connect = () => transport(env.NDV_REMOTE_CONFIG, env.NDV_REMOTE)
+  const connect = () => {
+    requireSafe(env.NDV_REMOTE_CONFIG && env.NDV_REMOTE, 'configure_remote')
+    return transport(env.NDV_REMOTE_CONFIG, env.NDV_REMOTE)
+  }
   if (operation === 'cycle') {
     const host = env.NDV_HOST_SAMPLE ? JSON.parse(env.NDV_HOST_SAMPLE) : null
     const act = async () => {
@@ -128,16 +135,22 @@ async function run() {
       return drill(root, id)
     }
     const remote = await connect()
-    if (operation === 'fetch')
+    if (operation === 'fetch') {
+      requireSafe(v.id && v.pin && env.NDV_IDENTITY_FILE, 'require_id_pin_and_identity_file')
       return retrieve(root, remote, v.id, v.pin, env.NDV_IDENTITY_FILE, storage)
+    }
     if (operation === 'remote-prune') {
       requireSafe(!(v.confirm !== undefined && v['dry-run']), 'confirmation')
       if (v.confirm !== undefined)
-        requireSafe(env.NDV_CUSTODIAN === 'writer-paused' && !state.failed, 'custodian')
+        requireSafe(
+          env.NDV_CUSTODIAN === 'writer-paused' && !state.failed && !state.verificationFailed,
+          'custodian',
+        )
       return retire(root, remote, storage, v.confirm)
     }
     if (operation === 'sync') {
-      const id = v.id ?? state.id
+      const id = v.id ?? state.id ?? (await list(root)).find((g) => g.storage === storage)?.id
+      requireSafe(id, 'missing')
       if (env.NODE_ENV === 'production') requireSafe(env.NDV_PIN_ROOT, 'escrow')
       const current = (await history(root, storage)).find((r) => r.index.id === id)
       const result = current
@@ -148,7 +161,11 @@ async function run() {
         : await sync(root, remote, id, env.NDV_RECIPIENT, storage)
       await escrow(root, storage, result, env.NDV_PIN_ROOT)
       if (!state.external || state.external <= result.created) {
-        Object.assign(state, { receipt: result, external: result.created })
+        Object.assign(state, {
+          receipt: result,
+          external: result.created,
+          verificationFailed: false,
+        })
         if (!state.id || state.local <= result.created)
           Object.assign(state, { id, local: result.created })
         if (state.id === id) Object.assign(state, { stage: 'complete', failed: false })
@@ -170,7 +187,21 @@ async function run() {
         return result
       })
     }
-    return scratch(root, (dir) => validateRemote(remote, dir, record))
+    try {
+      const checked = await scratch(root, (dir) => validateRemote(remote, dir, record))
+      if (state.receipt?.id === checked.id) {
+        state.receipt.verified = checked.verified
+        state.verificationFailed = false
+        await atomic(join(root, 'continuity.json'), state)
+      }
+      return checked
+    } catch (error) {
+      if (state.receipt?.id === record.index.id) {
+        state.verificationFailed = true
+        await atomic(join(root, 'continuity.json'), state)
+      }
+      throw error
+    }
   })
 }
 const output = {
@@ -182,6 +213,7 @@ try {
   output.result = await run()
   if (
     output.result.deliveryFailed ||
+    (operation === 'status' && output.result.failed) ||
     output.result.stale ||
     Object.keys(output.result.active ?? output.result.incidents ?? {}).length
   ) {

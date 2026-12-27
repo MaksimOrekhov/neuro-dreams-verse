@@ -134,12 +134,30 @@ export async function transport(config, remote) {
     read: async (dir, id) => {
       const names = join(dir, 'list-' + randomUUID())
       await write(names, marker(id) + '\n')
-      await call('copy', remote, dir, '--files-from-raw', names, '--ignore-times')
+      await call(
+        'copy',
+        remote,
+        dir,
+        '--files-from-raw',
+        names,
+        '--ignore-times',
+        '--max-transfer',
+        '128M',
+      )
     },
     download: async (dir, items) => {
       const names = join(dir, 'list-' + randomUUID())
       await write(names, items.map(file).join('\n') + '\n')
-      await call('copy', remote, dir, '--files-from-raw', names, '--ignore-times')
+      await call(
+        'copy',
+        remote,
+        dir,
+        '--files-from-raw',
+        names,
+        '--ignore-times',
+        '--max-transfer',
+        String(Math.ceil(bytes(items) / 1024 ** 2) + 1) + 'M',
+      )
     },
     remove: (name) => {
       requireSafe(

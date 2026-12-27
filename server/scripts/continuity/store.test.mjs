@@ -85,9 +85,13 @@ if (env.NDV_LAB === 'offline-fixtures')
         const original = await readFile(data)
         await writeFile(data, Buffer.alloc(original.length))
         await assert.rejects(restore(first), /remote_checksum/)
+        await assert.rejects(commands('remote-verify'))
+        assert.equal((await status(root, storage)).verificationFailed, true)
         await rename(data, data + '.lost')
         await assert.rejects(restore(first))
         await writeFile(data, original)
+        assert.equal((await commands('remote-verify')).id, first.id)
+        assert.equal((await status(root, storage)).verificationFailed, false)
         await scratch(root, (dir) =>
           assert.rejects(
             retrieve(dir, remote, first.id, '0'.repeat(64), old.identity, storage),

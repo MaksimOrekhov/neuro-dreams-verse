@@ -19,10 +19,11 @@ export async function summary(root, storage) {
     .at(-1)
   return {
     local: selected.some((g) => g.id === s.id) ? s.local : null,
-    external: s.external,
+    external: s.verificationFailed ? null : s.external,
     drill,
     failed:
       !!s.failed ||
+      !!s.verificationFailed ||
       all.length !== selected.length ||
       !!(s.started && s.stage !== 'complete' && Date.now() - Date.parse(s.started) > 45 * 60000),
     stage: s.stage,
