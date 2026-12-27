@@ -57,7 +57,9 @@ async function checkPlacement(url, candidate) {
   const links = await expandCollections(page, catalog.releases.length)
   assert.deepEqual(
     await links.evaluateAll((nodes) => nodes.map((a) => a.getAttribute('href'))),
-    catalog.releases.map((r) => '#/collections/' + r.slug),
+    [...catalog.releases]
+      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.number - a.number)
+      .map((r) => '#/collections/' + r.slug),
   )
   await page.goto(url + '#/collections/' + volume.slug)
   await expect(page.locator('.collection .intro h1')).toHaveText(volume.name)
