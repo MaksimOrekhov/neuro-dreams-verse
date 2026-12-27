@@ -895,6 +895,13 @@ async function outage(page: Page, ids: number[], path = 'wallpapers') {
   await expect(note(page)).toBeVisible()
   // Home defers the release grid until a user scrolls past the deck.
   if (path === 'home') await page.locator('.further .grid').first().scrollIntoViewIfNeeded()
+  // Older releases may be beyond the native lazy-loading threshold.
+  if (path === 'collections')
+    for (const id of ids)
+      await page
+        .locator('.exhibit img[src*="/' + id + '-thumb-"]')
+        .first()
+        .scrollIntoViewIfNeeded()
   // A work can appear both in New releases and on the collection cover.
   // Count failed URLs, then verify every associated element after recovery.
   const failed = page.locator('img[data-failed-src]')

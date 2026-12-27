@@ -81,18 +81,30 @@ test('published covers and preview at narrow and wide sizes @critical', async ({
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: width === 320 ? 640 : 900 })
     await page.goto('./#/collections')
-    if (live.releases.length === 1) {
-      await expect(page.locator('.exhibit .stack img').first()).toHaveAttribute(
-        'src',
-        cover.variants.preview.url,
-      )
-    }
-    await page.goto('./#/home')
-    if (live.releases.length === 1)
-      await expect(page.locator('.series-row .stack img').first()).toHaveAttribute(
-        'src',
-        cover.variants.preview.url,
-      )
+    const series = page.locator('.exhibit').filter({
+      has: page.getByRole('link', { name: 'View collection ' + release.title, exact: true }),
+    })
+    const coverURLs = Object.values(cover.variants).map((variant) => variant.url)
+    const image = series.locator('.stack img').first()
+    await image.scrollIntoViewIfNeeded()
+    await expect.poll(() => image.getAttribute('src')).toEqual(expect.stringMatching(/\.webp$/))
+    expect(coverURLs).toContain(await image.getAttribute('src'))
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0)
+    await page
+      .getByRole('navigation', { name: 'Main', exact: true })
+      .getByRole('link', { name: 'Home', exact: true })
+      .click()
+    const newest = [...live.releases].sort(
+      (a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.number - a.number,
+    )[0]
+    const latestCover = live.works.find((w) => w.id === newest.cover)!
+    const latestImage = page.locator('.series-row .stack img').first()
+    await latestImage.scrollIntoViewIfNeeded()
+    expect(Object.values(latestCover.variants).map((v) => v.url)).toContain(
+      await latestImage.getAttribute('src'),
+    )
     await expect(page.locator('.deck h1')).toBeVisible()
     await page.goto('./#/collections/' + release.slug)
     await page.locator('.grid article [id^="preview-"]').first().click()
