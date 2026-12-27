@@ -4,14 +4,14 @@ import type { Command } from '../account/model'
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { snapshot } from '../snapshot.ts'
 import { record, type RequestEntry } from '../library.ts'
-import { useLibraryActions, type FolderEdit } from '../libraryActions.ts'
+import { useLibraryActions, type FolderEdit, type Filing } from '../libraryActions.ts'
 import { useLibraryStorage, type StorageAccess } from '../storage.ts'
 
 const titleFor = (id: number) => snapshot.value.byId.get(id)?.name ?? 'Wallpaper'
 
-export function defineLibraryStore(access?: () => StorageAccess) {
+export function defineLibraryStore(access?: () => StorageAccess, defer = false) {
   return defineStore('library', () => {
-    const data = useLibraryStorage(access)
+    const data = useLibraryStorage(access, defer)
     const { collections, recent, requests, load } = data
     const viewer = shallowRef<Account>()
     const privateMode = computed(() => !!viewer.value && !viewer.value.guestMode)
@@ -42,6 +42,7 @@ export function defineLibraryStore(access?: () => StorageAccess) {
     function send(command: Command, title: string, added: boolean | null = null) {
       const rollback = viewer.value?.send(command)
       if (rollback) announce(title, added, rollback)
+      return !!rollback
     }
     const actions = useLibraryActions(data)
     const notice = shallowRef<{ title: string; added: boolean | null }>()
@@ -49,7 +50,12 @@ export function defineLibraryStore(access?: () => StorageAccess) {
 
     function sync(event: StorageEvent) {
       // Token writes precede the library write. Undo reads them on demand.
-      if (event.key === null || (event.key.startsWith('ndv.') && event.key !== 'ndv.undo.v1'))
+      if (
+        event.key === null ||
+        (event.key.startsWith('ndv.') &&
+          event.key !== 'ndv.undo.v1' &&
+          !event.key.startsWith('ndv.preferences.'))
+      )
         load()
     }
     if (typeof window !== 'undefined' && !access) {
@@ -97,12 +103,58 @@ export function defineLibraryStore(access?: () => StorageAccess) {
             },
             message,
           )
+        if (change.kind === 'rename')
+          return send({ type: 'renameFolder', folderId: change.id, name: change.name }, message)
         if (change.kind === 'delete')
           return send({ type: 'deleteFolder', folderId: change.id }, message)
         return send({ type: change.kind, folderId: change.id, ids: change.ids }, message)
       }
       const rollback = actions.edit(change)
       if (rollback) announce(message, null, rollback)
+      return !!rollback
+    }
+
+    // One UI action may span multiple account commands. The existing journal
+    // stages the entire batch, validates queue limits and returns one Undo.
+    function file(change: Filing, message: string) {
+      const { ids, to, from, create } = change
+      const source = folders.value.find((f) => f.id === from)
+      if (
+        !ids.length ||
+        (from &&
+          (!source || !ids.every((id) => source.ids.includes(id)) || (!create && !to.length))) ||
+        to.some((id) => id === from || !folders.value.some((f) => f.id === id))
+      )
+        return false
+      if (!privateMode.value) {
+        const rollback = actions.file(change)
+        if (rollback) announce(message, null, rollback)
+        return !!rollback
+      }
+
+      const commands: Command[] = []
+      const missing = ids.filter((id) => !saved.value.includes(id))
+      for (let i = 0; i < missing.length; i += 1000)
+        commands.push({ type: 'save', ids: missing.slice(i, i + 1000) })
+      if (create)
+        commands.push({
+          type: 'createFolder',
+          folderId: create.id,
+          name: create.name,
+          ids: from ? [] : ids.slice(0, 1000),
+        })
+      // Use the server's atomic move instead of removing source members first.
+      const destination = from && (create?.id ?? to[0])
+      for (let i = 0; i < ids.length; i += 1000) {
+        const chunk = ids.slice(i, i + 1000)
+        if (from && destination) commands.push({ type: 'move', from, to: destination, ids: chunk })
+        else if (create && i) commands.push({ type: 'add', folderId: create.id, ids: chunk })
+        for (const folderId of to)
+          if (folderId !== destination) commands.push({ type: 'add', folderId, ids: chunk })
+      }
+      const rollback = viewer.value?.sync?.submit(commands)
+      if (rollback) announce(message, null, rollback)
+      return !!rollback
     }
 
     function bookmark(name: string) {
@@ -139,11 +191,15 @@ export function defineLibraryStore(access?: () => StorageAccess) {
       )
     }
 
-    function clearHistory(scope: 'recent' | 'downloads') {
+    function clearHistory(scope: 'recent' | 'downloads', unavailable = false) {
       announce(
-        scope === 'recent' ? 'Recent views cleared' : 'History cleared',
+        unavailable
+          ? 'Unavailable items cleared'
+          : scope === 'recent'
+            ? 'Recent views cleared'
+            : 'History cleared',
         null,
-        actions.clearHistory(scope, (id) => snapshot.value.byId.has(id)),
+        actions.clearHistory(scope, (id) => snapshot.value.byId.has(id) !== unavailable),
       )
     }
 
@@ -166,6 +222,7 @@ export function defineLibraryStore(access?: () => StorageAccess) {
       toggle,
       remove,
       edit,
+      file,
       bookmark,
       visit,
       request,

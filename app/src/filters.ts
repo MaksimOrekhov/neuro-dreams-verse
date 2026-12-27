@@ -40,8 +40,8 @@ export function encodeCriteria(args: URLSearchParams, c: Criteria) {
   if (c.hair) args.set('hair', key(c.hair))
   if (c.sort !== sorts[0]) args.set('sort', key(c.sort))
 }
-export function results(
-  pool: Wallpaper[],
+export function results<T extends Wallpaper>(
+  pool: T[],
   tag: string,
   c: Criteria,
   order: 'catalog' | 'personal' | 'release' = 'catalog',
