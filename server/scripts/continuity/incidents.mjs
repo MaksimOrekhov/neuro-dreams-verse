@@ -101,7 +101,24 @@ export function evaluate(m, history = [], backup) {
           'Check timer, last good copy and free space.',
         )
     }
-    if (backup.failed || m.failed?.includes('cycle'))
+    if (backup.transferError || backup.verificationFailed || m.failed?.includes('send'))
+      add(
+        'External transfer',
+        true,
+        'Check provider, pending generation and receipt mount. Retry send.',
+      )
+    if (backup.space?.low)
+      add(
+        'Backup space',
+        !!backup.localError,
+        'Check capacity and reserve. Protect verified backups.',
+      )
+    if (
+      (backup.failed && !backup.transferError && !backup.verificationFailed) ||
+      backup.localError ||
+      backup.rotationError ||
+      m.failed?.includes('cycle')
+    )
       add('Backup failed', true, 'Check backup status. Suspend pruning and retry delivery.')
   }
   return active

@@ -1,13 +1,32 @@
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { privateRoot, exclusive, exists, requireSafe, distinct, list } from '../backup/vault.mjs'
+import {
+  privateRoot,
+  free,
+  exclusive,
+  exists,
+  requireSafe,
+  distinct,
+  list,
+} from '../backup/vault.mjs'
 import { log } from '../backup/operations.mjs'
 import { settings } from '../../src/bootstrap.ts'
 import { status } from './cycle.mjs'
 import { collect } from './probe.mjs'
 import { evaluate, dispatch, notify } from './incidents.mjs'
 import { atomic, bounded } from './store.mjs'
+
+async function footprint(dir, depth = 0) {
+  let total = 0
+  for (const name of await readdir(dir)) {
+    const path = join(dir, name)
+    const item = await exists(path)
+    if (item?.isFile()) total += item.size
+    else if (item?.isDirectory() && depth < 8) total += await footprint(path, depth + 1)
+  }
+  return total
+}
 
 export async function summary(root, storage) {
   const s = await status(root, storage)
@@ -18,22 +37,78 @@ export async function summary(root, storage) {
     .filter(Boolean)
     .sort()
     .at(-1)
+  const local = selected.some((g) => g.id === s.id) ? s.local : null
+  const external = s.verificationFailed ? null : s.external
+  const age = (date) => (date ? Math.floor((Date.now() - Date.parse(date)) / 1000) : null)
+  const seconds = age(s.pendingSince)
+  const names = await readdir(root)
+  let stagingBytes = 0,
+    temporaryBytes = 0
+  for (const name of names) {
+    if (!/^\.(pending|transfer|partial)-/.test(name)) continue
+    const path = join(root, name)
+    if (!(await exists(path))?.isDirectory()) continue
+    const bytes = await footprint(path).catch((e) => {
+      if (e.code !== 'ENOENT') throw e
+      return 0
+    })
+    if (name.startsWith('.pending-')) stagingBytes += bytes
+    else temporaryBytes += bytes
+  }
+  const transferError = s.transferError || (seconds > 45 * 60 ? 'stalled' : null)
+  const generationsBytes = selected.reduce((sum, g) => sum + g.bytes, 0)
+  const vaultFree = await free(root)
   return {
-    local: selected.some((g) => g.id === s.id) ? s.local : null,
-    external: s.verificationFailed ? null : s.external,
+    local,
+    external,
+    localId: s.id,
+    externalId: s.receipt?.id,
+    localAgeSeconds: age(local),
+    externalAgeSeconds: age(external),
+    localHealth:
+      local && !s.integrityError && !s.localError && age(local) >= 0 && age(local) < 26 * 3600
+        ? 'Healthy'
+        : 'Degraded',
+    externalHealth:
+      external && !transferError && age(external) >= 0 && age(external) < 26 * 3600
+        ? 'Healthy'
+        : 'Degraded',
+    pending: s.pending,
+    pendingCount: s.pending.length,
+    pendingSince: s.pendingSince,
+    oldestSeconds: seconds,
+    queue: transferError ? 'degraded' : s.active ? 'sending' : s.pending.length ? 'queued' : 'idle',
+    pendingBytes:
+      stagingBytes + selected.reduce((sum, g) => sum + (s.pending.includes(g.id) ? g.bytes : 0), 0),
+    stagingBytes,
+    temporaryBytes,
+    generationsBytes,
+    rotationDeferred: s.rotationDeferred,
+    scratchError: s.scratchError,
+    space: { ...s.space, vaultFree, low: s.space?.low || vaultFree < 512 * 1024 ** 2 },
+    transferError,
+    verificationFailed: !!s.verificationFailed,
+    localError: s.localError ?? s.integrityError,
+    rotationError: s.rotationError,
+    retryAt: s.retryAt,
+    lastError:
+      s.localError ??
+      transferError ??
+      s.rotationError ??
+      (s.verificationFailed ? 'verification' : null),
+    coalesced: s.coalesced ?? 0,
     drill,
     failed:
+      !!s.scratchError ||
       !!s.failed ||
+      !!transferError ||
+      !!s.rotationError ||
       !!s.manualFailed ||
       !!(s.manual && Date.now() - Date.parse(s.manualStarted) > 45 * 60000) ||
-      !!(
-        (await readdir(root)).some((name) => name.startsWith('.pending-')) &&
-        !s.manual &&
-        s.stage !== 'transfer'
-      ) ||
+      !!names.some((name) => name.startsWith('.pending-') && name !== '.pending-' + s.active) ||
       !!s.verificationFailed ||
       all.length !== selected.length ||
-      !!(s.started && s.stage !== 'complete' && Date.now() - Date.parse(s.started) > 45 * 60000),
+      !!(s.started && s.stage === 'capture' && Date.now() - Date.parse(s.started) > 45 * 60000),
     stage: s.stage,
     bytes: s.bytes,
     durationMs: s.durationMs,

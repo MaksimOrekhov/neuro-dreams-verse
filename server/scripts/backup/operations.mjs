@@ -1,10 +1,11 @@
 import { join } from 'node:path'
-import { appendFile, rename, readdir, rmdir, unlink } from 'node:fs/promises'
+import { readFile, appendFile, rename, readdir, rmdir, unlink } from 'node:fs/promises'
 import { LocalStorage } from '../../src/media/local.ts'
 import { assertReady } from '../../src/bootstrap.ts'
 import { adminPool, tables } from './snapshot.mjs'
 import {
   digest,
+  idPattern,
   requireSafe,
   requireIdleTransfers,
   verify,
@@ -49,8 +50,27 @@ async function inventory(dir, m, drilled) {
   return { paths, folders }
 }
 
-export async function prune(root, keep, confirmation) {
-  await requireIdleTransfers(root)
+export async function prune(root, keep, confirmation, scheduled = false) {
+  const pinned = new Set()
+  if (!scheduled) await requireIdleTransfers(root)
+  else {
+    // Called only under the vault lock after committing the local queue.
+    const path = join(root, 'continuity.json')
+    requireSafe((await regular(path)) <= 16384, 'oversize')
+    const state = JSON.parse(await readFile(path, 'utf8'))
+    requireSafe(Array.isArray(state.pending) && state.pending.length <= 2, 'invalid_queue')
+    for (const id of [state.id, state.receipt?.id, state.active, state.manual, ...state.pending]) {
+      if (id === undefined) continue
+      requireSafe(idPattern.test(id), 'invalid_queue')
+      pinned.add(id)
+    }
+    for (const name of await readdir(root)) {
+      if (!name.startsWith('.pending-')) continue
+      const id = name.slice('.pending-'.length)
+      requireSafe(idPattern.test(id), 'pending_transfer')
+      pinned.add(id)
+    }
+  }
   requireSafe(Number.isSafeInteger(keep) && keep >= 1, 'retention')
   const copies = (await list(root)).filter((c) => !c.invalid)
   requireSafe(new Set(copies.map((c) => c.storage)).size <= 1, 'mixed_storage')
@@ -64,7 +84,12 @@ export async function prune(root, keep, confirmation) {
     }
   }
   const protectedCopy = valid.find((c) => c.drilled)
-  const candidates = valid.slice(keep).filter((c) => c !== protectedCopy)
+  const lastDrill = valid
+    .filter((c) => c.drilled)
+    .sort((a, b) => b.drilled.localeCompare(a.drilled))[0]
+  const candidates = valid
+    .slice(keep)
+    .filter((c) => c !== protectedCopy && c !== lastDrill && !pinned.has(c.id))
   const ids = candidates.map((c) => c.id)
   const token = digest(JSON.stringify([keep, valid.map((c) => [c.id, c.drilled]), ids]))
   let removed = 0

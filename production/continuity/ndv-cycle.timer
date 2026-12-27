@@ -1,5 +1,5 @@
 [Unit]
-Description=NDV Capture and verify the external v2 generation
+Description=NDV Capture and verify a local v2 generation
 
 [Timer]
 OnCalendar=*-*-* 02:15:00 UTC

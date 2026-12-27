@@ -8,7 +8,7 @@ const mode = process.argv[2];
 const dir = "/var/lib/ndv";
 async function main() {
   const state = await readState(dir + "/releases").catch(() => null);
-  if (mode === "cycle" && (!state?.active || state.pending)) throw Error();
+  if (["cycle","local"].includes(mode) && (!state?.active || state.pending)) throw Error();
   const deploy = state?.active
     ? { active: state.active.sha, pending: !!state.pending }
     : null;
@@ -19,7 +19,7 @@ async function main() {
     mode === "tick" ? await containers(names).catch(() => null) : undefined;
   const failed = [];
   if (mode === "tick")
-    for (const job of ["cycle", "weekly", "diagnose"]) {
+    for (const job of ["cycle", "send", "weekly", "diagnose"]) {
       try {
         const state = execFileSync(
           "/usr/bin/systemctl",
@@ -53,11 +53,11 @@ async function main() {
 try {
   if (
     process.getuid() !== 0 ||
-    !["cycle", "tick"].includes(mode) ||
+    !["cycle", "local", "tick"].includes(mode) ||
     process.argv.length !== 3
   )
     throw Error();
-  if (mode === "cycle") await locked(dir, main);
+  if (mode !== "tick") await locked(dir, main);
   else await main();
 } catch {
   console.error(

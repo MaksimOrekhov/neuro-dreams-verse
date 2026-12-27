@@ -1,17 +1,14 @@
 [Unit]
-Description=NDV Capture and verify the external v2 generation
-After=network-online.target docker.service
-Wants=network-online.target
-RequiresMountsFor=/mnt/ndv-receipts
-AssertPathIsMountPoint=/mnt/ndv-receipts
+Description=NDV Capture and verify a local v2 generation
+After=docker.service
 StartLimitIntervalSec=3h
-StartLimitBurst=2
+StartLimitBurst=4
 [Service]
 Type=oneshot
 User=root
 WorkingDirectory=/opt/ndv/continuity/server
 EnvironmentFile=/etc/ndv/continuity/cycle.env
-ExecStart=/usr/bin/node ../production/continuity/bridge.mjs cycle
+ExecStart=/usr/bin/node ../production/continuity/bridge.mjs local
 TimeoutStartSec=40min
 Restart=on-failure
 RestartSec=10min
@@ -20,7 +17,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/var/lib/ndv-continuity /var/lib/ndv/lock /mnt/ndv-receipts
+ReadWritePaths=/var/lib/ndv-continuity /var/lib/ndv/lock
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 CapabilityBoundingSet=CAP_SETUID CAP_SETGID
 Nice=10

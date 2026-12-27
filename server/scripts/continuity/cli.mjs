@@ -20,14 +20,25 @@ import { tables } from '../backup/snapshot.mjs'
 import { diagnostics } from '../backup/operations.mjs'
 import { watch, summary } from './watch.mjs'
 import { retire } from './retention.mjs'
-import { history, pin, transport, scratch, retrieve, validateRemote, atomic } from './store.mjs'
-import { status, cycle, synchronize } from './cycle.mjs'
+import {
+  history,
+  pin,
+  transport,
+  scratch,
+  retrieve,
+  validateRemote,
+  atomic,
+  bounded,
+} from './store.mjs'
+import { status, cycle, synchronize, drain, inCaptureWindow } from './cycle.mjs'
 const env = process.env
 const operation = process.argv[2]
 const start = performance.now()
 const commands = {
   status: [],
   cycle: [],
+  local: [],
+  send: [],
   sync: ['id'],
   'remote-verify': ['id'],
   'remote-drill': ['id', 'pin'],
@@ -73,12 +84,12 @@ async function run() {
     requireSafe(env.NDV_REMOTE_CONFIG && env.NDV_REMOTE, 'configure_remote')
     return transport(env.NDV_REMOTE_CONFIG, env.NDV_REMOTE)
   }
-  if (operation === 'cycle') {
+  if (operation === 'cycle' || operation === 'local') {
     const host = env.NDV_HOST_SAMPLE ? JSON.parse(env.NDV_HOST_SAMPLE) : null
     const act = async () => {
       if (host)
         requireSafe(
-          host.mode === 'cycle' && host.deploy?.active && !host.deploy.pending,
+          host.mode === operation && host.deploy?.active && !host.deploy.pending,
           'deploy_pending',
         )
       else if (env.NDV_DEPLOY_DIR) {
@@ -88,7 +99,9 @@ async function run() {
       return cycle({
         root,
         storage,
-        remote: await connect(),
+        remote: connect,
+        localOnly: operation === 'local',
+        dbVolume: env.NDV_DB_VOLUME,
         config: settings(),
         recipient: env.NDV_RECIPIENT,
         pins: env.NDV_PIN_ROOT,
@@ -98,6 +111,7 @@ async function run() {
     if (env.NODE_ENV === 'production') requireSafe(host || env.NDV_DEPLOY_DIR, 'deploy_lock')
     return !host && env.NDV_DEPLOY_DIR ? locked(env.NDV_DEPLOY_DIR, act) : act()
   }
+  if (operation === 'send' && inCaptureWindow(new Date())) return { queue: 'capture_window' }
   return exclusive(root, async () => {
     const state = await status(root, storage)
     async function drill(dir, id) {
@@ -121,9 +135,22 @@ async function run() {
     }
     if (operation === 'weekly') {
       const items = await list(root)
-      const id = items.find((g) => g.storage === storage && g.id === state.receipt?.id)?.id
+      const id = [state.id, state.receipt?.id].find((key) =>
+        items.some((g) => g.storage === storage && g.id === key),
+      )
       requireSafe(id, 'no_verified_generation')
       return drill(root, id)
+    }
+    if (operation === 'send' || (operation === 'sync' && !v.id && state.pending.length)) {
+      if (!state.pending.length) return { queue: 'idle' }
+      if (operation === 'send' && Date.parse(state.retryAt) > Date.now())
+        return { queue: 'backoff', retryAt: state.retryAt }
+      const target = () => {
+        if (env.NODE_ENV === 'production' || operation === 'send')
+          requireSafe(env.NDV_PIN_ROOT, 'escrow')
+        return connect()
+      }
+      return (await drain(root, state, target, env.NDV_RECIPIENT, env.NDV_PIN_ROOT)).at(-1)
     }
     const remote = await connect()
     if (operation === 'fetch') {
@@ -138,6 +165,7 @@ async function run() {
             !state.failed &&
             !state.verificationFailed &&
             !state.manual &&
+            !state.pending.length &&
             state.stage !== 'transfer',
           'custodian',
         )
@@ -164,6 +192,8 @@ async function run() {
         const result = await drill(blank, id)
         const path = join(root, id + '.proof')
         if (!(await exists(path))) await write(path, v.pin)
+        requireSafe((await bounded(path, 128)) === v.pin, 'drill_binding')
+        await atomic(join(root, 'latest-drill.json'), { id, pin: v.pin, storage })
         return result
       })
     }
@@ -195,7 +225,8 @@ try {
     output.result.deliveryFailed ||
     (operation === 'status' && output.result.failed) ||
     output.result.stale ||
-    Object.keys(output.result.active ?? output.result.incidents ?? {}).length
+    (typeof output.result.active === 'object' && Object.keys(output.result.active ?? {}).length) ||
+    Object.keys(output.result.incidents ?? {}).length
   ) {
     output.code = 'attention'
     process.exitCode = 2

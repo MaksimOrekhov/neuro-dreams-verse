@@ -41,6 +41,30 @@ jobs:
           # Match the production interpreter path on the disposable VM.
           if [ ! -e /usr/bin/node ]; then sudo ln -s "$(command -v node)" /usr/bin/node; fi
           systemd-analyze verify --man=no production/continuity/ndv-*.service production/continuity/ndv-*.timer
+      - name: Start isolated systemd units with the pin volume unmounted
+        run: |
+          set -euo pipefail
+          # Keep the actual [Unit] dependencies. Replace both payloads with
+          # unprivileged no-ops on this disposable runner, without any secrets.
+          mkdir "$RUNNER_TEMP/unmounted"
+          if mountpoint -q "$RUNNER_TEMP/unmounted"; then exit 1; fi
+          for unit in cycle send; do
+            file="$RUNNER_TEMP/ndv-fixture-$unit.service"
+            sed -e '/^\[Service\]/,$d' -e "s|/mnt/ndv-receipts|$RUNNER_TEMP/unmounted|g" \
+                -e 's/ndv-cycle.service/ndv-fixture-cycle.service/g' \
+                "production/continuity/ndv-$unit.service" > "$file"
+            printf '%s\n' '[Service]' 'Type=oneshot' 'DynamicUser=yes' \
+              'RemainAfterExit=yes' 'ExecStart=/usr/bin/true' >> "$file"
+            sudo install -m 0644 "$file" "/run/systemd/system/ndv-fixture-$unit.service"
+          done
+          sudo systemctl daemon-reload
+          if sudo systemctl start ndv-fixture-send.service 2>&1 | tee "$RUNNER_TEMP/send-result"; then exit 1; fi
+          grep -qi 'assert' "$RUNNER_TEMP/send-result" ||
+            test "$(systemctl show -p AssertResult --value ndv-fixture-send.service)" = no
+          sudo systemctl start ndv-fixture-cycle.service
+          systemctl is-active --quiet ndv-fixture-cycle.service
+          sudo systemctl stop ndv-fixture-cycle.service
+          echo 'Unmounted pin volume blocked send and allowed local capture startup.'
       - name: Destroy source and verify independent recovery
         working-directory: server
         run: |

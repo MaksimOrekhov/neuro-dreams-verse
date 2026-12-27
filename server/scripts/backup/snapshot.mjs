@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readFile, rename } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile, rename, rm } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import copy from 'pg-copy-streams'
 import { LocalStorage } from '../../src/media/local.ts'
@@ -10,7 +10,19 @@ import { hashes } from '../../src/db/plan.ts'
 import { technicalOrder, fingerprint, receipt, relations } from '../catalog/snapshot.mts'
 import { project } from '../../src/catalog/service.ts'
 import { mediaUrl } from '../../src/media/url.ts'
-import { checkDump, digest, distinct, format, free, id, requireSafe, write } from './vault.mjs'
+import {
+  checkDump,
+  digest,
+  distinct,
+  Failure,
+  format,
+  free,
+  id,
+  requireSafe,
+  write,
+} from './vault.mjs'
+import { claim, reclaim } from './work.mjs'
+import { captureSpace } from './space.mjs'
 
 const app = JSON.parse(await readFile(new URL('../../package.json', import.meta.url))).version
 // Dependency order. The release cover FK is deferred. Sessions are deliberately never copied.
@@ -104,7 +116,7 @@ export async function plan(client) {
   )
   return names.map((name) => ({ name, cols: cols[name] }))
 }
-export async function dump(client, table, path, version = 2) {
+export async function dump(client, table, path, version = 2, space) {
   const { name, cols } = table
   const stream = client.query(
     copy.to(
@@ -125,7 +137,10 @@ export async function dump(client, table, path, version = 2) {
       bytes += b.length
       hash.update(b)
       for (let i = b.indexOf(10); i !== -1; i = b.indexOf(10, i + 1)) rows++
-      if (path) yield b
+      if (path) {
+        await space?.beforeChunk(b.length)
+        yield b
+      }
     }
   }
   if (path)
@@ -237,10 +252,11 @@ export async function inspect(client, storage, sandbox, created, manifest) {
     revision: active.revision,
   }
 }
-export async function copyObjects(source, target, files) {
+export async function copyObjects(source, target, files, space) {
   for (const f of files) {
     const input = await source.read(f)
     try {
+      await space?.beforeObject(f.bytes)
       await (await target.stage(f, input)).commit()
     } finally {
       input.destroy()
@@ -249,10 +265,13 @@ export async function copyObjects(source, target, files) {
 }
 export async function capture(config, root, hooks = {}) {
   distinct(config.media, root)
+  const guarded =
+    !!hooks.onSpace || !!hooks.dbVolume || !!hooks.free || hooks.reserveBytes !== undefined
+  if (guarded) await reclaim(root, 'capture')
   const key = id()
   const dir = join(root, '.partial-' + key)
-  await mkdir(dir, { mode: 0o700 })
   const pool = adminPool(config)
+  let staged = false
   let c
   try {
     c = await pool.connect()
@@ -283,13 +302,20 @@ export async function capture(config, root, hooks = {}) {
       layout.some((t) => t.name === 'rehearsal'),
       created,
     )
-    requireSafe(
-      (await free(root)) > Number(info.bytes) + refs.objects.reduce((n, f) => n + f.bytes, 0),
-      'space',
-    )
+    const space = guarded
+      ? await captureSpace(root, config.media, Number(info.bytes), refs.objects, hooks)
+      : undefined
+    if (!space)
+      requireSafe(
+        (await free(root)) > Number(info.bytes) + refs.objects.reduce((n, f) => n + f.bytes, 0),
+        'space',
+      )
+    await mkdir(dir, { mode: 0o700 })
+    staged = true
+    if (guarded) await claim(root, 'capture', dir)
     await hooks.snapshot?.(c)
     const data = {}
-    for (const t of layout) data[t.name] = await dump(c, t, join(dir, t.name + '.copy'))
+    for (const t of layout) data[t.name] = await dump(c, t, join(dir, t.name + '.copy'), 2, space)
     const sequence = (await q('select last_value from catalog_revisions_id_seq')).rows[0].last_value
     await q('commit')
     await q('select pg_advisory_unlock_shared(25001)')
@@ -313,7 +339,7 @@ export async function capture(config, root, hooks = {}) {
     await mkdir(media, { mode: 0o700 })
     await write(join(media, '.ndv-media'), 'ndv:1:' + storage + '\n')
     const copied = performance.now()
-    await copyObjects(store, new LocalStorage(media), m.objects)
+    await copyObjects(store, new LocalStorage(media), m.objects, space)
     const copyMs = performance.now() - copied
     requireSafe((await store.identity()) === storage, 'binding')
     requireSafe((await q('select pg_advisory_unlock_shared(25003) as ok')).rows[0].ok, 'lease')
@@ -321,10 +347,17 @@ export async function capture(config, root, hooks = {}) {
     await checkDump(dir, m)
     const body = JSON.stringify(m)
     requireSafe(Buffer.byteLength(body) <= 64 * 1024 ** 2, 'manifest')
+    await space?.beforeManifest(Buffer.byteLength(body))
     await write(join(dir, 'manifest.json'), body)
     await write(join(dir, 'COMPLETE'), digest(body))
     await rename(dir, join(root, key))
     return { m, lockMs, copyMs }
+  } catch (error) {
+    // Only the fresh private staging directory created above belongs to us.
+    if (guarded && staged && dirname(resolve(dir)) === resolve(root))
+      await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+    if (error.code === 'ENOSPC' || error.code === 'EDQUOT') throw new Failure('space')
+    throw error
   } finally {
     c?.release(true)
     await pool.end()

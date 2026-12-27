@@ -1,0 +1,12 @@
+[Unit]
+Description=NDV Retry queued transfers outside the local capture window
+
+[Timer]
+OnCalendar=*-*-* 00,01,03..23:00,15,30,45:00 UTC
+OnCalendar=*-*-* 02:45:00 UTC
+AccuracySec=3s
+Persistent=true
+Unit=ndv-send.service
+
+[Install]
+WantedBy=timers.target

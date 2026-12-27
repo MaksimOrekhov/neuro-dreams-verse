@@ -2,14 +2,12 @@ name: Backup load and soak
 on:
   workflow_dispatch:
   push:
-    branches: [feature/ndv-045-backup-monitoring]
+    branches: [feature/ndv-045-backup-monitoring, feature/ndv-045a-local-backup]
     paths:
       - '.github/workflows/continuity-benchmark.yml'
-      - 'server/scripts/continuity/benchmark.mjs'
-      - 'server/scripts/continuity/driver.mjs'
-      - 'server/scripts/continuity/retention.mjs'
-      - 'server/scripts/backup/operations.mjs'
-      - 'server/scripts/backup/vault.mjs'
+      - 'server/scripts/continuity/*.mjs'
+      - '!server/scripts/continuity/*.test.mjs'
+      - 'server/scripts/backup/*.mjs'
 permissions:
   contents: read
 jobs:
@@ -18,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         mode: [matrix, soak, scale]
-    timeout-minutes: 55
+    timeout-minutes: 65
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -62,17 +60,24 @@ jobs:
           ' | tee "$RUNNER_TEMP/results"
           sed -nE 's/^(RUN|SCALE) //p' "$RUNNER_TEMP/results" > "$MODE.csv"
           case "$MODE" in
-            matrix) test "$(wc -l < matrix.csv)" = 85 ;;
+            matrix) test "$(wc -l < matrix.csv)" = 85
+              sed -n 's/^R2 //p' "$RUNNER_TEMP/results" > stages.csv
+              test "$(wc -l < stages.csv)" = 49
+              test "$(cut -d, -f1-3 matrix.csv | sort -u | wc -l)" = 85 ;;
             scale) test "$(wc -l < scale.csv)" = 6 ;;
             soak) test "$(wc -l < soak.csv)" = 31
               sed -n 's/^PROOF //p' "$RUNNER_TEMP/results" > proof.json
-              jq -e '.alerts == 2 and .verified == 7 and .receipts > 0' proof.json ;;
+              jq -e '.alerts == 2 and .verified == 7 and .receipts > 0 and
+                .elapsed_ms >= 1800000 and .outage_snapshots == 6 and
+                .peak_pending == 2 and .pending == 0 and
+                .restore_ms > 0 and .restore_bytes > 0' proof.json ;;
           esac
       - uses: actions/upload-artifact@v7
         with:
           name: backup-${{ matrix.mode }}
           path: |
             ${{ matrix.mode }}.csv
+            stages.csv
             proof.json
           retention-days: 14
           if-no-files-found: error

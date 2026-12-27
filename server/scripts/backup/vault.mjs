@@ -199,7 +199,10 @@ export async function requireIdleTransfers(root) {
   if (await exists(file)) {
     requireSafe((await regular(file)) <= 16384, 'oversize')
     const state = JSON.parse(await readFile(file, 'utf8'))
-    requireSafe(!state.manual && state.stage !== 'transfer', 'pending_transfer')
+    requireSafe(
+      !state.manual && !state.active && !state.pending?.length && state.stage !== 'transfer',
+      'pending_transfer',
+    )
   }
   requireSafe(
     !(await readdir(root)).some((name) => name.startsWith('.pending-')),
