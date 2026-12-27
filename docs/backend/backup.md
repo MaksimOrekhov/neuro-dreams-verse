@@ -1,5 +1,7 @@
 # NDV-036 · Private backup v2
 
+For NDV-045 automation use the [offsite protocol](offsite-backup.md), [owner guide](backup-owner.md) and [incident runbook](recovery-runbook.md). The manual archive below remains available. The managed vault uses three recent generations plus a verified drill, daily encrypted delivery and a separate custodian for external 7/4/3 retention. Use `backup:prune -- --keep 3 --dry-run` to preview the managed local policy. Automatic local retirement runs only after a fully verified cycle with a protected restore. Never script confirmation of manual plans.
+
 Run from the repository root with Node 22.22, both lockfile installs and a dedicated local PostgreSQL 17 cluster. Use the same checkout and migration bytes for recovery. Keep an offline record of the Git revision alongside the encrypted archive. [Recovery](disaster-recovery.md) covers a blank host. [Operations](operations.md) covers health, tests and measured costs.
 
 ```mermaid

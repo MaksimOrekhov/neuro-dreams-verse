@@ -1,5 +1,7 @@
 # Recover on a clean host
 
+For complete VPS loss follow the [NDV-045 entry procedure](recovery-runbook.md) first. Use the independent pin, identity and `backup:fetch` to materialize exactly one verified generation. The database and media instructions below apply after that step. Keep legacy tar archives on the separate manual path.
+
 ```mermaid
 flowchart TD
   A[Fence source and pause jobs] --> B[Trusted checkout and offline copy]
