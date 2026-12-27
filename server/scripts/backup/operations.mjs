@@ -3,7 +3,16 @@ import { appendFile, rename, readdir, rmdir, unlink } from 'node:fs/promises'
 import { LocalStorage } from '../../src/media/local.ts'
 import { assertReady } from '../../src/bootstrap.ts'
 import { adminPool, tables } from './snapshot.mjs'
-import { digest, requireSafe, verify, list, exists, free, regular } from './vault.mjs'
+import {
+  digest,
+  requireSafe,
+  requireIdleTransfers,
+  verify,
+  list,
+  exists,
+  free,
+  regular,
+} from './vault.mjs'
 
 // Never recursively remove a tree supplied by the operator.
 async function inventory(dir, m, drilled) {
@@ -41,6 +50,7 @@ async function inventory(dir, m, drilled) {
 }
 
 export async function prune(root, keep, confirmation) {
+  await requireIdleTransfers(root)
   requireSafe(Number.isSafeInteger(keep) && keep >= 1, 'retention')
   const copies = (await list(root)).filter((c) => !c.invalid)
   requireSafe(new Set(copies.map((c) => c.storage)).size <= 1, 'mixed_storage')

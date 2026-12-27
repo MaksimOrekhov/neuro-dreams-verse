@@ -1,0 +1,27 @@
+[Unit]
+Description=NDV Inspect the storage inventory
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ndv-backup
+WorkingDirectory=/opt/ndv/continuity/server
+EnvironmentFile=/etc/ndv/continuity/diagnose.env
+ExecStart=/usr/bin/node --import tsx scripts/continuity/cli.mjs diagnose --json
+TimeoutStartSec=45min
+
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/ndv-continuity
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+Nice=10
+CPUQuota=50%
+MemoryMax=640M
+TasksMax=80
+LogRateLimitIntervalSec=60s
+LogRateLimitBurst=10

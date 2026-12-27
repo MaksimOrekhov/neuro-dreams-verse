@@ -1,5 +1,7 @@
 # Operating local recovery
 
+For scheduled checks see [monitoring](monitoring.md), [alerting](alerting.md) and [the measured rehearsal](continuity-evidence.md). Use `npm --silent --prefix server run infrastructure:check -- --json` with the monitor environment for a fresh local check and incident processing. Use `monitoring:report` for the last sample without delivery. Schedule a separate `monitoring:observe` outside the VPS.
+
 ## Health and logs
 
 Public `GET /health/live` indicates process liveness. `GET /health/ready` checks bootstrap, migration history, relation access and directory availability. Both keep details private. Run this **operator-only** command periodically and after maintenance with [source settings](backup.md).

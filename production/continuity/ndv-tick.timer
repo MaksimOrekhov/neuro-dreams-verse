@@ -1,0 +1,11 @@
+[Unit]
+Description=NDV Sample local health and deliver transitions
+
+[Timer]
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=3s
+Persistent=true
+Unit=ndv-tick.service
+
+[Install]
+WantedBy=timers.target

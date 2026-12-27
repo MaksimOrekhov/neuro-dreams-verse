@@ -1,0 +1,11 @@
+[Unit]
+Description=NDV Drill the verified generation on dedicated PostgreSQL
+
+[Timer]
+OnCalendar=Sun *-*-* 04:15:00 UTC
+AccuracySec=3s
+Persistent=true
+Unit=ndv-weekly.service
+
+[Install]
+WantedBy=timers.target

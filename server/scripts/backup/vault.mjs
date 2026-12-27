@@ -157,6 +157,25 @@ export async function write(path, data) {
 }
 export async function exclusive(root, run) {
   const lock = join(root, '.busy')
+  // Keep the open file description in Node. On Linux the kernel releases the
+  // directory lock even on SIGKILL. Never unlink a legacy operator's lock.
+  if (process.platform === 'linux') {
+    const dir = await open(root, 'r')
+    try {
+      try {
+        execFileSync('flock', ['-xn', '3'], {
+          stdio: ['ignore', 'ignore', 'ignore', dir.fd],
+          timeout: 5000,
+        })
+      } catch (e) {
+        throw new Failure(e.status === 1 ? 'vault_busy' : 'vault_lock')
+      }
+      requireSafe(!(await exists(lock)), 'vault_busy')
+      return await run()
+    } finally {
+      await dir.close()
+    }
+  }
   try {
     await write(lock, String(process.pid))
   } catch {
@@ -173,6 +192,21 @@ export async function regular(path) {
   requireSafe(s.isFile() && s.nlink === 1, 'unsafe_file')
   return s.size
 }
+// The selection is durable before the first remote read. It remains in
+// continuity.json until the independent pin and the status are committed.
+export async function requireIdleTransfers(root) {
+  const file = join(root, 'continuity.json')
+  if (await exists(file)) {
+    requireSafe((await regular(file)) <= 16384, 'oversize')
+    const state = JSON.parse(await readFile(file, 'utf8'))
+    requireSafe(!state.manual && state.stage !== 'transfer', 'pending_transfer')
+  }
+  requireSafe(
+    !(await readdir(root)).some((name) => name.startsWith('.pending-')),
+    'pending_transfer',
+  )
+}
+
 export async function checksum(path) {
   const bytes = await regular(path)
   const h = createHash('sha256')
