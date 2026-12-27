@@ -124,8 +124,11 @@ export async function transport(config, remote) {
     upload: (path) => call('copy', path, remote, '--immutable', '--size-only'),
     commit: (path, id) =>
       call('copyto', path, remote + '/' + marker(id), '--immutable', '--size-only'),
-    read: (dir, id) =>
-      call('copyto', remote + '/' + marker(id), join(dir, marker(id)), '--max-size', '128M'),
+    read: async (dir, id) => {
+      const names = join(dir, 'list-' + randomUUID())
+      await write(names, marker(id) + '\n')
+      await call('copy', remote, dir, '--files-from-raw', names, '--ignore-times')
+    },
     download: async (dir, items) => {
       const names = join(dir, 'list-' + randomUUID())
       await write(names, items.map(file).join('\n') + '\n')

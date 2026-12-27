@@ -126,7 +126,7 @@ if (mode === 'scale') {
           ...ctx.runtime,
           media: ctx.media,
           identity: true,
-          origin: new URL('http://127.0.0.1:4198'),
+          origin: 'http://127.0.0.1:4198',
         },
         () => {},
       )
