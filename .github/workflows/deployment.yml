@@ -110,11 +110,14 @@ jobs:
           if [[ $VERSION == before ]]; then
             cp scripts/deploy-{lab,concurrent,viewers}.mjs .local/baseline/scripts/
             mkdir -p .local/baseline/.local
+            # Compare controllers against the same release. The historical
+            # checkout predates newer editions and cannot describe their WebP.
+            git show "${GITHUB_SHA}:app/src/content/published.json" > .local/baseline/.local/release-ledger.json
             ln -s "$PWD/app/node_modules" .local/baseline/app/node_modules
             ln -s "$PWD/.local/release" "$PWD/.local/concurrent" .local/baseline/.local/
             cd .local/baseline
             test "$(git rev-parse HEAD)" = 78953981407d801d4f1abce1ab67bf41f4bdbfb1
-            git diff --exit-code -- scripts/deploy-state.mjs scripts/deploy-host.mjs server
+            git diff --exit-code -- scripts/deploy-state.mjs scripts/deploy-host.mjs server app/src/content/published.json
           fi
           cases=(web api normal caddy auto interrupted retry)
           if [[ $TRIAL == soak ]]; then cases=(soak); fi

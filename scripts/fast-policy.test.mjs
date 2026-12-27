@@ -46,6 +46,22 @@ const workflow = (name) =>
     "utf8",
   ).replaceAll("\r", "");
 
+test("manual NDV-042 compares both controllers against the packaged publication ledger", () => {
+  const deployment = workflow("deployment");
+  assert.ok(
+    deployment.includes(
+      'git show "${GITHUB_SHA}:app/src/content/published.json" > .local/baseline/.local/release-ledger.json',
+    ),
+  );
+  assert.match(
+    deployment,
+    /git diff --exit-code -- scripts\/deploy-state\.mjs scripts\/deploy-host\.mjs server app\/src\/content\/published\.json/,
+  );
+  const lab = readFileSync(new URL("./deploy-lab.mjs", import.meta.url), "utf8");
+  assert.match(lab, /"before"\s*\? JSON.parse\(await readFile\("\.local\/release-ledger\.json"/);
+  assert.match(lab, /Object.hasOwn\(base.site.files, path\)/);
+});
+
 test("full fallback covers ignored content, missing bases, deletes and truncated GitHub diffs", () => {
   const content =
     "M\0app/src/content/published.json\0A\0app/public/releases/a.webp\0";

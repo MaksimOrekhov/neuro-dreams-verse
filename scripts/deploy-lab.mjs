@@ -41,7 +41,15 @@ base.site = await readIndex(
   createReadStream(".local/release/site.index"),
   base.site,
 );
-const gallery = planGallery(history);
+// The before controller runs inside a pinned checkout, but the web image
+// and its required paths belong to the SHA of the current package job.
+const gallery = planGallery(
+  process.argv[2] === "95" && process.argv[5] === "before"
+    ? JSON.parse(await readFile(".local/release-ledger.json", "utf8"))
+    : history,
+);
+for (const path of gallery.required)
+  assert.ok(Object.hasOwn(base.site.files, path), "Missing release file: " + path);
 const id = "ndv42-" + randomBytes(10).toString("hex");
 const dir = await mkdtemp(tmpdir() + "/" + id + "-");
 const secrets = dir + "/keys";
