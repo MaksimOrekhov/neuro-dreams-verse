@@ -775,5 +775,185 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "wild-kin",
+      "number": 10,
+      "title": "Wild Kin",
+      "description": "A tiny dragon breathes fire, a blue flame floats above white fur, and violet crystals glow behind a striped cat. Four quiet encounters with creatures of myth.",
+      "theme": "Myth",
+      "publishedAt": "2026-12-27",
+      "swatches": ["#ffcc76", "#a689ff", "#d5deef"],
+      "cover": 10021,
+      "id": "wild-kin",
+      "members": [10018, 10019, 10020, 10021]
+    },
+    "works": [
+      {
+        "id": 10018,
+        "slug": "a-spark-on-her-shoulder",
+        "title": "A Spark on Her Shoulder",
+        "alt": "A smiling woman with windswept red hair and a brown leather jacket turns toward a small winged dragon perched on her shoulder.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "48% 29%",
+        "landscape": "55% 6%",
+        "tags": ["Dragon", "Fire", "Leather", "Canyon"],
+        "palette": ["Red", "Gold", "Green"],
+        "hair": "Auburn",
+        "light": "Bright",
+        "tint": "#562321",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wild-kin/a-spark-on-her-shoulder-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 27658
+          },
+          "preview": {
+            "url": "./releases/wild-kin/a-spark-on-her-shoulder-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 272522
+          },
+          "download": {
+            "url": "./releases/wild-kin/a-spark-on-her-shoulder-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 594700
+          }
+        }
+      },
+      {
+        "id": 10019,
+        "slug": "a-handful-of-stars",
+        "title": "A Handful of Stars",
+        "alt": "A woman with mint green hair, pointed ears and round glasses hugs a smiling turquoise blob dotted with gold stars. Shelves of round bottles surround her.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "51% 34%",
+        "landscape": "54% 10%",
+        "tags": ["Slime", "Stars", "Glasses", "Potions"],
+        "palette": ["Green", "Gold", "Silver"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#233d2f",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wild-kin/a-handful-of-stars-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 24740
+          },
+          "preview": {
+            "url": "./releases/wild-kin/a-handful-of-stars-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 208128
+          },
+          "download": {
+            "url": "./releases/wild-kin/a-handful-of-stars-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 483950
+          }
+        }
+      },
+      {
+        "id": 10020,
+        "slug": "the-fox-and-the-blue-flame",
+        "title": "The Fox and the Blue Flame",
+        "alt": "A black-haired woman in a white robe edged in red cups the cheek of a large white fox. A blue flame floats above them near a red gate.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "48% 36%",
+        "landscape": "48% 19%",
+        "tags": ["White fox", "Blue flame", "Kimono", "Shrine"],
+        "palette": ["Silver", "Rose"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#3a344b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wild-kin/the-fox-and-the-blue-flame-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22276
+          },
+          "preview": {
+            "url": "./releases/wild-kin/the-fox-and-the-blue-flame-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 197966
+          },
+          "download": {
+            "url": "./releases/wild-kin/the-fox-and-the-blue-flame-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 468680
+          }
+        }
+      },
+      {
+        "id": 10021,
+        "slug": "amethyst-watch",
+        "title": "Amethyst Watch",
+        "alt": "A woman with a long silver braid and dark metal armor rests a hand against a large black striped cat with violet and gold eyes. Purple crystals rise behind them.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "52% 35%",
+        "landscape": "54% 11%",
+        "tags": ["Black tiger", "Amethyst", "Armor", "Silver braid"],
+        "palette": ["Gold", "Violet", "Silver"],
+        "hair": "Silver",
+        "light": "Dark",
+        "tint": "#4c3128",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wild-kin/amethyst-watch-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 24696
+          },
+          "preview": {
+            "url": "./releases/wild-kin/amethyst-watch-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 228734
+          },
+          "download": {
+            "url": "./releases/wild-kin/amethyst-watch-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 546204
+          }
+        }
+      }
+    ]
   }
 ]
