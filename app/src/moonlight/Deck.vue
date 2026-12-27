@@ -17,7 +17,6 @@ const accents = computed(() => {
   return interpolate(deck[cycle(lower)].id, deck[cycle(lower + 1)].id, exposure.value - lower)
 })
 const selected = computed(() => deck[picked.value])
-const wideCaptions = computed(() => deck.some((work) => work.title.length > 18))
 const {
   fan,
   cards,
@@ -62,7 +61,6 @@ function choose(event: MouseEvent, slot: number) {
       solo: n === 1,
       pair: n === 2,
       extended: selected.title.length > 30,
-      wideCaptions,
     }"
     @focusin="focus"
   >
@@ -486,8 +484,9 @@ h1.long {
     margin-bottom: 3svh;
   }
   .caption {
+    --caption-gap: 1svh;
     min-height: min(17vw, 78px);
-    margin: 1svh auto 2svh;
+    margin: var(--caption-gap) auto 2svh;
     padding-inline: 12px;
   }
   h1.wide {
@@ -495,10 +494,6 @@ h1.long {
   }
   .extended .caption {
     min-height: min(18vw, 111px);
-  }
-  /* Keep the actions anchored across slides, including a wrapped wide title. */
-  .deck.wideCaptions .caption {
-    min-height: min(13.4svh, 18.8vw, 96px);
   }
   .extended h1.wide {
     font-size: min(6.7svh, 8.7vw, 48px);
@@ -540,6 +535,13 @@ h1.long {
     gap: clamp(10px, 3.6vw, 20px);
   }
 }
+@media (max-width: 740px) and (orientation: portrait) {
+  /* Let two wide lines use the existing gap on each side of the centered
+     caption. Short titles and the position of the controls stay unchanged. */
+  .deck:not(.extended) h1.wide {
+    margin-block: calc(-1 * var(--caption-gap));
+  }
+}
 @media (max-height: 700px) and (max-width: 740px) {
   .deck,
   .deck.many,
@@ -548,7 +550,8 @@ h1.long {
     --top: 2.5svh;
   }
   .caption {
-    margin: 0.7svh auto 1.8svh;
+    --caption-gap: 0.7svh;
+    margin: var(--caption-gap) auto 1.8svh;
   }
   .fan {
     margin-bottom: 2.5svh;
