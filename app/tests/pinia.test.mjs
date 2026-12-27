@@ -378,3 +378,43 @@ test('Account filing uses one journal submission with capped commands and no gue
   assert.deepEqual(open().saved, [5])
   assert.deepEqual(open().folders, [folder])
 })
+
+test('Undo interleaves removed history behind a known work revisited in another tab', async () => {
+  const { a, open } = tabs({ recent: [0, 99001, 2, 1] })
+  a.clearHistory('recent', true)
+  await nextTick()
+  const b = open()
+  b.visit(2)
+  await nextTick()
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().recent, [2, 0, 99001, 1])
+})
+
+test('Account moves avoid empty receipts and seed a new destination before moving', () => {
+  const { a } = tabs()
+  const queue = []
+  const from = { id: 'from', name: 'Source', ids: [0, 1] }
+  const other = { id: 'other', name: 'Other', ids: [0] }
+  const create = { id: 'new', name: 'New' }
+  a.enable(() => ({
+    guestMode: false,
+    data: { saved: [0, 1], bookmarks: [], folders: [folder, from, other] },
+    sync: {
+      submit(commands) {
+        queue.push(commands)
+        return () => {}
+      },
+    },
+  }))
+  a.file({ ids: [0], from: from.id, to: [folder.id, other.id] }, 'Moved')
+  a.file({ ids: [0, 1], from: from.id, to: [other.id], create }, 'Moved')
+  assert.deepEqual(queue, [
+    [{ type: 'move', from: from.id, to: folder.id, ids: [0] }],
+    [
+      { type: 'createFolder', folderId: create.id, name: create.name, ids: [0, 1] },
+      { type: 'move', from: from.id, to: create.id, ids: [0, 1] },
+      { type: 'add', folderId: other.id, ids: [1] },
+    ],
+  ])
+})

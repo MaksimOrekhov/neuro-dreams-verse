@@ -25,8 +25,11 @@ export function dismiss() {
 }
 export function resumeNotice() {
   pauseNotice()
+  if (transfer.value || failed.value || !notice.value) return
   timer = window.setTimeout(dismiss, undo.value ? 8500 : 3200)
 }
+// File progress and Retry occupy the same live region as Undo.
+watch([transfer, failed], resumeNotice)
 export function announce(message: string, action?: () => void) {
   notice.value = message
   undo.value = action

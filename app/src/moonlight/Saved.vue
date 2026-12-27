@@ -108,6 +108,9 @@ const list = computed(() =>
     (c) => savedSeries.value.includes(c.id) && c.title.toLowerCase().includes(query.value),
   ),
 )
+const hiddenSeries = computed(
+  () => savedSeries.value.filter((id) => !collections.some((c) => c.id === id)).length,
+)
 const history = computed(() => view.value === 'recent' || view.value === 'downloads')
 const ids = computed(() => libraryIds(folder.value?.id ?? (history.value ? view.value : '')))
 const pool = computed(() => [...new Set(ids.value)].filter((id) => known.has(id)).map(byId))
@@ -185,7 +188,9 @@ const empty = computed(() =>
           {
             all: 'Your favorites will appear here',
             folders: 'Make your first folder',
-            series: 'No collections saved yet',
+            series: hiddenSeries.value
+              ? 'Saved collections are temporarily unavailable'
+              : 'No collections saved yet',
             recent: 'No recent views',
             downloads: 'No downloads yet',
           } as Record<string, string>
@@ -272,6 +277,12 @@ const hasResults = computed(() =>
       <button v-if="refinements" class="plain" @click="apply(blank(filters.sort))">
         Clear filters
       </button>
+    </div>
+    <div v-if="view === 'series' && hiddenSeries" class="spread missing" role="status">
+      <span
+        >{{ hiddenSeries }} unavailable {{ hiddenSeries === 1 ? 'collection' : 'collections' }} ·
+        Still saved</span
+      >
     </div>
     <div
       v-if="missing.length && !['folders', 'series'].includes(view)"

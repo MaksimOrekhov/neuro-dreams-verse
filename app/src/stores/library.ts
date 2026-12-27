@@ -141,7 +141,9 @@ export function defineLibraryStore(access?: () => StorageAccess, defer = false) 
           type: 'createFolder',
           folderId: create.id,
           name: create.name,
-          ids: from ? [] : ids.slice(0, 1000),
+          // Populate at creation. A later write to the new folder's contents
+          // would prevent the server from undoing its creation after a move.
+          ids: ids.slice(0, 1000),
         })
       // Use the server's atomic move instead of removing source members first.
       const destination = from && (create?.id ?? to[0])
@@ -149,9 +151,15 @@ export function defineLibraryStore(access?: () => StorageAccess, defer = false) 
         const chunk = ids.slice(i, i + 1000)
         if (from && destination) commands.push({ type: 'move', from, to: destination, ids: chunk })
         else if (create && i) commands.push({ type: 'add', folderId: create.id, ids: chunk })
-        for (const folderId of to)
-          if (folderId !== destination) commands.push({ type: 'add', folderId, ids: chunk })
+        // A no-op receipt has no inverse and would block a grouped Undo.
+        for (const folderId of to) {
+          if (folderId === destination) continue
+          const existing = new Set(folders.value.find((f) => f.id === folderId)?.ids)
+          const additions = chunk.filter((id) => !existing.has(id))
+          if (additions.length) commands.push({ type: 'add', folderId, ids: additions })
+        }
       }
+      if (!commands.length) return false
       const rollback = viewer.value?.sync?.submit(commands)
       if (rollback) announce(message, null, rollback)
       return !!rollback

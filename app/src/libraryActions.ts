@@ -250,7 +250,17 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
       const retained = prior.filter((id) => !available(id))
       recent.value = retained
       return undo(() => {
-        const newer = recent.value.filter((id) => !retained.includes(id))
+        // A visit in another tab can move an existing ID back to the front.
+        // Only the longest tail still in its original order can be interleaved.
+        let start = recent.value.length
+        let limit = retained.length
+        while (start) {
+          const index = retained.indexOf(recent.value[start - 1])
+          if (index < 0 || index >= limit) break
+          limit = index
+          start--
+        }
+        const newer = recent.value.slice(0, start)
         recent.value = assign(
           newer,
           prior.filter((id) => !retained.includes(id) || recent.value.includes(id)),
