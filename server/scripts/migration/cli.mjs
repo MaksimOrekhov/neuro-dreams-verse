@@ -1,13 +1,14 @@
 import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
-import { mkdir, writeFile, readFile, realpath } from 'node:fs/promises'
-import { join, resolve, sep, dirname } from 'node:path'
+import { mkdir, writeFile, readFile, realpath, readdir } from 'node:fs/promises'
+import { join, resolve, sep, dirname, relative, isAbsolute } from 'node:path'
 import { Client } from 'pg'
-import { settings } from '../../src/bootstrap.ts'
+import { settings, assertReady } from '../../src/bootstrap.ts'
 import { LocalStorage } from '../../src/media/local.ts'
 import { hash, publicRoot, ImportError } from '../catalog/source.mts'
 import { approved, exportHistory, requireMatch } from './source.mjs'
 import { migrate } from './engine.mjs'
+import { fingerprint } from '../catalog/snapshot.mts'
 
 const [action, ...args] = process.argv.slice(2)
 function human(report) {
@@ -42,14 +43,25 @@ async function run() {
     options: { plan: { type: 'string' }, expect: { type: 'string' }, out: { type: 'string' } },
   })
   const output = resolve(values.out ?? '.local/migration/' + randomUUID())
-  await mkdir(dirname(output), { recursive: true, mode: 0o700 })
-  const real = await realpath(dirname(output))
+  // Check even the existing prefix before creating any report directory.
+  let parent = dirname(output)
+  while (true) {
+    try {
+      parent = await realpath(parent)
+      break
+    } catch (e) {
+      if (e.code !== 'ENOENT' || dirname(parent) === parent) throw e
+      parent = dirname(parent)
+    }
+  }
   for (const root of [process.env.NDV_MEDIA_ROOT, process.env.NDV_DB_VOLUME, publicRoot].filter(
     Boolean,
   )) {
     const path = await realpath(root)
-    requireMatch(real !== path && !real.startsWith(path + sep), 'report_overlap')
+    const rel = relative(path, parent)
+    requireMatch(isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep), 'report_overlap')
   }
+  await mkdir(dirname(output), { recursive: true, mode: 0o700 })
   await mkdir(output, { mode: 0o700 })
   const save = (file, data) => writeFile(join(output, file), data, { flag: 'wx', mode: 0o600 })
   let report, client
@@ -105,10 +117,20 @@ async function run() {
         dbVolume: process.env.NDV_DB_VOLUME,
         load,
       }
-      report = await migrate(ctx, action, {
-        report: values.plan ? JSON.parse(await readFile(values.plan, 'utf8')) : undefined,
-        expect: values.expect,
-      })
+      if (action === 'init') {
+        requireMatch(!config.production && !values.expect && !values.plan, 'arguments')
+        await assertReady(client, ctx.media)
+        requireMatch(
+          (await fingerprint(client.query.bind(client))).empty &&
+            !(await readdir(ctx.media)).length,
+          'target_not_empty',
+        )
+        report = { result: 'initialized', storage: await ctx.store.initialize() }
+      } else
+        report = await migrate(ctx, action, {
+          report: values.plan ? JSON.parse(await readFile(values.plan, 'utf8')) : undefined,
+          expect: values.expect,
+        })
     }
   } catch (e) {
     const code =

@@ -2,6 +2,9 @@
 # Disposable Linux rehearsal. The normal edge policy and production release stay static.
 set -euo pipefail
 umask 077
+unset DOCKER_CONTEXT BUILDKIT_HOST BUILDX_CONFIG COMPOSE_BUILDER COMPOSE_PROFILES
+export DOCKER_HOST=unix:///var/run/docker.sock BUILDX_BUILDER=default COMPOSE_BAKE=false
+test -S /var/run/docker.sock
 export NDV_TAG="$(git rev-parse HEAD)"
 lab=$(mktemp -d)
 export NDV_SECRET_DIR="$lab"
@@ -76,13 +79,23 @@ digest=$(sudo jq -er .token "$lab/output/p/report.json")
 migration v verify --plan=/reports/p/report.json --expect="$digest"
 migration a apply --plan=/reports/v/report.json --expect="$digest"
 migration r reconcile
+backup() {
+  stack run --rm --no-deps -T --entrypoint node \
+    -v "$PWD/server/scripts/backup:/opt/server/scripts/backup:ro" \
+    -v "$PWD/server/test/fixture-locale.mjs:/opt/server/test/fixture-locale.mjs:ro" \
+    -e NDV_BACKUP_ROOT=/reports/vault maintenance --import tsx scripts/backup/cli.mjs "$@" --json
+}
+generation=$(backup create | jq -er .result.id)
+backup verify --id "$generation"
 stack exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$lab/ca.crt"
-port=$(stack port caddy 443)
-[[ $port =~ ^127\.0\.0\.1:[0-9]+$ ]]
 get() {
   curl --noproxy '*' --fail --silent --show-error --cacert "$lab/ca.crt" --connect-to "ndverse.net:443:$port" "https://ndverse.net/$1"
 }
 probe() {
+  # A restart can reassign an ephemeral host port. Keep the original CA.
+  local port
+  port=$(stack port caddy 443)
+  [[ $port =~ ^127\.0\.0\.1:[0-9]+$ ]]
   get '' > "$lab/home.html"
   grep -q 'rel="canonical" href="https://ndverse.net/"' "$lab/home.html"
   get api/v1/catalog > "$lab/api.json"
@@ -95,7 +108,12 @@ probe() {
 }
 probe
 cp "$lab/api.json" "$lab/confirmed.json"
-stack restart db
+stack stop db
+if migration unavailable status; then
+  echo "Unexpected success without PostgreSQL" >&2
+  exit 1
+fi
+sudo jq -e '.result=="blocked"' "$lab/output/unavailable/report.json"
 stack up -d --wait --wait-timeout 120 --no-deps db
 stack restart api web caddy
 stack up -d --wait --wait-timeout 120 --no-deps api web caddy

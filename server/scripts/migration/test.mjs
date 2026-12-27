@@ -70,6 +70,10 @@ test('verified plan required, interrupted stream and rolled-back SQL remain invi
     const apply = (c = ctx, o = options) => migrate(c, 'apply', o)
     await assert.rejects(apply(ctx, {}), /review_required/)
     await assert.rejects(apply(ctx, { report: plan, expect: plan.token }), /review_required/)
+    await assert.rejects(
+      apply(ctx, { report: { ...plan, result: 'verified' }, expect: plan.token }),
+      /review_required/,
+    )
     await assert.rejects(apply(ctx, { ...options, expect: '0'.repeat(64) }), /review_required/)
     const edited = structuredClone(options)
     edited.report.plan.disk.mediaBytes = 0

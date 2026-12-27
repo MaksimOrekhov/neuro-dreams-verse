@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "migration:export": "node --import tsx scripts/migration/cli.mjs export",
+    "migration:init": "node --import tsx scripts/migration/cli.mjs init",
     "migration:plan": "node --import tsx scripts/migration/cli.mjs plan",
     "migration:verify": "node --import tsx scripts/migration/cli.mjs verify",
     "migration:apply": "node --import tsx scripts/migration/cli.mjs apply",

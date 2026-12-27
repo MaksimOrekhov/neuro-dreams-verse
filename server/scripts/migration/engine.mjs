@@ -11,6 +11,7 @@ const free = async (path) => {
 }
 const sum = (files) => files.reduce((n, f) => n + f.bytes, 0)
 const seal = (plan) => hash(['ndv-043:1', plan])
+const proof = (plan) => hash(['ndv-043:verified:1', plan])
 
 async function inventory(store, source) {
   const missing = []
@@ -81,7 +82,8 @@ export async function migrate(ctx, action, options = {}) {
         report.plan &&
         expect &&
         report.token === expect &&
-        seal(report.plan) === expect,
+        seal(report.plan) === expect &&
+        (!apply || report.verification === proof(report.plan)),
       'review_required',
     )
   } else requireMatch(!report && !expect, 'arguments')
@@ -90,6 +92,7 @@ export async function migrate(ctx, action, options = {}) {
       (await q('select pg_try_advisory_lock(25040) as acquired')).rows[0].acquired,
       'migration_busy',
     )
+  let writing = false
   try {
     if (apply) await q('select pg_advisory_lock_shared(25003)')
     const id = await store.identity()
@@ -130,7 +133,7 @@ export async function migrate(ctx, action, options = {}) {
     requireMatch(!conflicts.length, 'insufficient_space')
     if (reviewing) {
       requireMatch(token === expect, 'stale_plan')
-      return { ...summary, result: 'verified' }
+      return { ...summary, result: 'verified', verification: proof(planned) }
     }
     if (!apply) {
       requireMatch(ready, 'unpublished')
@@ -171,6 +174,7 @@ export async function migrate(ctx, action, options = {}) {
     )
     const copied = await copy(store, s, id, missing)
     const locked = now()
+    writing = true
     await begin(q, true)
     const current = await inspectDatabase(client, s, media, id)
     requireMatch(hash(current.target) === hash(target), 'destination_changed')
@@ -180,6 +184,7 @@ export async function migrate(ctx, action, options = {}) {
     requireMatch(!(await inventory(store, s)).missing.length, 'incomplete_media')
     await assertIdentity(store, id)
     await q('commit')
+    writing = false
     return {
       result: 'applied',
       revision,
@@ -190,7 +195,7 @@ export async function migrate(ctx, action, options = {}) {
       totalMs: now() - start,
     }
   } finally {
-    if (apply)
-      await q('rollback;select pg_advisory_unlock_shared(25003);select pg_advisory_unlock(25040)')
+    if (writing) await q('rollback')
+    if (apply) await q('select pg_advisory_unlock_shared(25003);select pg_advisory_unlock(25040)')
   }
 }
