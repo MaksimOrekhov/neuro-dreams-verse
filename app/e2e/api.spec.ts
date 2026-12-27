@@ -123,6 +123,8 @@ async function ratio(page: Page, value: number) {
   await page.locator('[data-act=device]').click()
   await page.locator('[data-act=device-ratios]').click()
   await page.getByRole('option', { name: '9:' + value, exact: true }).click()
+  await expect(page.locator('.editor')).toHaveAttribute('data-device', 'ratio-' + value)
+  await expect(page.locator('.moon-popup')).toHaveCount(0)
 }
 async function fileSelected(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Save to folders' })

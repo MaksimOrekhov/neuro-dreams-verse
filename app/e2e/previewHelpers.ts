@@ -9,6 +9,7 @@ export async function chooseRatio(page: Page, height: number) {
   await page.locator('[data-act=device-ratios]').click()
   await page.locator('[role=option][data-value="ratio-' + height + '"]').click()
   await expect(page.locator('.editor')).toHaveAttribute('data-device', 'ratio-' + height)
+  await expect(page.locator('.moon-popup')).toHaveCount(0)
 }
 
 // Read only the pixels covered by the frame, independently of editor state.
