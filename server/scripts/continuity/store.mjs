@@ -309,7 +309,12 @@ export async function retrieve(root, remote, id, expected, identity, storage) {
     await write(join(target, 'media', '.ndv-media'), 'ndv:1:' + storage + '\n')
     for (const obj of m.objects)
       await mkdir(join(mediaPath(target, obj.sha256), '..'), { recursive: true })
-    for (let i = 1; i < paths.length; i++) await open(i, paths[i])
+    const dumps = Object.values(m.tables)
+    for (let i = 1; i < paths.length; i++) {
+      await open(i, paths[i])
+      // Some age CLIs open -o lazily. Only an authenticated empty COPY may lack a file.
+      if (dumps[i - 1]?.bytes === 0 && !(await exists(paths[i]))) await write(paths[i], '')
+    }
     await write(join(target, 'COMPLETE'), digest(raw))
     await verify(dir, id, tables)
     await rename(target, join(root, id))

@@ -114,19 +114,20 @@ async function action({ op, n, soak }) {
     session = login.headers.get('set-cookie').split(';')[0]
     return {}
   }
-  if (op === 'start') {
-    batch = { start: clock(), latency: [], ttfb: [], bytes: 0, errors: 0, writes: 0, images: 0 }
-    running = Promise.all(Array.from({ length: n }, (_, i) => run(i, soak)))
-    return {}
-  }
-  if (op === 'stop') {
-    batch.stop = true
-    await running
+  if (op === 'slice' || op === 'stop') {
+    if (op === 'stop') {
+      batch.stop = true
+      await running
+    }
     const { latency, ttfb, bytes, errors, writes, images } = batch
     const ms = clock() - batch.start
-    const read = await (await request(base + 'me/library')).json()
-    assert.equal(read.revision, revision)
-    assert.deepEqual(read.saved, saved ? [works[0].id] : [])
+    if (op === 'slice')
+      batch = { start: clock(), latency: [], ttfb: [], bytes: 0, errors: 0, writes: 0, images: 0 }
+    else {
+      const read = await (await request(base + 'me/library')).json()
+      assert.equal(read.revision, revision)
+      assert.deepEqual(read.saved, saved ? [works[0].id] : [])
+    }
     return {
       ms,
       requests: latency.length + errors,
@@ -141,6 +142,11 @@ async function action({ op, n, soak }) {
       ttfb95: pct(ttfb, 0.95),
       revision,
     }
+  }
+  if (op === 'start') {
+    batch = { start: clock(), latency: [], ttfb: [], bytes: 0, errors: 0, writes: 0, images: 0 }
+    running = Promise.all(Array.from({ length: n }, (_, i) => run(i, soak)))
+    return {}
   }
   throw Error('unknown')
 }

@@ -184,7 +184,7 @@ if (mode === 'scale') {
             archive = seed.bytes,
             captureMs = 0
           const begun = now()
-          await driver('start', n, soak)
+          if (!soak || trial === 1) await driver('start', n, soak)
           let stop = false
           const sampling = (async () => {
             do {
@@ -239,7 +239,8 @@ if (mode === 'scale') {
           } finally {
             stop = true
           }
-          const b = await driver('stop')
+          const continuous = soak && trial < 30
+          const b = await driver(continuous ? 'slice' : 'stop')
           await sampling
           const after = await io()
           csv('RUN', [
@@ -276,10 +277,11 @@ if (mode === 'scale') {
           ])
           assert.equal(b.errors, 0)
           assert.ok(b.images && b.writes)
-          assert.equal(
-            (await ctx.query('select count(*)::text as n from library_receipts')).rows[0].n,
-            b.revision,
-          )
+          if (!continuous)
+            assert.equal(
+              (await ctx.query('select count(*)::text as n from library_receipts')).rows[0].n,
+              b.revision,
+            )
           assert.equal(
             (await readdir(root)).filter(
               (f) => f.startsWith('.transfer-') || f.startsWith('.partial-') || f === '.busy',
