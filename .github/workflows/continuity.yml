@@ -1,0 +1,90 @@
+name: Backup and monitoring
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'production/continuity/**'
+      - '.github/workflows/continuity.yml'
+      - 'app/src/content/**'
+      - 'app/public/releases/**'
+      - 'scripts/deploy*.mjs'
+  push:
+    branches: [feature/ndv-045-backup-monitoring]
+    paths:
+      - '.github/workflows/continuity.yml'
+      - 'server/scripts/continuity/loss.mjs'
+      - 'server/scripts/continuity/*.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    timeout-minutes: 18
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: |
+          npm ci --prefix app --no-audit --ignore-scripts
+          npm ci --prefix server --no-audit --ignore-scripts
+          (cd app && npm exec -- playwright install --only-shell chromium)
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age rclone
+          docker pull postgres:17-bookworm
+          docker pull caddy:2-alpine
+      - name: Destroy source and verify independent recovery
+        working-directory: server
+        run: |
+          set -euo pipefail
+          umask 077
+          export NDV_LAB=offline-fixtures NDV_LOSS="$RUNNER_TEMP/loss" NDV_EVIDENCE="$RUNNER_TEMP/evidence"
+          mkdir "$NDV_LOSS" "$NDV_EVIDENCE" "$NDV_LOSS/objects"
+          export NDV_REMOTE_CONFIG="$NDV_LOSS/test.conf"
+          printf '[mock]\ntype = webdav\nurl = http://127.0.0.1:8390\nvendor = other\n' > "$NDV_REMOTE_CONFIG"
+          rclone serve webdav "$NDV_LOSS/objects" --addr 127.0.0.1:8390 >/dev/null 2>&1 &
+          webdav=$!
+          trap 'kill "$webdav" || true; docker rm -fv ndv45-source ndv45-target ndv45-edge >/dev/null 2>&1 || true' EXIT
+          age-keygen -o "$NDV_LOSS/key" 2>/dev/null
+          export NDV_RECIPIENT
+          NDV_RECIPIENT=$(age-keygen -y "$NDV_LOSS/key")
+          export PGHOST=127.0.0.1 PGUSER=ndv_ci PGDATABASE=ndv_test NDV_DB_VOLUME="$RUNNER_TEMP"
+          export NDV_MEDIA_ROOT="$NDV_LOSS/reserved"
+          cluster() {
+            export PGPORT="$2" PGPASSWORD
+            PGPASSWORD=$(openssl rand -hex 32)
+            export POSTGRES_PASSWORD="$PGPASSWORD"
+            docker run -d --name "ndv45-$1" -p "127.0.0.1:$PGPORT:5432" -e POSTGRES_USER=ndv_ci -e POSTGRES_DB=ndv_test -e POSTGRES_PASSWORD postgres:17-bookworm
+            for i in {1..60}; do
+              if docker exec "ndv45-$1" pg_isready -h 127.0.0.1 -U ndv_ci -d ndv_test >/dev/null; then return; fi
+              sleep 1
+            done
+            exit 1
+          }
+          cluster source 55371
+          volume=$(docker inspect -f '{{(index .Mounts 0).Name}}' ndv45-source)
+          test -n "$volume"
+          node --import tsx scripts/continuity/loss.mjs source
+          docker rm -fv ndv45-source
+          if docker volume inspect "$volume" >/dev/null 2>&1; then exit 1; fi
+          export NDV_LOST_AT
+          NDV_LOST_AT=$(date +%s%3N)
+          cluster target 55372
+          test "$volume" != "$(docker inspect -f '{{(index .Mounts 0).Name}}' ndv45-target)"
+          export NDV_IDENTITY_FILE="$NDV_LOSS/key"
+          node --import tsx scripts/continuity/loss.mjs target
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-recovery
+          path: |
+            ${{ runner.temp }}/evidence/recovery.json
+            ${{ runner.temp }}/evidence/collection.png
+            ${{ runner.temp }}/evidence/preview.png
+            ${{ runner.temp }}/evidence/gallery.png
+          if-no-files-found: error
+          retention-days: 14
