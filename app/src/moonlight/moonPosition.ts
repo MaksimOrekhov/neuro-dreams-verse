@@ -54,6 +54,7 @@ export function useMoonPosition(
     style.bottom =
       floating.value && !up ? 'auto' : innerHeight - (floating.value ? box.top - 8 : bottom) + 'px'
     menu.dataset.side = floating.value ? (up ? 'top' : 'bottom') : 'sheet'
+    menu.toggleAttribute('data-short', searchable && height < 200)
   }
   function outside(e: Event) {
     const node = e.target as Node

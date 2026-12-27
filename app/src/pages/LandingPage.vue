@@ -14,7 +14,7 @@ onMounted(() => {
   library.load()
   installMotion(router)
   if (props.resume && props.resume !== router.currentRoute.value.fullPath) {
-    void router.replace(props.resume)
+    void router.replace(props.resume).catch(() => undefined)
   }
 })
 </script>

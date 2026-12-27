@@ -18,6 +18,7 @@ import { collectionLink } from './moonlight/browse'
 import { pinia } from './moonlight/library'
 import { bindRouter, cancelOriginal } from './moonlight/actions'
 import { visit } from './moonlight/state'
+import { interrupted } from './router'
 import Work from './moonlight/Work.vue'
 import Collection from './moonlight/Collection.vue'
 
@@ -131,7 +132,11 @@ export function createPages(editions: Edition[] = entries as Edition[]) {
     })
     if (browser) {
       bindRouter(router)
+      router.onError((_error, to) => {
+        interrupted.value = to.fullPath
+      })
       router.beforeEach((to, from) => {
+        interrupted.value = ''
         if (to.path !== entry && to.name !== 'preview') {
           window.location.assign(publicHref(to.fullPath))
           return false

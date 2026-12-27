@@ -13,12 +13,12 @@ const duplicate = computed(
     library.folders.some((f) => f.name.trim().toLowerCase() === name.value.toLowerCase()),
 )
 watch(pickFolders, async (ids) => {
+  chosen.value = []
+  draft.value = ''
   if (!ids.length) {
     dialog.value?.close()
     return
   }
-  chosen.value = []
-  draft.value = ''
   await nextTick()
   if (pickFolders.value === ids) dialog.value?.showModal()
 })

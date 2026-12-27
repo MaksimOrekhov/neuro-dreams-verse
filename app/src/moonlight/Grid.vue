@@ -44,7 +44,8 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect())
 const selected = computed(() => new Set(props.selection))
 
-function remember() {
+function remember(event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return
   artOrder.value = props.items.map((w) => w.id)
 }
 function downloadLabel(w: Work) {
@@ -214,7 +215,8 @@ article:has(.target:focus-visible) .portrait {
 .tools,
 .mark {
   position: absolute;
-  z-index: 2;
+  /* Keep the actions usable even if the image shows its retry control. */
+  z-index: 4;
   right: 9px;
   top: 0;
   width: 100%;

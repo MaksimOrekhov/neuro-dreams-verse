@@ -15,11 +15,22 @@ const duplicate = computed(() =>
     (f) => f.id !== current.value?.id && f.name.trim().toLowerCase() === name.value.toLowerCase(),
   ),
 )
+watch(
+  () => router.currentRoute.value.fullPath,
+  () => {
+    dialog.value?.close()
+    current.value = undefined
+    draft.value = ''
+    deleting.value = false
+  },
+)
 async function show(f?: Folder, del = false) {
+  const page = router.currentRoute.value
   current.value = f
   draft.value = f?.name || ''
   deleting.value = del
   await nextTick()
+  if (page !== router.currentRoute.value) return
   dialog.value?.showModal()
   dialog.value?.querySelector('input')?.select()
 }

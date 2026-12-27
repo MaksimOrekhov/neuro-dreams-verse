@@ -13,12 +13,13 @@ import {
   pauseNotice,
   resumeNotice,
   manualLink,
+  closeFolders,
   transfer,
   failed,
   cancelOriginal,
   downloadOriginal,
 } from './state'
-import { temporary, recovered, library } from './library'
+import { temporary, recovered, library, publicDocument } from './library'
 import Brand from './Brand.vue'
 import { interrupted, resumePage, unavailable } from '../router'
 import { degraded, epoch, mediaPending, retry, refreshing, snapshot } from '../snapshot'
@@ -32,7 +33,7 @@ const AccountKey =
 const offline = ref(typeof navigator !== 'undefined' && !navigator.onLine)
 function connection() {
   offline.value = !navigator.onLine
-  if (!offline.value) resumePage()
+  if (!offline.value) resumePage(router)
 }
 onMounted(() => {
   window.addEventListener('online', connection)
@@ -93,15 +94,29 @@ const main = ref<HTMLElement>()
 watch(page, () => {
   if (notice.value && !failed.value && !undo.value) dismiss()
 })
+watch(
+  () => route.fullPath,
+  () => closeFolders(),
+)
+// Mobile More closes its query panel before the clipboard fallback takes over.
+watch(
+  () => route.path,
+  () => {
+    manualLink.value = ''
+    manual.value?.close()
+  },
+)
 watch(manualLink, async (value) => {
   if (value) {
     await nextTick()
+    if (value !== manualLink.value) return
     manual.value?.showModal()
     manual.value?.querySelector('input')?.select()
   }
 })
 async function search() {
-  if (page.value !== 'gallery') await router.push('/gallery').catch(() => undefined)
+  if (page.value !== 'gallery')
+    await router.push(publicDocument ? '/gallery#search' : '/gallery').catch(() => undefined)
   await nextTick()
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
   if (page.value !== 'gallery') return
@@ -220,7 +235,7 @@ onUnmounted(() => window.removeEventListener('keydown', key))
     >
       <template v-if="interrupted">
         <span>{{ offline ? 'Offline. Waiting for connection.' : 'Couldn’t load the page.' }}</span>
-        <button :disabled="offline" @click="resumePage">Retry</button>
+        <button :disabled="offline" @click="resumePage(router)">Retry</button>
         <button aria-label="Dismiss" @click="interrupted = ''"><X /></button>
       </template>
       <template v-else-if="transfer"

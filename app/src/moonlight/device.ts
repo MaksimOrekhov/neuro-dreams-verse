@@ -74,8 +74,16 @@ const standards: Profile[] = formats.map((height) => ({
 
 // This module belongs to the lazy Preview route. No phone list on Home.
 let catalog: Profile[] | undefined
-async function loadModels() {
-  if (catalog) return catalog
+let loadingCatalog: Promise<Profile[]> | undefined
+function loadModels() {
+  // A second Preview mount must observe the same result while the request
+  // is pending. Release rejected requests too, so Retry can fetch afresh.
+  if (catalog) return Promise.resolve(catalog)
+  return (loadingCatalog ??= fetchProfiles().finally(() => {
+    loadingCatalog = undefined
+  }))
+}
+async function fetchProfiles() {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), 8000)
   try {

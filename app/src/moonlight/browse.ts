@@ -146,7 +146,8 @@ export function sourceOrder(
     !['q', 'theme', 'palette', 'light', 'hair', 'sort'].some((key) => query[key])
   )
     return deck.map((w) => w.id)
-  const group = name === 'collection' && collections.find((c) => c.slug === params.slug)
+  const group =
+    name === 'collection' && collections.find((c) => c.slug === String(params.slug).toLowerCase())
   if (group && slug) {
     const related = relatedCollection(group)
     if (related.some((w) => w.slug === slug)) return related.map((w) => w.id)

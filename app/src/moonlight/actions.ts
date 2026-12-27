@@ -1,14 +1,23 @@
 import type { Router } from 'vue-router'
 import { originalFile, saveFile } from '../export'
 import { canonical, collectionPath, wallpaperPath } from '../publicLinks'
-import { announce, addDownload, failed, transfer, manualLink } from './state'
+import { announce, addDownload, failed, transfer, manualLink, undo } from './state'
 import type { Work } from './catalog'
+import { publicDocument } from './library'
 let router: Router
 export function bindRouter(r: Router) {
   router = r
 }
+function fromPublicPage() {
+  if (!publicDocument || !document.referrer || history.length < 2) return false
+  const previous = new URL(document.referrer)
+  const base = new URL(document.baseURI)
+  if (previous.origin !== base.origin || !previous.pathname.startsWith(base.pathname)) return false
+  const path = previous.pathname.slice(base.pathname.length)
+  return /^(collections|wallpapers)\/[a-z0-9-]+\/$/.test(path)
+}
 export function back(fallback = '/home') {
-  if (history.state?.back) router.back()
+  if (history.state?.back || fromPublicPage()) router.back()
   else void router.replace(fallback)
 }
 
@@ -21,15 +30,17 @@ function publicURL(path = location.hash) {
   return new URL(path, location.href).href
 }
 export async function copyLink(path?: string) {
+  const page = router.currentRoute.value.path
   const url = publicURL(path)
   try {
     await navigator.clipboard.writeText(url)
     announce('Link copied')
   } catch {
-    manualLink.value = url
+    if (page === router.currentRoute.value.path) manualLink.value = url
   }
 }
 export async function share(title: string, path?: string) {
+  const page = router.currentRoute.value.path
   if (navigator.share) {
     try {
       await navigator.share({ title, url: publicURL(path) })
@@ -38,7 +49,7 @@ export async function share(title: string, path?: string) {
       if ((e as Error).name === 'AbortError') return
     }
   }
-  await copyLink(path)
+  if (page === router.currentRoute.value.path) await copyLink(path)
 }
 let controller: AbortController | undefined
 export function cancelOriginal() {
@@ -57,7 +68,7 @@ export async function downloadOriginal(w: Work) {
     if (task.signal.aborted) return
     saveFile(blob, w.name + '.webp')
     addDownload(w.id, 'WebP', w)
-    announce('Original WebP requested')
+    if (!undo.value) announce('Original WebP requested')
   } catch {
     if (!task.signal.aborted) failed.value = w
   } finally {

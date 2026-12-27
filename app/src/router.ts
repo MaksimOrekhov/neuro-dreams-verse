@@ -1,6 +1,7 @@
 import {
   createRouter,
   createWebHashHistory,
+  type Router,
   type RouterHistory,
   type RouteLocationNormalized,
 } from 'vue-router'
@@ -21,9 +22,10 @@ export function unavailable(to: RouteLocationNormalized) {
 }
 
 export const interrupted = ref('')
-export function resumePage() {
+export function resumePage(router: Router) {
   if (!interrupted.value) return
-  window.history.pushState(null, '', '#' + interrupted.value)
+  // The public document keeps Preview in history.state and preserves its URL.
+  router.options.history.push(interrupted.value)
   location.reload()
 }
 
@@ -114,6 +116,9 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
         !document.querySelector('dialog[open]')
       ) {
         const node =
+          (to.name === 'gallery' &&
+            to.hash === '#search' &&
+            document.querySelector<HTMLElement>('[data-act=search]')) ||
           target ||
           (to.name === 'preview' &&
             document.querySelector<HTMLElement>('.editor [data-act="back"]')) ||

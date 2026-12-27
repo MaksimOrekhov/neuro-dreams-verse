@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { FocusScope } from 'reka-ui'
 import { Search, X } from '@lucide/vue'
 import { groupOptions, type MoonMenuProps } from './moonOptions'
@@ -62,6 +63,9 @@ async function search(term: string) {
   if (list) list.scrollTop = 0
   reveal()
 }
+useResizeObserver(panel, () => {
+  if (panel.value?.hasAttribute('data-short')) reveal()
+})
 onMounted(() => search(''))
 function pick(value: string) {
   active.value = value
@@ -288,6 +292,17 @@ function keyboard(event: KeyboardEvent) {
   border-top: 1px solid var(--line);
   padding: 4px 8px 0;
   justify-content: space-between;
+}
+/* The on-screen keyboard can leave just 140px in landscape. The list
+   retains a full tap target. Footer actions return with the viewport. */
+.moon-popup[data-short] {
+  padding-top: 3px;
+}
+.moon-popup[data-short] .moon-head {
+  padding-block: 0 3px;
+}
+.moon-popup[data-short] .moon-foot {
+  display: none;
 }
 .moon-enter-active,
 .moon-leave-active {
