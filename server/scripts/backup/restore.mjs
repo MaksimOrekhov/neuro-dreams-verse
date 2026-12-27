@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { createOrigin } from '../migration/origin.mjs'
 import { join, dirname } from 'node:path'
 import { readFile, rm } from 'node:fs/promises'
 import { LocalStorage } from '../../src/media/local.ts'
@@ -165,6 +166,7 @@ export async function recover(config, root, key, opts = {}) {
     await q(
       'set local log_parameter_max_length_on_error=0;set local log_min_error_statement=panic;set local log_error_verbosity=terse',
     )
+    if (m.tables.catalog_origin) await q(createOrigin)
     if (m.tables.rehearsal)
       await q(await readFile(new URL('../publication/sandbox.sql', import.meta.url), 'utf8'))
     const layout = await plan(c)

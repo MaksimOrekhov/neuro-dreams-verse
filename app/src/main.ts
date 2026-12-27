@@ -21,7 +21,10 @@ import {
 } from './snapshot'
 const app = createApp(App)
 async function boot() {
-  if (import.meta.env.DEV && import.meta.env.VITE_CATALOG_MODE === 'api') {
+  if (
+    (import.meta.env.DEV && import.meta.env.VITE_CATALOG_MODE === 'api') ||
+    (import.meta.env.MODE === 'origin' && import.meta.env.VITE_CATALOG_MODE === 'migration')
+  ) {
     const host = document.getElementById('app')!
     const loading = document.createElement('main')
     loading.className = 'catalog-loading'

@@ -15,7 +15,7 @@ export async function checkWeb(
   { works, editions, paths, pages, selected },
   tag,
   root = "app/public",
-  { launch = () => chromium.launch(), prepare, firefox = false } = {},
+  { launch = () => chromium.launch(), prepare, firefox = false, catalogApi = false } = {},
 ) {
   const site = "https://ndverse.net/";
   const get = async (path) => {
@@ -68,7 +68,7 @@ export async function checkWeb(
     "design-system/",
     "identity.html",
     "art0.webp",
-    "api/v1/catalog",
+    ...(catalogApi ? [] : ["api/v1/catalog"]),
     ".env",
     "src/main.ts",
   ]) {

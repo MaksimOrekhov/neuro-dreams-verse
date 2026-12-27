@@ -1,0 +1,74 @@
+name: Catalog migration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/src/content/**'
+      - 'app/public/releases/**'
+      - 'server/**'
+      - 'production.Dockerfile*'
+      - 'scripts/migration*'
+      - '.github/workflows/catalog-migration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: |
+          npm ci --prefix app --no-audit --ignore-scripts
+          npm ci --prefix server --no-audit --ignore-scripts
+          bash scripts/migration-compose.sh
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: |
+          npm ci --prefix app --no-audit --ignore-scripts
+          npm ci --prefix server --no-audit --ignore-scripts
+          npm --prefix server run migration:export -- --out="$RUNNER_TEMP/input"
+          chmod 755 "$RUNNER_TEMP/input"
+          chmod 644 "$RUNNER_TEMP/input/history.json"
+      - name: Run Node and PostgreSQL together in a single offline cgroup
+        run: |
+          set -eo pipefail
+          docker run --rm --user postgres --network none --cpus=2 --memory=4g --memory-swap=4g \
+            --tmpfs /ndv-quota:rw,noexec,nosuid,nodev,size=8m,mode=1777 \
+            -v "$PWD/app:/repo/app:ro" -v "$PWD/server:/repo/server:ro" \
+            -v "$RUNNER_TEMP/input:/input:ro" -v "$(command -v node):/usr/local/bin/node:ro" \
+            -w /repo/server --entrypoint bash postgres:17-bookworm -ec '
+              export PGDATABASE=ndv_test PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres
+              export PGPASSWORD=disposable-local-only NDV_MEDIA_ROOT=/tmp/media NDV_DB_VOLUME=/tmp/db NDV_CGROUP=1
+              mkdir /tmp/media
+              initdb -D /tmp/db --locale=C -E UTF8 --auth=trust
+              pg_ctl -D /tmp/db -l /tmp/db.log -w start
+              createdb ndv_test
+              TMPDIR=/ndv-quota node --import tsx scripts/migration/linux-space.mjs
+              node --max-old-space-size=2304 --import tsx scripts/migration/benchmark.mjs
+            ' | tee "$RUNNER_TEMP/measurements"
+          sed -n 's/^BENCH //p' "$RUNNER_TEMP/measurements" > catalog-migration-benchmark.csv
+          sed -n 's/^LOAD //p' "$RUNNER_TEMP/measurements" > catalog-migration-load.csv
+          test "$(wc -l < catalog-migration-benchmark.csv)" = 16
+          test "$(wc -l < catalog-migration-load.csv)" = 13
+      - uses: actions/upload-artifact@v7
+        with:
+          name: migration-benchmark-${{ github.run_id }}
+          path: catalog-migration-*.csv
+          if-no-files-found: error
+          retention-days: 14

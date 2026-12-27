@@ -212,7 +212,8 @@ export async function verify(root, key, tables) {
   const m = await manifest(root, key)
   const dir = join(root, key)
   requireSafe(
-    JSON.stringify(Object.keys(m.tables)) === JSON.stringify(tables(!!m.tables.rehearsal)),
+    JSON.stringify(Object.keys(m.tables)) ===
+      JSON.stringify(tables(!!m.tables.rehearsal, !!m.tables.catalog_origin)),
     'schema',
   )
   await checkDump(dir, m)

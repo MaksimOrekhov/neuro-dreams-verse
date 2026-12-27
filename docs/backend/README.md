@@ -1,5 +1,7 @@
 # Local development
 
+For the isolated Git cutover rehearsal, see [NDV-043](catalog-migration.md) and the [operator runbook](catalog-migration-runbook.md).
+
 For the isolated Linux production stack, file credentials, startup, measurements and rollback see [NDV-040](production.md).
 
 For the optional Caddy overlay, isolated HTTPS tests, Netcup DNS plan and live approval gates see [NDV-041](edge.md).

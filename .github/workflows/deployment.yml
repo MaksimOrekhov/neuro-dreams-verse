@@ -22,9 +22,11 @@ jobs:
         with:
           node-version: '22.22.0'
       - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node --test scripts/deploy*.test.mjs scripts/acceptance-docker.test.mjs
           for script in production/deploy-*.sh; do bash -n "$script"; done
           node --experimental-strip-types scripts/deploy-build.mjs
+          jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '.sha == $sha and .build == $run' .local/release/release.json
           jq -r '"## Release " + .sha, "Static SHA-256 `" + .site.sha256 + "`", "Archive SHA-256 `" + .archive.sha256 + "`"' .local/release/release.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -33,6 +35,33 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+  historical-r4:
+    # Build the original NDV-042 release in its own runner. Never upload it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NDV_042: 5773dbd60129b96c9a0caaa9b2bbcb2e8dfbefb4
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/browsers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ env.NDV_042 }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.22.0'
+      - name: Check the historical checkout and rehearse its own R4 release
+        run: |
+          test "$(git rev-parse HEAD)" = "$NDV_042"
+          test "$(git rev-parse "${NDV_042}:server")" = 86978accc5479368e936d4a9f97f79eed3c23a90
+          test "$(git rev-parse "${NDV_042}:scripts/deploy-state.mjs")" = 5c248d3452a0c0703522656a2234e5cacb1e6cf7
+          git diff --exit-code "$NDV_042" -- server scripts
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libnss3-tools
+          (cd app && npm ci --no-fund --ignore-scripts && npm exec -- playwright install --only-shell chromium)
+          GITHUB_SHA="$NDV_042" node --experimental-strip-types scripts/deploy-build.mjs
+          jq -e --arg sha "$NDV_042" '.sha == $sha' .local/release/release.json
+          GITHUB_SHA="$NDV_042" node --experimental-strip-types scripts/deploy-lab.mjs 94
   concurrent:
     if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/ndv-042-vps-deployment'
     needs: package
@@ -130,8 +159,9 @@ jobs:
       - name: Verify folder lifecycle and rollback integrity on PostgreSQL 17
         if: matrix.clients == 1 && matrix.trial == 1
         run: |
-          test "$(git rev-parse HEAD:scripts/deploy-state.mjs)" = 5c248d3452a0c0703522656a2234e5cacb1e6cf7
-          test "$(git rev-parse HEAD:server)" = 86978accc5479368e936d4a9f97f79eed3c23a90
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code HEAD -- server scripts
+          jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '.sha == $sha and .build == $run' .local/release/release.json
           node --experimental-strip-types scripts/deploy-lab.mjs 94
       - run: node --experimental-strip-types scripts/deploy-lab.mjs ${{ matrix.clients }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
