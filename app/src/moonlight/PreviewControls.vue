@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { feedbackHost } from './state'
 import { ref, toRef, watch } from 'vue'
 import {
   ArrowDown,
@@ -203,7 +204,7 @@ watch(
       >
       <template v-else>Drag to position the artwork. Use the slider or pinch to zoom.</template>
     </p>
-    <div class="files">
+    <div ref="feedbackHost" class="files">
       <button v-if="busy" class="button primary" aria-label="Cancel preparing JPG" @click="cancel">
         <X />Cancel JPG
       </button>

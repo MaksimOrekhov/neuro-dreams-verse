@@ -342,18 +342,11 @@ p {
 .notice {
   max-width: min(86vw, 440px);
   padding: 14px 22px;
-  position: fixed;
-  z-index: 110;
-  bottom: calc(18px + var(--dock));
-  left: 50%;
   background: #edf4ff;
   color: #08151f;
   box-shadow: 0 8px 20px #0005;
   font-size: 15px;
-  transform: translate(-50%, 45%);
-  transition:
-    opacity 0.2s,
-    transform 0.3s var(--ease);
+  transition: opacity 0.2s;
   opacity: 0;
   border-radius: 12px;
   pointer-events: none;
@@ -361,15 +354,11 @@ p {
 }
 .notice.show {
   opacity: 1;
-  transform: translate(-50%, 0);
-}
-.on-preview .notice {
-  bottom: 20px;
 }
 .notice.undo {
   display: flex;
   width: max-content;
-  max-width: min(94vw, 440px);
+  max-width: min(100%, 440px);
   gap: 14px;
   align-items: center;
   padding: 5px 12px 5px 17px;
@@ -395,20 +384,6 @@ p {
     gap: 7px;
     line-height: 1.28;
     padding: 4px 8px 4px 11px;
-  }
-  .on-work .notice.undo {
-    inset: calc(var(--nav) - 4px) var(--pad) auto auto;
-    max-width: calc(100vw - 99px);
-    transform: none;
-  }
-  .on-preview .notice.undo {
-    top: 5px;
-    bottom: auto;
-    max-width: calc(100vw - 122px);
-  }
-  .on-home .notice.undo {
-    top: calc(var(--nav) - 3px);
-    bottom: auto;
   }
 }
 .on-home .primary,

@@ -21,15 +21,3 @@ onMounted(() => {
 <template>
   <App />
 </template>
-<style>
-/* Keep the original-download and Undo actions clear of the zoom control. */
-[data-path] .on-work .notice.undo {
-  top: clamp(100px, 26svh, 230px);
-}
-@media (min-width: 741px), (orientation: landscape) {
-  [data-path] .on-work .notice.undo {
-    left: 25%;
-    max-width: min(45vw, 385px);
-  }
-}
-</style>
