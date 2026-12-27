@@ -67,7 +67,7 @@ export async function secretFile(path) {
 }
 async function tool(name, args, code) {
   try {
-    await run(name, args, {
+    const result = await run(name, args, {
       windowsHide: true,
       timeout: 600000,
       killSignal: 'SIGKILL',
@@ -78,6 +78,7 @@ async function tool(name, args, code) {
         GOMAXPROCS: '2',
       },
     })
+    return result.stdout
   } catch {
     throw new Failure(code)
   }
@@ -121,6 +122,12 @@ export async function transport(config, remote) {
       ),
     )
   return {
+    markers: async () =>
+      (await call('lsf', remote, '--files-only', '--include', '*.json'))
+        .trim()
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .sort(),
     upload: (path) => call('copy', path, remote, '--immutable', '--size-only'),
     commit: (path, id) =>
       call('copyto', path, remote + '/' + marker(id), '--immutable', '--size-only'),
@@ -205,7 +212,8 @@ export async function seal(root, id, recipient, dir, storage) {
   // Reject changes to a generation during encryption.
   requireSafe(JSON.stringify(await verify(root, id, tables)) === JSON.stringify(m), 'changed')
   const draft = {
-    index: { v: 1, id, blobs },
+    // Serialize the same field order on both sides of the receipt boundary.
+    index: index.parse({ v: 1, id, blobs }),
     recipient: fingerprint,
     storage,
     created: m.created,

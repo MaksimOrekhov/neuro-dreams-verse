@@ -117,7 +117,7 @@ if (mode === 'scale') {
   ])
     await scale(dataset, n)
 } else
-  await lab(({ root }) =>
+  await lab(({ root, config: maintenance, target }) =>
     fixture(async (ctx) => {
       const opts = await setup(ctx, root)
       const { config, remote, storage } = opts
@@ -152,17 +152,21 @@ if (mode === 'scale') {
           assert.ok(last.postgres && last.site.ok && last.api.ok && last.media)
           probes++
           const state = await status(root, storage)
-          const current = evaluate(
-            last,
-            [],
-            state.external ? { ...state, drill: new Date().toISOString() } : undefined,
-          )
-          const delivery = await dispatch(incidents, current, Date.now(), async () => {
+          const current = evaluate(last, [], state.external ? { ...state, drill } : undefined)
+          const delivery = await dispatch(incidents, current, Date.now(), async (text) => {
+            if (!text.includes('Backup failed')) return
             alerts++
           })
           incidents = delivery.state
         }
         const seed = await cycle(opts)
+        await recover(
+          maintenance,
+          root,
+          seed.id,
+          target(async () => {}),
+        )
+        const drill = new Date().toISOString()
         await monitor()
         console.log(
           'RUN scenario,clients,trial,elapsed_ms,requests,errors,writes,images,response_bytes,rps,p50_ms,p95_ms,p99_ms,ttfb95_ms,cpu_pct_2cores,peak_MiB,read_bytes,write_bytes,connections,locks,waiting,backup_bytes,capture_ms,encrypt_ms,upload_ms,verify_ms,upload_bytes,readback_bytes,upload_MB_s,checks',
@@ -288,6 +292,15 @@ if (mode === 'scale') {
           assert.equal(alerts, 2)
           assert.ok((await history(root, storage)).length >= 5)
           const result = await cycle(opts)
+          await scratch(root, async (blank) => {
+            await retrieve(blank, remote, result.id, result.receipt.pin, identity, storage)
+            await recover(
+              maintenance,
+              blank,
+              result.id,
+              target(async () => {}),
+            )
+          })
           const m = await verify(root, result.id, tables)
           assert.equal(
             m.tables.library_receipts.rows,
