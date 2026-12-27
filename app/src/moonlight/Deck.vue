@@ -489,7 +489,8 @@ h1.long {
     padding-inline: 12px;
   }
   h1.wide {
-    font-size: min(6.7svh, 9.4vw, 48px);
+    /* Fit two lines in the 17vw / 78px caption without moving the actions. */
+    font-size: min(6.7svh, 8.45vw, 39px);
   }
   .extended .caption {
     min-height: min(18vw, 111px);
