@@ -1,3 +1,4 @@
+import { jpg, crop as previewFrame, photo, cropPixels } from './previewHelpers'
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { button, afterMoonveil } from './helpers'
@@ -10,23 +11,23 @@ test('HD fitting uses only derivatives until export and delivers clean full-sour
   const file = assets['holly-archer'].download
   const urls: string[] = []
   page.on('request', (req) => urls.push(req.url()))
-  await page.goto('./audit/?sample')
-  await button(page, 'Try Holly Archer').click()
-  const action = page.locator('dialog .primary')
+  await page.goto('./#/preview/holly-archer')
+  const action = jpg(page)
   await expect(action).toBeEnabled()
   await expect(action).toContainText('1004 × 2176')
-  const canvas = page.locator('dialog canvas')
-  const size = await canvas.evaluate((node) => {
-    const el = node as HTMLCanvasElement
-    return [el.width, Math.round(el.getBoundingClientRect().width)]
-  })
-  expect(size[0]).toBe(size[1])
-  const clock = await page.locator('dialog time').boundingBox()
-  const rect = await canvas.boundingBox()
+  const frame = previewFrame(page)
+  const size = await photo(page).evaluate((el: HTMLImageElement) => [
+    el.naturalWidth,
+    Math.round(el.getBoundingClientRect().width),
+  ])
+  expect(size[0]).toBe(assets['holly-archer'].preview.width)
+  expect(size[0]).toBeGreaterThanOrEqual(size[1])
+  const clock = await page.locator('.phone .clock').boundingBox()
+  const rect = await frame.boundingBox()
   expect(clock!.y + clock!.height).toBeLessThan(rect!.y + rect!.height * 0.24)
   expect(Math.abs(clock!.x + clock!.width / 2 - rect!.x - rect!.width / 2)).toBeLessThan(2)
   await button(page, 'Home').last().click()
-  await expect(page.locator('.dock')).toBeVisible()
+  await expect(page.locator('.phone .apps.tray')).toBeVisible()
   await button(page, 'Lock').click()
   expect(urls.filter((u) => u.includes('download.webp'))).toHaveLength(0)
   const [download] = await Promise.all([page.waitForEvent('download'), action.click()])
@@ -69,9 +70,11 @@ test('home and catalog avoid originals, cancellation and switching cannot log st
   const seen: string[] = []
   page.on('request', (r) => seen.push(r.url()))
   await page.goto('./#/home')
-  await expect(page.locator('.feature h1')).toBeVisible()
+  await expect(page.locator('.deck h1')).toBeVisible()
+  await page.goto('./#/wallpapers')
+  await expect(page.locator('#preview-0')).toBeVisible()
   await page.goto('./#/wallpapers?art=moonveil')
-  const action = page.locator('dialog .primary')
+  const action = jpg(page)
   await expect(action).toBeEnabled()
   expect(seen.filter((u) => /\/art\d.webp/.test(u))).toHaveLength(0)
   let release!: () => void
@@ -83,12 +86,12 @@ test('home and catalog avoid originals, cancellation and switching cannot log st
     await route.continue().catch(() => {})
   })
   await action.click()
-  await expect(action).toBeDisabled()
-  await page.getByText('Preparing JPG · Cancel').click()
+  await expect(action).toHaveCount(0)
+  await button(page, 'Cancel preparing JPG').click()
   await expect(action).toBeEnabled()
   await action.click()
-  await button(page, 'Next wallpaper').click()
-  await expect(page.locator('dialog h2')).toHaveText(afterMoonveil().name)
+  await button(page, 'Next artwork').click()
+  await expect(page.locator('.editor h1')).toHaveText(afterMoonveil().name)
   release()
   await page.unroute('**/art0.webp')
   await expect(action).toBeEnabled()
@@ -101,7 +104,7 @@ test('missing and corrupt originals fail without stale history and allow retry',
   page,
 }) => {
   await page.goto('./#/wallpapers?art=moonveil')
-  const action = page.locator('dialog .primary')
+  const action = jpg(page)
   const damaged = await readFile('public/art0.webp')
   damaged.fill(0, 20)
   for (const status of [404, 200]) {
@@ -141,17 +144,25 @@ test('repeated previews release canvases and Blob URLs', async ({ page }) => {
       active.delete(url)
       revoke(url)
     }
-    Object.assign(window, { active })
+    const encoded: HTMLCanvasElement[] = []
+    const encode = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function (cb, type, q) {
+      if (type === 'image/jpeg') encoded.push(this)
+      encode.call(this, cb, type, q)
+    }
+    Object.assign(window, { active, encoded })
   })
   await page.goto('./#/wallpapers')
   for (let i = 0; i < 4; i++) {
-    await button(page, 'Celestial Moonveil').click()
-    const canvas = await page.locator('dialog canvas').elementHandle()
-    await Promise.all([page.waitForEvent('download'), page.locator('dialog .primary').click()])
-    await button(page, 'Close preview').click()
-    await expect(page.locator('dialog')).toHaveCount(0)
-    expect(await canvas!.evaluate((el) => (el as HTMLCanvasElement).width)).toBe(0)
-    await canvas!.dispose()
+    await page.locator('#preview-0').click()
+    await Promise.all([page.waitForEvent('download'), jpg(page).click()])
+    await button(page, 'Back from preview').click()
+    await expect(page.locator('.editor')).toHaveCount(0)
+    expect(
+      await page.evaluate(() =>
+        (window as unknown as { encoded: HTMLCanvasElement[] }).encoded.map((el) => el.width),
+      ),
+    ).toEqual(Array(i + 1).fill(0))
   }
   await expect
     .poll(() =>
@@ -181,13 +192,12 @@ test('touch pinch, drag and reset keep controls stationary and share a clean JPE
       },
     })
   })
-  await page.goto('./audit/?sample')
-  await button(page, 'Try Holly Archer').click()
-  const action = page.locator('dialog .primary')
+  await page.goto('./#/preview/holly-archer')
+  const action = jpg(page)
   await expect(action).toBeEnabled()
   const controls = await action.boundingBox()
-  const canvas = page.locator('dialog canvas')
-  const rect = await canvas.boundingBox()
+  const frame = previewFrame(page)
+  const rect = await frame.boundingBox()
   const session = await context.newCDPSession(page)
   const touch = (x: number, id: number) => ({
     x: rect!.x + x * rect!.width,
@@ -204,7 +214,7 @@ test('touch pinch, drag and reset keep controls stationary and share a clean JPE
   })
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect(page.locator('output')).toHaveText('200%')
-  const pixels = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL())
+  const pixels = () => cropPixels(page)
   const before = await pixels()
   await session.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
@@ -216,7 +226,7 @@ test('touch pinch, drag and reset keep controls stationary and share a clean JPE
   })
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   expect(await pixels()).not.toBe(before)
-  await button(page, 'Reset position and zoom').click()
+  await button(page, 'Reset crop').click()
   await expect(action).toContainText('1004 × 2176')
   expect(await action.boundingBox()).toEqual(controls)
   await button(page, 'Share cropped JPG').click()
@@ -242,11 +252,11 @@ test('old encoder completing after navigation cannot trigger a download', async 
     }
   })
   await page.goto('./#/wallpapers?art=moonveil')
-  await page.locator('dialog .primary').click()
+  await jpg(page).click()
   await expect(page.locator('body')).toHaveAttribute('data-encoded', 'yes')
-  await button(page, 'Next wallpaper').click()
-  await button(page, 'Next wallpaper').click()
-  await expect(page.locator('dialog h2')).toHaveText(afterMoonveil(2).name)
+  await button(page, 'Next artwork').click()
+  await button(page, 'Next artwork').click()
+  await expect(page.locator('.editor h1')).toHaveText(afterMoonveil(2).name)
   await page.evaluate(() => document.dispatchEvent(new Event('finish')))
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('ndv.requests') ?? '[]')),

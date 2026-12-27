@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { button, ready, seed } from './helpers'
+import { ready, seed } from './helpers'
 
 test.use({ reducedMotion: 'no-preference' })
 
@@ -8,9 +8,9 @@ for (const width of [320, 1366]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('./#/home')
     await ready(page)
-    await button(page, 'Pause slideshow').click()
+    await page.getByTitle('Pause slideshow').click()
     const result = await page.evaluate(async () => {
-      const anchors = ['.feature-title .eyebrow', '.feature .primary', '.feature .controls']
+      const anchors = ['.deck .pager', '.deck .actions', '.deck #deck-preview']
       const position = () =>
         anchors.flatMap((selector) => {
           const { x, y } = document.querySelector(selector)!.getBoundingClientRect()
@@ -21,12 +21,12 @@ for (const width of [320, 1366]) {
       let minOpacity = 1
       const seen = new Set<string>()
       for (let slide = 0; slide < 4; slide++) {
-        document.querySelector<HTMLButtonElement>('.feature [aria-label="Next wallpaper"]')!.click()
+        document.querySelector<HTMLButtonElement>('.deck [data-act="next"]')!.click()
         const until = performance.now() + 500
         do {
           await new Promise((resolve) => requestAnimationFrame(resolve))
           shift = Math.max(shift, ...position().map((n, i) => Math.abs(n - start[i])))
-          const titles = [...document.querySelectorAll('h1 span')].filter((el) =>
+          const titles = [...document.querySelectorAll('h1 .reveal')].filter((el) =>
             el.textContent?.trim(),
           )
           const opacity = titles.reduce((sum, el) => sum + Number(getComputedStyle(el).opacity), 0)
@@ -47,7 +47,9 @@ test('rapid Saved and Recent transitions never stack old and new cards', async (
   await page.goto('./#/favorites')
   await ready(page)
   const errors = await page.evaluate(async () => {
-    const tabs = document.querySelectorAll<HTMLButtonElement>('.tabs button')
+    const tabs = document.querySelectorAll<HTMLAnchorElement>(
+      '.parts a[href$="/saved"], .parts a[href$="view=recent"]',
+    )
     const failures: string[] = []
     for (let i = 0; i < 16; i++) {
       const target = i % 2 === 0 ? 1 : 0
@@ -55,14 +57,14 @@ test('rapid Saved and Recent transitions never stack old and new cards', async (
       for (let frame = 0; frame < 4; frame++) {
         await new Promise((resolve) => requestAnimationFrame(resolve))
         const cards = [...document.querySelectorAll('.grid article')]
-        const expected = tabs[1].getAttribute('aria-pressed') === 'true' ? 1 : 2
+        const expected = tabs[1].getAttribute('aria-current') === 'page' ? 1 : 2
         if (cards.length !== expected) failures.push('unexpected card count ' + cards.length)
         if (cards.length === 2) {
           const [a, b] = cards.map((el) => el.getBoundingClientRect())
           if (a.right > b.left + 1 && a.bottom > b.top + 1) failures.push('overlap')
         }
       }
-      if (tabs[target].getAttribute('aria-pressed') !== 'true') failures.push('wrong tab')
+      if (tabs[target].getAttribute('aria-current') !== 'page') failures.push('wrong tab')
     }
     return failures
   })

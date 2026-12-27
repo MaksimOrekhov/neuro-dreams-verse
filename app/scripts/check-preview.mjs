@@ -1,9 +1,9 @@
 import { buildCatalog } from '../src/catalog.ts'
 import { buildVolumes } from '../src/collections.ts'
 import { publicCatalog } from '../src/content/publicCatalog.ts'
-import { verifyRoutes } from './readback.mjs'
-import { chromium } from '@playwright/test'
-import { resolve, join } from 'node:path'
+import { expandCollections, expandGrid, verifyRoutes } from './readback.mjs'
+import { chromium, expect } from '@playwright/test'
+import { resolve, join, relative } from 'node:path'
 import { mkdtemp, rm, writeFile, readFile, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
@@ -32,34 +32,41 @@ async function checkPlacement(url, candidate) {
   const catalog = buildCatalog(publicCatalog([...entries, candidate]))
   const volume = buildVolumes(catalog).find((v) => v.id === candidate.release.id)
   const matches = async (selector, works) => {
-    const tiles = page.locator(selector + ' .tile')
-    await tiles.first().waitFor()
+    const tiles = await expandGrid(page, selector, works.length)
     const actual = await tiles.evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute('aria-label')),
+      nodes.map((node) => [
+        Number(node.dataset.work),
+        node.querySelector('.target')?.textContent.trim(),
+        node.dataset.preview,
+      ]),
     )
     assert.deepEqual(
       actual,
-      works.map((w) => w.theme + ' ' + w.title),
+      works.map((w) => [w.id, w.title, w.src]),
     )
   }
   await page.goto(url + '#/home')
-  await matches('.home .releases', catalog.latest)
+  await matches(
+    '.further > section:first-child',
+    candidate.release.members.slice(0, 4).map((id) => catalog.byId.get(id)),
+  )
   assert.equal(catalog.featured[0].id, candidate.release.cover)
-  await page.locator('.theme-link[href="#/collections/' + candidate.release.slug + '"]').waitFor()
+  await page.locator('[data-card="' + candidate.release.cover + '"][data-current=true]').waitFor()
+  await page.locator('.exhibit a[href="#/collections/' + candidate.release.slug + '"]').waitFor()
   await page.goto(url + '#/collections')
-  const links = page.locator('.volumes a[href^="#/collections/"]')
-  await links.first().waitFor()
+  const links = await expandCollections(page, catalog.releases.length)
   assert.deepEqual(
     await links.evaluateAll((nodes) => nodes.map((a) => a.getAttribute('href'))),
     catalog.releases.map((r) => '#/collections/' + r.slug),
   )
   await page.goto(url + '#/collections/' + volume.slug)
-  await matches('.related', volume.related)
-  await matches('article.catalog', volume.works)
+  await expect(page.locator('.collection .intro h1')).toHaveText(volume.name)
+  await matches('.collection .within', volume.works)
+  await matches('.collection .related', volume.related)
 }
 async function shot(url) {
   await page.goto(url)
-  await page.locator('article.catalog .tile').first().waitFor()
+  await page.locator('.collection .within > .grid > article[data-work]').first().waitFor()
   await page.evaluate(async () => {
     await document.fonts.ready
     await Promise.all(
@@ -73,10 +80,11 @@ async function shot(url) {
 }
 try {
   const dist = new Map()
-  for (const path of await readdir('dist', { recursive: true, withFileTypes: true })) {
+  const directory = resolve(process.env.NDV_PREVIEW_DIST || 'dist')
+  for (const path of await readdir(directory, { recursive: true, withFileTypes: true })) {
     if (!path.isFile()) continue
     const file = join(path.parentPath, path.name)
-    dist.set(file.replaceAll('\\', '/').split('dist/').at(-1), await readFile(file))
+    dist.set(relative(directory, file).replaceAll('\\', '/'), await readFile(file))
   }
   const entry = entries.at(-1)
   const live = await start(dist, entry.release.slug)
@@ -94,8 +102,12 @@ try {
   for (const [count, large] of [
     [1, true],
     [4, false],
+    [10, false],
   ]) {
-    const q = request(cases[count === 1 ? 0 : 1])
+    const q = request(cases.find((c) => c.scenes.length === count && c.expected))
+    // Ensure this fixture is a new arrival even when real history grows.
+    const latest = Math.max(...entries.map((e) => Date.parse(e.release.publishedAt)))
+    q.draft.publishedAt = new Date(latest + 86400000).toISOString().slice(0, 10)
     q.draft.title = count === 1 ? 'Sky' : 'A Garden of Birds in the Long Golden Summer'
     const work = await mkdtemp(join(folder, 'draft-'))
     const { plan } = await assign(work, q.draft, entries, [])
@@ -112,25 +124,31 @@ try {
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 844 })
       await shot(info.release)
-      assert.equal(await page.locator('h1').innerText(), plan.title)
-      assert.equal(await page.locator('article.catalog .tile').count(), count)
-      await page.locator('article.catalog .tile').first().click()
-      await page.locator('dialog .primary:enabled').waitFor()
-      const dimensions = await page.locator('dialog .primary small').innerText()
+      await expect(page.locator('.collection .intro h1')).toHaveText(plan.title)
+      assert.equal(
+        await page.locator('.collection .within > .grid > article[data-work]').count(),
+        count,
+      )
+      await page
+        .locator('.collection .within > .grid > article[data-work] [id^="preview-"]')
+        .first()
+        .click()
+      await page.locator('.editor [data-act=jpg]:enabled').waitFor()
+      const dimensions = await page.locator('.editor [data-jpg-size]').innerText()
       const frame = initialFrame(w.variants.download, 9 / 19.5, w.portrait)
       assert.equal(dimensions, frame.width + ' × ' + frame.height)
       for (const mode of ['Clean', 'Lock', 'Home']) {
         const button = page
           .getByRole('button', { name: mode, exact: true })
-          .and(page.locator('.choices button'))
+          .and(page.locator('.modes button'))
         await button.click()
         assert.equal(await button.getAttribute('aria-pressed'), 'true')
       }
       for (const tall of ratios) {
-        await page
-          .locator('.ratios')
-          .getByText('9:' + tall, { exact: true })
-          .click()
+        await page.locator('[data-act=device]').click()
+        await page.locator('[data-act=device-ratios]').click()
+        await page.locator('[role=option][data-value="ratio-' + tall + '"]').click()
+        await page.locator('.editor[data-device="ratio-' + tall + '"]').waitFor()
         const {
           x,
           y,
@@ -138,9 +156,20 @@ try {
           height,
         } = initialFrame(w.variants.download, 9 / tall, w.portrait)
         assert.equal(
-          await page.locator('dialog .primary small').innerText(),
+          await page.locator('.editor [data-jpg-size]').innerText(),
           cropWidth + ' × ' + height,
         )
+        const displayed = await page.locator('.phone img.current').evaluate((img, source) => {
+          const frame = img.closest('.phone').getBoundingClientRect()
+          const image = img.getBoundingClientRect()
+          return [
+            ((frame.x - image.x) * source.width) / image.width,
+            ((frame.y - image.y) * source.height) / image.height,
+            (frame.width * source.width) / image.width,
+            (frame.height * source.height) / image.height,
+          ].map((v) => Math.round(v) || 0)
+        }, w.variants.download)
+        assert.deepEqual(displayed, [x, y, cropWidth, height])
         const path = w.variants.download.url
         const crop = (input) =>
           sharp(input).extract({ left: x, top: y, width: cropWidth, height }).raw().toBuffer()
@@ -151,6 +180,9 @@ try {
           ),
         )
       }
+      await page.locator('[data-act=device]').click()
+      await page.locator('[data-act=reset-device]').click()
+      await page.locator('.editor[data-device=auto]').waitFor()
     }
   }
   console.log('Private preview parity passed at 320, 390 and 1440')

@@ -8,14 +8,19 @@ const live = publicCatalog(editions as Edition[])
 
 test('public gallery contains only published editions @critical', async ({ page }) => {
   await page.goto('./#/collections')
-  await expect(page.locator('.volumes a[href^="#/collections/"]')).toHaveCount(live.releases.length)
+  await expect(page.locator('.exhibit a[href^="#/collections/"]')).toHaveCount(live.releases.length)
   await page.goto('./#/wallpapers')
-  await expect(page.locator('article.catalog .tile')).toHaveCount(live.works.length)
+  await expect(page.locator('.grid article .target')).toHaveCount(live.works.length)
   await page.goto('./#/home')
-  await expect(page.locator('.home .posters a')).toHaveCount(live.home.collections.length)
-  await expect(page.locator('.theme-link')).toHaveAttribute(
+  await expect(page.locator('.series-row .exhibit a')).toHaveCount(
+    Math.min(2, live.releases.length),
+  )
+  await expect(page.locator('.series-row .exhibit a').first()).toHaveAttribute(
     'href',
-    '#/collections/' + live.releases.at(-1)!.slug,
+    '#/collections/' +
+      [...live.releases].sort(
+        (a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.number - a.number,
+      )[0].slug,
   )
 })
 
@@ -23,8 +28,8 @@ test('pilot is retired from search and the deployment receipt', async ({ page, r
   const index = await (await request.get('./revision.json')).json()
   expect(index.releases.map((r: { release: string }) => r.release)).not.toContain('winter-watch')
   await page.goto('./#/wallpapers?q=Holly%20Archer')
-  await expect(page.locator('.library .empty')).toBeVisible()
-  await expect(page.locator('article.catalog')).toHaveCount(0)
+  await expect(page.locator('.empty')).toBeVisible()
+  await expect(page.locator('.grid article')).toHaveCount(0)
 })
 
 for (const release of live.releases) {
@@ -32,14 +37,14 @@ for (const release of live.releases) {
     await page.goto('./#/collections')
     await page.locator('a[href="#/collections/' + release.slug + '"]').click()
     await expect(page.locator('h1')).toHaveText(release.title)
-    const tiles = page.locator('article.catalog .tile')
+    const tiles = page.locator('.grid').first().locator('article .target')
     await expect(tiles).toHaveCount(release.members.length)
     const cover = live.works.find((w) => w.id === release.cover)!
-    await page.getByRole('button', { name: cover.theme + ' ' + cover.title, exact: true }).click()
-    await expect(page.locator('dialog .primary')).toBeEnabled()
+    await page.locator('#preview-' + cover.id).click()
+    await expect(page.locator('.editor [data-act=jpg]')).toBeEnabled()
     await page.reload()
-    await expect(page.locator('dialog h2')).toHaveText(cover.title)
-    await expect(page.locator('dialog a[download]')).toHaveAttribute(
+    await expect(page.locator('.editor h1')).toHaveText(cover.title)
+    await expect(page.locator('.editor a[download]')).toHaveAttribute(
       'href',
       cover.variants.download.url,
     )
@@ -59,12 +64,10 @@ test('the shipped revision includes the real public catalog and resolves search'
   for (const release of releases) {
     const work = live.works.find((w) => w.id === release.cover)!
     await page.goto('./#/wallpapers?q=' + encodeURIComponent(work.title))
-    await expect(
-      page.getByRole('button', { name: work.theme + ' ' + work.title, exact: true }),
-    ).toBeVisible()
+    await expect(page.locator('#open-' + work.id)).toBeVisible()
     await page.goto('./#/wallpapers?art=' + work.slug)
-    await expect(page.locator('dialog h2')).toHaveText(work.title)
-    await expect(page.locator('dialog a[download]')).toHaveAttribute(
+    await expect(page.locator('.editor h1')).toHaveText(work.title)
+    await expect(page.locator('.editor a[download]')).toHaveAttribute(
       'href',
       work.variants.download.url,
     )
@@ -79,35 +82,42 @@ test('published covers and preview at narrow and wide sizes @critical', async ({
     await page.setViewportSize({ width, height: width === 320 ? 640 : 900 })
     await page.goto('./#/collections')
     if (live.releases.length === 1) {
-      await expect(page.locator('.volumes .cover img')).toHaveAttribute(
+      await expect(page.locator('.exhibit .stack img').first()).toHaveAttribute(
         'src',
         cover.variants.preview.url,
       )
     }
     await page.goto('./#/home')
     if (live.releases.length === 1)
-      await expect(page.locator('.posters img')).toHaveAttribute('src', cover.variants.preview.url)
-    await expect(page.locator('.feature-title h1')).toBeVisible()
+      await expect(page.locator('.series-row .stack img').first()).toHaveAttribute(
+        'src',
+        cover.variants.preview.url,
+      )
+    await expect(page.locator('.deck h1')).toBeVisible()
     await page.goto('./#/collections/' + release.slug)
-    await page.locator('article.catalog .tile').first().click()
-    const dialog = page.locator('dialog[open]')
-    const next = dialog.getByRole('button', { name: 'Next wallpaper' })
+    await page.locator('.grid article [id^="preview-"]').first().click()
+    const dialog = page.locator('.editor')
+    const next = dialog.locator('[data-act=next]')
     let top
     const tints = new Set()
     for (let n = 0; n < release.members.length; n++) {
-      await expect(dialog.locator('.primary')).toBeEnabled()
-      const y = await dialog.locator('.choices').evaluate((el) => el.getBoundingClientRect().top)
+      await expect(dialog.locator('[data-act=jpg]')).toBeEnabled()
+      const y = await dialog.locator('.modes').evaluate((el) => el.getBoundingClientRect().top)
       if (top === undefined) top = y
       expect(Math.abs(top - y)).toBeLessThan(1)
-      tints.add(await dialog.evaluate((el) => getComputedStyle(el).getPropertyValue('--tint')))
+      tints.add(
+        await page
+          .locator('.world')
+          .evaluate((el) => getComputedStyle(el).getPropertyValue('--light')),
+      )
       if (n + 1 < release.members.length) {
-        const title = await dialog.locator('h2').innerText()
+        const title = await dialog.locator('h1').innerText()
         await next.click()
-        await expect(dialog.locator('h2')).not.toHaveText(title)
+        await expect(dialog.locator('h1')).not.toHaveText(title)
       }
     }
     if (release.slug === 'steel-flame-and-sunlight') expect(tints.size).toBe(4)
-    await dialog.getByRole('button', { name: 'Close preview' }).click()
+    await dialog.getByRole('button', { name: 'Back from preview' }).click()
     await expect(dialog).toHaveCount(0)
   }
 })

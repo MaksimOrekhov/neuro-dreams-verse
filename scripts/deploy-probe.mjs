@@ -29,8 +29,8 @@ export async function tab(port, sha, path) {
     for (const hash of ["collections", "wallpapers"]) {
       await page.goto(base + "#/" + hash);
       await page
-        .locator("h1#heading")
-        .filter({ hasText: new RegExp(hash, "i") })
+        .locator("main h1")
+        .filter({ hasText: new RegExp(hash === "wallpapers" ? "Gallery" : hash, "i") })
         .waitFor();
     }
     await page.goto(base + path);
@@ -38,17 +38,17 @@ export async function tab(port, sha, path) {
       await page.locator('meta[name="ndv-revision"]').getAttribute("content"),
       sha,
     );
-    const preview = page.getByRole("button", { name: "Preview", exact: true });
+    const preview = page.locator("#app[data-hydrated=true] #work-preview");
     await preview.waitFor();
     return {
       close: () => browser.close(),
       async exercise() {
         await preview.press("Enter");
-        const dialog = page.locator("dialog[open]");
+        const dialog = page.locator(".editor");
         await dialog.waitFor();
         const [jpg] = await Promise.all([
           page.waitForEvent("download"),
-          dialog.locator(".primary").click(),
+          dialog.locator("[data-act=jpg]").click(),
         ]);
         assert.match(jpg.suggestedFilename(), /\.jpg$/i);
         assert.equal((await readFile(await jpg.path())).readUInt16BE(), 0xffd8);

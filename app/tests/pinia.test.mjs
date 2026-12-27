@@ -248,3 +248,133 @@ test('unavailable IDs survive two writers, history edits, folder changes and sta
   assert.deepEqual(restored.bookmarks, ['Case_X', 'case_x'])
   assert.deepEqual(restored.folders[0].ids, [hidden])
 })
+
+test('A single Undo reverses mixed saving and filing without disturbing existing order', async () => {
+  const personal = { ...folder, ids: [1, 0] }
+  const second = { id: 'b', name: 'Second', ids: [1, 5] }
+  const initial = { saved: [5, 1, 0], folders: [personal, second] }
+  const { a, open } = tabs(initial)
+  const create = { id: 'c', name: 'Third' }
+  assert.equal(a.file({ ids: [0, 1, 2], to: [folder.id, second.id], create }, 'Filed'), true)
+  await nextTick()
+  assert.deepEqual(open().saved, [5, 1, 0, 2])
+  assert.deepEqual(open().folders, [
+    { ...personal, ids: [1, 0, 2] },
+    { ...second, ids: [1, 5, 0, 2] },
+    { ...create, ids: [0, 1, 2] },
+  ])
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().saved, initial.saved)
+  assert.deepEqual(open().folders, initial.folders)
+})
+
+test('Undo of a grouped move respects a newer re-save and unrelated folder updates', async () => {
+  const { a, b, open } = tabs({
+    saved: [0, 1, 2, 3],
+    folders: [
+      { ...folder, ids: [2, 0, 1] },
+      { id: 'b', name: 'Second', ids: [1] },
+    ],
+  })
+  assert.equal(a.file({ ids: [0, 1, 3], from: folder.id, to: ['b'] }, 'Moved'), false)
+  assert.equal(a.file({ ids: [0, 1], from: folder.id, to: ['b'] }, 'Moved'), true)
+  await deliver(b)
+  b.toggle(0)
+  await nextTick()
+  b.toggle(0)
+  file(b, 'add', [3])
+  await nextTick()
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().saved, [1, 2, 3, 0])
+  assert.deepEqual(open().folders, [
+    { ...folder, ids: [2, 1, 3] },
+    { id: 'b', name: 'Second', ids: [1] },
+  ])
+})
+
+test('Undo keeps new favorites and folders used by another tab', async () => {
+  const { a, b, open } = tabs({ folders: [folder] })
+  const create = { id: 'added', name: 'First set' }
+  a.file({ ids: [0, 1], to: [folder.id], create }, 'Filed')
+  await deliver(b)
+  b.edit({ kind: 'rename', id: create.id, name: 'Updated set' }, 'Renamed')
+  b.edit({ kind: 'remove', id: create.id, ids: [1] }, 'Removed')
+  await nextTick()
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().saved, [0])
+  assert.deepEqual(open().folders, [folder, { ...create, name: 'Updated set', ids: [0] }])
+})
+
+test('Undo of a rename cannot take a name now owned by another folder', async () => {
+  const { a, b, open } = tabs({ folders: [folder] })
+  a.edit({ kind: 'rename', id: folder.id, name: 'Sun' }, 'Renamed')
+  await deliver(b)
+  const later = { id: 'b', name: 'moon', ids: [] }
+  b.edit({ kind: 'create', folder: later }, 'Created')
+  await nextTick()
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().folders, [{ ...folder, name: 'Sun' }, later])
+})
+
+test('Undo keeps all edit tokens for a batch larger than the normal history limit', async () => {
+  const { a, open } = tabs({ folders: [folder] })
+  const ids = Array.from({ length: 620 }, (_, i) => i)
+  a.file({ ids, to: [folder.id] }, 'Filed')
+  await nextTick()
+  assert.deepEqual(open().folders[0].ids, ids)
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().saved, [])
+  assert.deepEqual(open().folders, [folder])
+})
+
+test('Clearing unavailable recent views leaves known views and undoes in order', async () => {
+  const { a, open } = tabs({ recent: [0, 99001, 2, 99002, 1] })
+  a.clearHistory('recent', true)
+  await nextTick()
+  assert.deepEqual(open().recent, [0, 2, 1])
+  a.undo()
+  await nextTick()
+  assert.deepEqual(open().recent, [0, 99001, 2, 99002, 1])
+})
+
+test('Account filing uses one journal submission with capped commands and no guest writes', async () => {
+  const { a, open } = tabs({ saved: [5], folders: [folder] })
+  const ids = Array.from({ length: 1010 }, (_, i) => i)
+  const queue = []
+  let reverted = 0
+  a.enable(() => ({
+    guestMode: false,
+    data: { saved: [0], bookmarks: [], folders: [folder] },
+    sync: {
+      submit(commands) {
+        queue.push(commands)
+        return () => {
+          reverted++
+        }
+      },
+    },
+  }))
+  const create = { id: 'target', name: 'Target' }
+  assert.equal(a.file({ ids, to: [folder.id], create }, 'Filed'), true)
+  assert.deepEqual(queue, [
+    [
+      { type: 'save', ids: ids.slice(1, 1001) },
+      { type: 'save', ids: ids.slice(1001) },
+      { type: 'createFolder', folderId: create.id, name: create.name, ids: ids.slice(0, 1000) },
+      { type: 'add', folderId: folder.id, ids: ids.slice(0, 1000) },
+      { type: 'add', folderId: create.id, ids: ids.slice(1000) },
+      { type: 'add', folderId: folder.id, ids: ids.slice(1000) },
+    ],
+  ])
+  a.undo()
+  a.undo()
+  assert.equal(reverted, 1)
+  await nextTick()
+  assert.deepEqual(open().saved, [5])
+  assert.deepEqual(open().folders, [folder])
+})

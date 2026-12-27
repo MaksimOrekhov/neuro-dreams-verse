@@ -47,9 +47,9 @@ test('publication, shared members, replacement, withdrawal and clean rebuild', a
   }
   for (const size of [1, 4, 10, 32]) {
     const { landing } = createPages([edition(size)])
-    const html = await renderToString(landing('collections/series/'))
-    assert.equal(html.match(/href="wallpapers\//g)?.length, size)
-    assert.ok(html.includes(size + ' wallpaper'))
+    const html = await renderToString(await landing('collections/series/'))
+    assert.equal(html.match(/href="wallpapers\//g)?.length, size + 1) // cover and members
+    assert.ok(html.includes(size + ' artwork'))
   }
   const site = 'https://example.org/'
   const template = await readFile('landing.html', 'utf8')

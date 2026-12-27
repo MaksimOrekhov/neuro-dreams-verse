@@ -28,13 +28,17 @@ for (const [width, height] of [
         folders: [{ id: 'demo', name: 'Portraits', ids: [0] }],
         collections: ['Nature'],
       })
+      // Keep the lock-screen date stable across days and time zones.
+      await page.clock.setFixedTime(new Date('2026-12-27T09:41:00Z'))
       await page.goto(path)
       await ready(page)
-      if (name === 'preview') await expect(page.locator('dialog .primary')).toBeEnabled()
+      if (name === 'preview') await expect(page.locator('.editor [data-act=jpg]')).toBeEnabled()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       )
-      const file = name + '-' + width + '.png'
+      // Keep the previous UI references intact for rollback review.
+      // The internal component demo still uses its existing references.
+      const file = (name === 'moonlight' ? '' : 'r2-') + name + '-' + width + '.png'
       if (!existsSync(info.snapshotPath(file)) && info.config.updateSnapshots === 'none') {
         // Report a missing baseline for human review, never approve it on a test run.
         await page.screenshot({
