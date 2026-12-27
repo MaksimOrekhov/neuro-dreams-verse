@@ -14,7 +14,7 @@ import { checkDump, digest, distinct, format, free, id, requireSafe, write } fro
 
 const app = JSON.parse(await readFile(new URL('../../package.json', import.meta.url))).version
 // Dependency order. The release cover FK is deferred. Sessions are deliberately never copied.
-export function tables(sandbox) {
+export function tables(sandbox, origin = false) {
   return [
     'ndv_bootstrap',
     'ndv_migrations',
@@ -33,6 +33,7 @@ export function tables(sandbox) {
     'asset_versions',
     'catalog_revisions',
     'catalog_imports',
+    ...(origin ? ['catalog_origin'] : []),
     'published_media',
     'media_binding',
     'catalog_publication',
@@ -53,6 +54,7 @@ const order = {
   ndv_bootstrap: 'singleton',
   ndv_migrations: 'version',
   catalog_imports: 'revision_id',
+  catalog_origin: 'singleton',
   published_media: 'work_id,role,version',
   media_binding: 'singleton',
   catalog_publication: 'singleton',
@@ -93,7 +95,7 @@ export async function plan(client) {
     `select t.tablename as name,string_agg(quote_ident(a.attname),',' order by a.attnum) as cols from pg_tables t join pg_attribute a on a.attrelid=to_regclass('public.'||quote_ident(t.tablename)) where schemaname='public' and attnum>0 and not attisdropped and attgenerated='' group by t.tablename`,
   )
   const cols = Object.fromEntries(rows.map((r) => [r.name, r.cols]))
-  const names = tables(!!cols.rehearsal)
+  const names = tables(!!cols.rehearsal, !!cols.catalog_origin)
   requireSafe(
     Object.hasOwn(cols, 'sessions') &&
       names.length + 1 === rows.length &&

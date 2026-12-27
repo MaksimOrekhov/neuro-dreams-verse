@@ -37,6 +37,7 @@ COPY app/ ./
 COPY production/static.mjs ./
 ARG REVISION
 ARG VITE_PUBLIC_SITE=https://ndverse.net/
+ARG VITE_CATALOG_MODE=static
 RUN GITHUB_SHA="$REVISION" ./node_modules/.bin/vite build --mode origin && node --experimental-strip-types static.mjs
 
 FROM node AS maintenance
@@ -47,8 +48,11 @@ COPY app/package.json /opt/app/
 COPY app/src /opt/app/src
 COPY app/scripts /opt/app/scripts
 COPY server/scripts/catalog scripts/catalog
+COPY server/scripts/migration/*.mjs scripts/migration/
 COPY server/drizzle drizzle
 COPY production/seed.mjs ./
+ARG REVISION
+ENV NDV_SOURCE_REVISION=$REVISION
 ENV NODE_ENV=production
 ENTRYPOINT ["node","--import","tsx","seed.mjs"]
 CMD ["verify"]

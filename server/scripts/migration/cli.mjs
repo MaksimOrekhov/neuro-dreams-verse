@@ -1,0 +1,131 @@
+import { parseArgs } from 'node:util'
+import { randomUUID } from 'node:crypto'
+import { mkdir, writeFile, readFile, realpath } from 'node:fs/promises'
+import { join, resolve, sep, dirname } from 'node:path'
+import { Client } from 'pg'
+import { settings } from '../../src/bootstrap.ts'
+import { LocalStorage } from '../../src/media/local.ts'
+import { hash, publicRoot, ImportError } from '../catalog/source.mts'
+import { approved, exportHistory, requireMatch } from './source.mjs'
+import { migrate } from './engine.mjs'
+
+const [action, ...args] = process.argv.slice(2)
+function human(report) {
+  const lines = []
+  for (const [key, value] of Object.entries(report)) {
+    if (key === 'plan') {
+      const { source, target, postgres, disk, copy } = value
+      const { checksums, ...summary } = source
+      for (const [section, fields] of Object.entries({ summary, target, postgres, disk })) {
+        lines.push('', '[' + section + ']')
+        for (const [k, v] of Object.entries(fields)) lines.push(k.padEnd(20) + JSON.stringify(v))
+      }
+      lines.push('', '[WebP] SHA-256   bytes   dimensions   disposition   source')
+      const missing = new Set(copy)
+      for (const f of checksums)
+        lines.push(
+          [
+            f.sha256,
+            f.bytes,
+            f.width + 'x' + f.height,
+            missing.delete(f.sha256) ? 'copy' : 'reuse',
+            f.url,
+          ].join('  '),
+        )
+    } else lines.push(key.padEnd(20) + JSON.stringify(value))
+  }
+  return lines.join('\n') + '\n'
+}
+async function run() {
+  const { values } = parseArgs({
+    args,
+    options: { plan: { type: 'string' }, expect: { type: 'string' }, out: { type: 'string' } },
+  })
+  const output = resolve(values.out ?? '.local/migration/' + randomUUID())
+  await mkdir(dirname(output), { recursive: true, mode: 0o700 })
+  const real = await realpath(dirname(output))
+  for (const root of [process.env.NDV_MEDIA_ROOT, process.env.NDV_DB_VOLUME, publicRoot].filter(
+    Boolean,
+  )) {
+    const path = await realpath(root)
+    requireMatch(real !== path && !real.startsWith(path + sep), 'report_overlap')
+  }
+  await mkdir(output, { mode: 0o700 })
+  const save = (file, data) => writeFile(join(output, file), data, { flag: 'wx', mode: 0o600 })
+  let report, client
+  try {
+    if (action === 'export') {
+      const { archive } = exportHistory()
+      await approved({ archive })
+      await save('history.json', JSON.stringify(archive))
+      report = { result: 'exported', revision: archive.revision, archiveDigest: hash(archive) }
+    } else {
+      const config = settings()
+      const db = config.database
+      requireMatch(
+        !config.identity &&
+          (config.production
+            ? db.host === 'db' &&
+              db.port === 5432 &&
+              db.database === 'ndv' &&
+              db.user === 'ndv_migrator'
+            : db.host === '127.0.0.1' &&
+              db.database === 'ndv_test' &&
+              !db.user.endsWith('_runtime')),
+        'target',
+      )
+      client = new Client({ ...db, query_timeout: 120000 })
+      client.on('error', () => {
+        process.exitCode = 1
+      })
+      await client.connect()
+      const load = async () => {
+        if (!config.production) return approved()
+        const archive = JSON.parse(await readFile('/review/history.json', 'utf8'))
+        requireMatch(
+          hash(archive) === process.env.NDV_ARCHIVE_DIGEST &&
+            archive.revision === process.env.NDV_SOURCE_REVISION,
+          'history_mismatch',
+        )
+        return approved({ archive })
+      }
+      const ctx = {
+        client,
+        media: config.media,
+        store: new LocalStorage(config.media),
+        dbVolume: process.env.NDV_DB_VOLUME,
+        load,
+      }
+      report = await migrate(ctx, action, {
+        report: values.plan ? JSON.parse(await readFile(values.plan, 'utf8')) : undefined,
+        expect: values.expect,
+      })
+    }
+  } catch (e) {
+    const code =
+      e.reason ??
+      (e instanceof ImportError
+        ? e.message
+        : [
+              'storage_mismatch',
+              'initialization_required',
+              'invalid_marker',
+              'storage_unavailable',
+            ].includes(e.message)
+          ? e.message
+          : ['ENOSPC', 'ECONNREFUSED', 'ENOENT', 'EACCES', '55P03', '23505'].includes(e.code)
+            ? e.code
+            : 'invalid_source_or_destination')
+    report = { result: 'blocked', conflicts: [code] }
+  } finally {
+    await client?.end()
+  }
+  await save('report.json', JSON.stringify(report, null, 2) + '\n')
+  await save('report.txt', human(report))
+  console.log(JSON.stringify({ output, ...report }))
+  if (report.result === 'blocked') process.exitCode = 1
+}
+run().catch(() => {
+  console.error('Check CLI arguments, credentials and a new private report directory.')
+  process.exitCode = 1
+})

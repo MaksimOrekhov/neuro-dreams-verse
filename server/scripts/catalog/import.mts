@@ -53,6 +53,8 @@ export async function importCatalog(client: PoolClient, input: Manifest, options
     if (options.apply) {
       await query('select pg_advisory_xact_lock(25001)')
       await query('select pg_advisory_xact_lock(25002)')
+      if ((await query("select to_regclass('public.catalog_origin') as origin")).rows[0].origin)
+        throw new ImportError('Git cutover already recorded. Reconcile before publishing.')
       await query(
         'lock table ' +
           Object.keys(relations).join(',') +

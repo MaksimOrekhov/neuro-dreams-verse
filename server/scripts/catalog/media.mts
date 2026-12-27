@@ -77,7 +77,8 @@ export function publicSnapshot(plan: Pick<Awaited<ReturnType<typeof snapshot>>, 
   const byId = new Map(data.works.map((work) => [String(work.id), work]))
   for (const { work_id, role, version, sha256 } of plan.rows) {
     const work = byId.get(work_id)!
-    work.variants[role].url = mediaUrl(work.id, role, version, sha256)
+    // A single source descriptor can back several independently addressed roles.
+    work.variants[role] = { ...work.variants[role], url: mediaUrl(work.id, role, version, sha256) }
   }
   validateManifest(data, 'api')
   return JSON.stringify(manifest.parse(data))
@@ -117,6 +118,11 @@ async function finish(
     // Same order as migration/import. SHARE also fences direct SQL writers through commit.
     await query('select pg_advisory_xact_lock_shared(25001)')
     await query('select pg_advisory_xact_lock(25002)')
+    if (
+      apply &&
+      (await query("select to_regclass('public.catalog_origin') as origin")).rows[0].origin
+    )
+      throw Error('migration_managed')
     await query('lock table ' + Object.keys(relations).join(',') + ',catalog_imports in share mode')
     await query('lock table published_media,media_binding in share row exclusive mode')
     const bound = await binding(query, id)
