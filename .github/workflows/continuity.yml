@@ -79,13 +79,13 @@ jobs:
           export NDV_IDENTITY_FILE="$NDV_LOSS/key"
           node --import tsx scripts/continuity/loss.mjs target
           docker run -d --name ndv45-edge -p 127.0.0.1:4499:80 caddy:2-alpine
-          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4499/ >/dev/null
+          curl --retry 8 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4499/ >/dev/null
           docker stop ndv45-edge
           openssl req -x509 -newkey rsa:2048 -nodes -days 5 -subj /CN=fixture \
             -addext subjectAltName=IP:127.0.0.1 -keyout "$NDV_LOSS/tls.key" -out "$NDV_LOSS/tls.crt" 2>/dev/null
           NODE_EXTRA_CA_CERTS="$NDV_LOSS/tls.crt" npm run continuity:test
           docker restart ndv45-edge ndv45-target
-          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4499/ >/dev/null
+          curl --retry 8 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4499/ >/dev/null
           for i in {1..30}; do
             if docker exec ndv45-target pg_isready -h 127.0.0.1 -U ndv_ci -d ndv_test; then break; fi
             sleep 1
