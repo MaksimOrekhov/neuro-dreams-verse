@@ -1,4 +1,4 @@
-name: NDV-048 isolated failure replay
+name: NDV-048 Linux dependencies
 on:
   push:
     branches: [feature/ndv-048-ci]
@@ -7,9 +7,6 @@ permissions:
   contents: read
 jobs:
   build:
-    outputs:
-      artifact: ${{ steps.upload.outputs.artifact-id }}
-      digest: ${{ steps.seal.outputs.digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -27,23 +24,26 @@ jobs:
           PGPASSWORD: NDV_PRIVATE_CANARY
       - working-directory: app
         run: node --experimental-strip-types ../scripts/acceptance-pages.mjs
-      - id: seal
-        run: node scripts/ci-site.mjs seal
-      - id: upload
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
           name: isolated-site
           path: app/dist/
           retention-days: 2
           if-no-files-found: error
-  stress:
+  compare:
     needs: build
-    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04]
-    timeout-minutes: 14
+        include:
+          - {project: webkit, workers: 2}
+          - {project: webkit, workers: 3}
+          - {project: chromium, workers: 3}
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,59 +51,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22.22.0'
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          artifact-ids: ${{ needs.build.outputs.artifact }}
-          merge-multiple: true
+          name: isolated-site
           path: app/dist
-      - run: node scripts/ci-site.mjs check
-        env:
-          EXPECTED: ${{ needs.build.outputs.digest }}
-      - run: npm ci --prefix app --no-fund --no-audit
-      - working-directory: app
-        run: npm exec -- playwright install --only-shell firefox
-      - working-directory: app
-        env:
-          NDV_E2E_SUITE: firefox
-        run: npm exec -- playwright test --project=firefox --workers=4 --repeat-each=20 --retries=0 --grep 'NDV31 slow initial IndexedDB open still seeds an empty cache|NDV31 repairs inflated corrupt snapshot|home and catalog avoid originals, cancellation and switching cannot log stale downloads|the artwork Back button returns to the referring public collection'
+      - run: npm ci --no-fund
+      - run: npm exec -- playwright install --only-shell ${{ matrix.project == 'webkit' && '--with-deps' || '' }} ${{ matrix.project }}
+      - run: npm run test:e2e -- --project=${{ matrix.project }} --workers=${{ matrix.workers }}
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: stress-${{ matrix.os }}-${{ github.run_attempt }}
+          name: trace-${{ strategy.job-index }}
           path: app/test-results/
-          retention-days: 4
-  independent:
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/gallery-project
-        with:
-          project: firefox
-          workers: 2
-          artifact: ${{ needs.build.outputs.artifact }}
-          digest: ${{ needs.build.outputs.digest }}
-      - name: Controlled failure after browser test on isolated branch
-        if: github.run_attempt == 1
-        run: exit 1
-  consumer:
-    needs: [build, independent]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          artifact-ids: ${{ needs.build.outputs.artifact }}
-          merge-multiple: true
-          path: app/dist
-      - run: node scripts/ci-site.mjs check
-        env:
-          EXPECTED: ${{ needs.build.outputs.digest }}
+          retention-days: 5
+      - if: matrix.project == 'chromium'
+        run: node --experimental-strip-types scripts/check-preview.mjs

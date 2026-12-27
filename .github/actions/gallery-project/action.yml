@@ -50,7 +50,12 @@ runs:
       working-directory: app
       env:
         BROWSER: ${{ inputs.project == 'visual' && 'chromium' || inputs.project }}
-      run: npm exec -- playwright install --only-shell "$BROWSER"
+      run: |
+        if [[ "$BROWSER" == webkit ]]; then
+          npm exec -- playwright install --with-deps webkit
+        else
+          npm exec -- playwright install --only-shell "$BROWSER"
+        fi
     - name: Browser, accessibility and screenshot checks
       shell: bash
       working-directory: app
