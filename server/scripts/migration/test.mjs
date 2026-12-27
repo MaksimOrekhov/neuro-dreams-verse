@@ -118,6 +118,12 @@ test('verified plan required, interrupted stream and rolled-back SQL remain invi
       }
       await assert.rejects(apply({ ...ctx, store: new Interrupted(ctx.media) }), /interrupted/)
       await hidden(ctx)
+      const partial = await migrate(ctx, 'plan')
+      assert.equal(partial.plan.copy.length, s.objects.size - 1)
+      assert.equal(
+        partial.plan.disk.mediaBytes,
+        plan.plan.disk.mediaBytes - s.objects.values().next().value.bytes,
+      )
       await assert.rejects(
         apply({
           ...ctx,
@@ -131,6 +137,9 @@ test('verified plan required, interrupted stream and rolled-back SQL remain invi
         /source_changed/,
       )
       await hidden(ctx)
+      const staged = await migrate(ctx, 'plan')
+      assert.equal(staged.plan.disk.mediaBytes, 0)
+      assert.ok(staged.plan.disk.databaseEstimate > 0)
       const result = await apply()
       assert.equal(result.created, 0)
       assert.equal((await apply()).result, 'unchanged')
@@ -194,6 +203,7 @@ test('source WebP checks, independent ID and slug conflicts, shared object, stal
     )
     await fixture(async (ctx) => {
       const options = await review(ctx)
+      assert.equal(options.report.plan.disk.mediaBytes, bytes.length)
       const result = await migrate(ctx, 'apply', options)
       assert.equal(result.created, 1)
       assert.equal((await migrate(ctx, 'verify')).plan.source.unique, 1)
@@ -213,6 +223,56 @@ test('source WebP checks, independent ID and slug conflicts, shared object, stal
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('separate disks: volatile free space, stale destination, reduced capacity and zero-cost retry', () =>
+  fixture(async (ctx) => {
+    let remaining = Math.max(50 * 2 ** 20, (await ctx.load()).summary.bytes + 1)
+    const target = {
+      ...ctx,
+      dbVolume: 'isolated-database',
+      fsIdentity: async (path) => ({ device: path === ctx.media ? '1' : '2', directory: '1' }),
+      free: async (path) => (path === ctx.media ? remaining : 500 * 2 ** 20),
+    }
+    const plan = await migrate(target, 'plan')
+    assert.equal(plan.result, 'planned')
+    assert.equal(plan.capacity.storageLayout, 'separate')
+    remaining--
+    const expect = plan.token
+    const report = await migrate(target, 'verify', { report: plan, expect })
+    assert.equal(report.token, expect)
+    const apply = (c) => migrate(c, 'apply', { report, expect })
+    await assert.rejects(apply({ ...target, dbVolume: 'other-database' }), /stale_plan/)
+    await assert.rejects(
+      apply({
+        ...target,
+        fsIdentity: async (path) => ({ device: path === ctx.media ? '1' : '3', directory: '1' }),
+      }),
+      /stale_plan/,
+    )
+    await assert.rejects(
+      apply({
+        ...target,
+        fsIdentity: async () => ({ device: '1', directory: '1' }),
+        free: () => 500 * 2 ** 20,
+      }),
+      /stale_plan/,
+    )
+    remaining = plan.plan.disk.mediaBytes - 1
+    await assert.rejects(apply(target), /insufficient_space/)
+    await hidden(ctx)
+    assert.equal((await migrate(target, 'plan')).plan.copy.length, plan.plan.copy.length)
+    remaining++
+    const result = await apply(target)
+    const empty = { ...target, free: () => 0 }
+    const retry = await apply(empty)
+    assert.equal(retry.revision, result.revision)
+    assert.equal(retry.result, 'unchanged')
+    assert.equal(retry.created, 0)
+    const check = await migrate(empty, 'reconcile')
+    assert.equal(check.capacity.media.requiredBytes, 0)
+    assert.equal(check.capacity.database.requiredBytes, 0)
+    assert.equal(check.capacity.sufficient, true)
+  }))
 
 test('NDV-036 recovers approved catalog, sessions revoked, library receipts, Undo, NDV-035 publish and selective withdrawal', () =>
   lab(async ({ root, config, target }) => {

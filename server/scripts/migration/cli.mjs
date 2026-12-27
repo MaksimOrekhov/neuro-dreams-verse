@@ -34,6 +34,20 @@ function human(report) {
             f.url,
           ].join('  '),
         )
+    } else if (key === 'capacity') {
+      lines.push('', '[Capacity] ' + value.storageLayout + ' (bytes)')
+      for (const name of ['media', 'database']) {
+        const { requiredBytes, availableBytes, minimumBytes } = value[name]
+        lines.push(
+          name.padEnd(20) +
+            `required=${requiredBytes} available=${availableBytes ?? 'unknown'} minimum=${minimumBytes}`,
+        )
+      }
+      lines.push('sufficient          ' + (value.sufficient ?? 'unconfirmed'))
+      if (report.warnings.includes('confirm_database_space_separately'))
+        lines.push(
+          'Verify PostgreSQL capacity separately. The media check includes the database reserve.',
+        )
     } else lines.push(key.padEnd(20) + JSON.stringify(value))
   }
   return lines.join('\n') + '\n'
@@ -55,12 +69,19 @@ async function run() {
       parent = dirname(parent)
     }
   }
-  for (const root of [process.env.NDV_MEDIA_ROOT, process.env.NDV_DB_VOLUME, publicRoot].filter(
-    Boolean,
-  )) {
-    const path = await realpath(root)
-    const rel = relative(path, parent)
+  function outside(root, directory) {
+    const rel = relative(root, directory)
     requireMatch(isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep), 'report_overlap')
+  }
+  for (const root of [process.env.NDV_MEDIA_ROOT, publicRoot].filter(Boolean))
+    outside(await realpath(root), parent)
+  const dbRoot = process.env.NDV_DB_VOLUME
+  if (dbRoot) {
+    outside(resolve(dbRoot), output)
+    // The operator may have no access to PGDATA. Still protect its configured
+    // location and let the capacity check report the missing measurement.
+    const physical = await realpath(dbRoot).catch(() => resolve(dbRoot))
+    outside(physical, parent)
   }
   await mkdir(dirname(output), { recursive: true, mode: 0o700 })
   await mkdir(output, { mode: 0o700 })

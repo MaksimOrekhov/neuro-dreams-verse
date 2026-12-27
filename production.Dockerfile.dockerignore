@@ -16,6 +16,7 @@
 !server/scripts/migration/source.mjs
 !server/scripts/migration/database.mjs
 !server/scripts/migration/engine.mjs
+!server/scripts/migration/capacity.mjs
 !server/scripts/migration/origin.mjs
 !app/package.json
 !app/package-lock.json

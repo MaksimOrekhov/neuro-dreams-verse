@@ -49,6 +49,7 @@ jobs:
         run: |
           set -eo pipefail
           docker run --rm --user postgres --network none --cpus=2 --memory=4g --memory-swap=4g \
+            --tmpfs /ndv-quota:rw,noexec,nosuid,nodev,size=8m,mode=1777 \
             -v "$PWD/app:/repo/app:ro" -v "$PWD/server:/repo/server:ro" \
             -v "$RUNNER_TEMP/input:/input:ro" -v "$(command -v node):/usr/local/bin/node:ro" \
             -w /repo/server --entrypoint bash postgres:17-bookworm -ec '
@@ -58,6 +59,7 @@ jobs:
               initdb -D /tmp/db --locale=C -E UTF8 --auth=trust
               pg_ctl -D /tmp/db -l /tmp/db.log -w start
               createdb ndv_test
+              TMPDIR=/ndv-quota node --import tsx scripts/migration/linux-space.mjs
               node --max-old-space-size=2304 --import tsx scripts/migration/benchmark.mjs
             ' | tee "$RUNNER_TEMP/measurements"
           sed -n 's/^BENCH //p' "$RUNNER_TEMP/measurements" > catalog-migration-benchmark.csv

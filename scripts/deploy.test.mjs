@@ -91,6 +91,20 @@ test("main gate verifies each exact workflow and sealed artifact", async () => {
   assert.equal((await gate(get, b)).runs.length, workflows.length);
   await assert.rejects(gate(get, a));
   for (const field of [
+    { name: "release-" + a },
+    { workflow_run: { head_sha: a, id: 5 } },
+    { workflow_run: { head_sha: b, id: 6 } },
+    { expired: true },
+    { digest: "sha256:invalid" },
+  ])
+    await assert.rejects(
+      gate(async (path) => {
+        const data = await get(path);
+        if (data.artifacts) Object.assign(data.artifacts[0], field);
+        return data;
+      }, b),
+    );
+  for (const field of [
     { conclusion: "failure" },
     { event: "pull_request" },
     { head_sha: a },

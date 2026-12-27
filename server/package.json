@@ -10,7 +10,7 @@
     "migration:apply": "node --import tsx scripts/migration/cli.mjs apply",
     "migration:status": "node --import tsx scripts/migration/cli.mjs status",
     "migration:reconcile": "node --import tsx scripts/migration/cli.mjs reconcile",
-    "migration:test": "node --import tsx --test --test-concurrency=1 scripts/migration/test.mjs",
+    "migration:test": "node --import tsx --test --test-concurrency=1 scripts/migration/capacity.test.mjs scripts/migration/test.mjs",
     "migration:benchmark": "node --import tsx scripts/migration/benchmark.mjs",
     "migration:browser": "node --import tsx scripts/migration/browser.mjs",
     "backup:create": "node --import tsx scripts/backup/cli.mjs create",

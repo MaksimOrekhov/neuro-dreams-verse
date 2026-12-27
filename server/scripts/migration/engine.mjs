@@ -1,14 +1,10 @@
-import { statfs } from 'node:fs/promises'
+import { capacity, volumes } from './capacity.mjs'
 import { hash, streamSource } from '../catalog/source.mts'
 import { assertIdentity } from '../../src/media/storage.ts'
 import { begin, inspectDatabase, publish, status } from './database.mjs'
 import { requireMatch } from './source.mjs'
 
 const now = () => performance.now()
-const free = async (path) => {
-  const s = await statfs(path)
-  return s.bsize * s.bavail
-}
 const sum = (files) => files.reduce((n, f) => n + f.bytes, 0)
 const seal = (plan) => hash(['ndv-043:1', plan])
 const proof = (plan) => hash(['ndv-043:verified:1', plan])
@@ -106,7 +102,7 @@ export async function migrate(ctx, action, options = {}) {
     const dbBudget = ready
       ? 0
       : 64 * 1024 ** 2 + 8 * Buffer.byteLength(JSON.stringify([s.data, s.archive]))
-    const disk = { mediaBytes: sum(missing), databaseEstimate: dbBudget }
+    const disk = { mediaBytes: sum(missing), databaseEstimate: dbBudget, ...(await volumes(ctx)) }
     const planned = {
       source: s.summary,
       target,
@@ -114,23 +110,13 @@ export async function migrate(ctx, action, options = {}) {
       copy: missing.map((f) => f.sha256),
       disk,
     }
-    const warnings = staged ? ['uncommitted_stage_files:' + staged] : []
-    const available = ctx.free ?? free
-    const capacity = {
-      media: await available(media),
-      db: ctx.dbVolume ? await available(ctx.dbVolume) : null,
-    }
-    if (capacity.db === null) warnings.push('confirm_database_space_separately')
-    const conflicts = []
-    if (
-      capacity.media < disk.mediaBytes + dbBudget ||
-      (capacity.db !== null && capacity.db < dbBudget)
-    )
-      conflicts.push('insufficient_space')
+    const space = await capacity(ctx, disk)
+    if (staged) space.warnings.push('uncommitted_stage_files:' + staged)
     const token = seal(planned)
-    const summary = { token, plan: planned, warnings, conflicts, capacity }
-    if (action === 'plan') return { ...summary, result: conflicts.length ? 'blocked' : 'planned' }
-    requireMatch(!conflicts.length, 'insufficient_space')
+    const summary = { token, plan: planned, ...space }
+    if (action === 'plan')
+      return { ...summary, result: space.conflicts.length ? 'blocked' : 'planned' }
+    requireMatch(!space.conflicts.length, space.conflicts[0])
     if (reviewing) {
       requireMatch(token === expect, 'stale_plan')
       return { ...summary, result: 'verified', verification: proof(planned) }
@@ -147,6 +133,8 @@ export async function migrate(ctx, action, options = {}) {
     const previous = report.plan
     requireMatch(
       hash(previous.source) === hash(s.summary) &&
+        previous.disk.binding === disk.binding &&
+        previous.disk.storageLayout === disk.storageLayout &&
         previous.target.storage === id &&
         hash(previous.target.db) === hash({ ...target.db, migrated: previous.target.db.migrated }),
       'stale_plan',
@@ -183,6 +171,7 @@ export async function migrate(ctx, action, options = {}) {
     s.check()
     requireMatch(!(await inventory(store, s)).missing.length, 'incomplete_media')
     await assertIdentity(store, id)
+    requireMatch((await volumes(ctx)).binding === disk.binding, 'destination_changed')
     await q('commit')
     writing = false
     return {
