@@ -65,18 +65,21 @@ jobs:
           jq -e --arg sha "$NDV_042" '.sha == $sha' .local/release/release.json
           GITHUB_SHA="$NDV_042" node --experimental-strip-types scripts/deploy-lab.mjs 94
   concurrent:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/ndv-042-vps-deployment'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.head_ref == 'feature/ndv-042-vps-deployment' ||
+      github.head_ref == 'feature/ndv-046b-continuity-routing'
     needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      matrix:
-        version: [after, before]
-        clients: [1, 10, 25, 50]
-        trial: [1, 2, 3]
-        include:
-          - {version: after, clients: 25, trial: soak}
+      # Exercise the historical controller on the PR merge image as well as
+      # on dispatch. Keep the full NDV-042 matrix for both original triggers.
+      matrix: >-
+        ${{ fromJSON(github.head_ref == 'feature/ndv-046b-continuity-routing' &&
+        '{"include":[{"version":"before","clients":25,"trial":1}]}' ||
+        '{"version":["after","before"],"clients":[1,10,25,50],"trial":[1,2,3],"include":[{"version":"after","clients":25,"trial":"soak"}]}') }}
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/browsers
     steps:
@@ -109,6 +112,9 @@ jobs:
           mkdir -p .local/concurrent
           if [[ $VERSION == before ]]; then
             cp scripts/deploy-{lab,concurrent,viewers}.mjs .local/baseline/scripts/
+            # The required static inventory, binary formats and browser selectors
+            # describe the tested image, not the age of its host controller.
+            cp scripts/{production-catalog,production-archive,deploy-probe}.mjs .local/baseline/scripts/
             mkdir -p .local/baseline/.local
             # Compare controllers against the same release. The historical
             # checkout predates newer editions and cannot describe their WebP.

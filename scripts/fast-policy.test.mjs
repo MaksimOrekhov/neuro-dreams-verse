@@ -50,6 +50,11 @@ test("manual NDV-042 compares both controllers against the packaged publication 
   const deployment = workflow("deployment");
   assert.ok(
     deployment.includes(
+      "cp scripts/{production-catalog,production-archive,deploy-probe}.mjs .local/baseline/scripts/",
+    ),
+  );
+  assert.ok(
+    deployment.includes(
       'git show "${GITHUB_SHA}:app/src/content/published.json" > .local/baseline/.local/release-ledger.json',
     ),
   );
