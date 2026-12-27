@@ -181,7 +181,7 @@ function files(m, dir) {
   ]
 }
 export async function seal(root, id, recipient, dir, storage) {
-  requireSafe(/^age1[a-z0-9]{50,200}$/.test(recipient), 'recipient')
+  requireSafe(/^age1[a-z0-9]{50,4096}$/.test(recipient), 'recipient')
   const m = await verify(root, key.parse(id), tables)
   requireSafe(m.storage === storage, 'mixed_storage')
   const fingerprint = digest(recipient)

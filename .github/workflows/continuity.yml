@@ -38,6 +38,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends age rclone
           docker pull postgres:17-bookworm
           docker pull caddy:2-alpine
+          # Match the production interpreter path on the disposable VM.
+          if [ ! -e /usr/bin/node ]; then sudo ln -s "$(command -v node)" /usr/bin/node; fi
           systemd-analyze verify --man=no production/continuity/ndv-*.service production/continuity/ndv-*.timer
       - name: Destroy source and verify independent recovery
         working-directory: server
