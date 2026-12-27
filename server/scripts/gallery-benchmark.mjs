@@ -12,9 +12,9 @@ const { chromium } = fromApp('@playwright/test')
 const { createServer } = await import(pathToFileURL(fromApp.resolve('vite')))
 const browser = await chromium.launch()
 async function measure(page) {
-  await page.locator('.feature h1').waitFor()
+  await page.locator('.deck h1').waitFor()
   return page.evaluate(async () => {
-    const image = globalThis.document.querySelector('.feature img')
+    const image = globalThis.document.querySelector('.deck [data-current=true] img')
     await image.decode()
     await new Promise((resolve) => globalThis.requestAnimationFrame(resolve))
     const first = performance.now()

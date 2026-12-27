@@ -63,7 +63,7 @@ await fixture(async ({ sync, start, stop, media, query, load }) => {
     await gallery.locator('.catalog-loading').waitFor()
     await capture('loading')
     release()
-    await gallery.locator('.feature h1').waitFor()
+    await gallery.locator('.deck h1').waitFor()
     const ready = () =>
       gallery.evaluate(async () => {
         for (const img of globalThis.document.images) {
@@ -78,8 +78,8 @@ await fixture(async ({ sync, start, stop, media, query, load }) => {
     await capture('desktop')
     await gallery.setViewportSize({ width: 390, height: 844 })
     await gallery.goto(url + '#/collections/winter-watch')
-    await gallery.getByRole('button', { name: 'Myth Holly Archer' }).click()
-    const action = gallery.locator('dialog .primary')
+    await gallery.getByRole('link', { name: 'Preview Holly Archer' }).click()
+    const action = gallery.locator('.editor [data-act=jpg]')
     await action.waitFor()
     // Hold the real download request until the server has stopped.
     await gallery.route(
@@ -96,8 +96,8 @@ await fixture(async ({ sync, start, stop, media, query, load }) => {
       await gallery.evaluate(() => globalThis.localStorage.getItem('ndv.requests')),
       null,
     )
-    await gallery.getByLabel('Close preview').click()
-    await gallery.locator('dialog').waitFor({ state: 'detached' })
+    await gallery.getByLabel('Back from preview').click()
+    await gallery.locator('.editor').waitFor({ state: 'detached' })
     await gallery.reload()
     await gallery.locator('.catalog-note').waitFor()
     await ready()

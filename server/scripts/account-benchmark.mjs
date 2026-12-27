@@ -1,10 +1,69 @@
 /* global window, IDBKeyRange, IDBDatabase */
 import { fromApp, stack, origin } from './account-stack.mjs'
 import { randomBytes } from 'node:crypto'
-const { chromium } = fromApp('@playwright/test')
+const { chromium, expect } = fromApp('@playwright/test')
+
+// Measure the visible controls separately from the isolated journal timings.
+// Capture activation in the browser so Playwright's polling stays out of the samples.
+async function accountUI(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const password = randomBytes(18).toString('hex')
+  const form = page.locator('.account form')
+  const viewer = page.locator('#account-key')
+  const samples = []
+  async function measure(button, target) {
+    await button.evaluate((element, selector) => {
+      performance.clearMeasures('account-ui')
+      element.addEventListener('click', () => {
+        const start = performance.now()
+        function frame() {
+          if (window.document.querySelector(selector))
+            performance.measure('account-ui', { start })
+          else window.requestAnimationFrame(frame)
+        }
+        window.requestAnimationFrame(frame)
+      }, { once: true })
+    }, target)
+    await button.click()
+    const result = await page.waitForFunction(() => performance.getEntriesByName('account-ui')[0]?.duration)
+    return Number((await result.jsonValue()).toFixed(2))
+  }
+  try {
+    for (let i = 0; i < 5; i++) {
+      await page.goto(origin + '/#/gallery')
+      await page.locator('.grid article').first().waitFor()
+      await expect(viewer).toHaveAttribute('title', /Guest$/)
+      const openMs = await measure(viewer, '.account form input')
+      if (!i) {
+        await form.getByRole('button', { name: 'Create account' }).click()
+        await form.getByLabel('Username').fill('bench_viewer')
+        await form.getByLabel('Password', { exact: true }).fill(password)
+        await form.getByLabel('Confirm password').fill(password)
+        await form.getByRole('button', { name: 'Create account' }).click()
+        await form.getByText('Request accepted. Try signing in.').waitFor()
+      }
+      await form.getByLabel('Username').fill('bench_viewer')
+      await form.getByLabel('Password', { exact: true }).fill(password)
+      const loginMs = await measure(
+        form.getByRole('button', { name: 'Sign in', exact: true }),
+        '#account-key[title$="Synced"]',
+      )
+      await page.locator('.account').getByRole('button', { name: 'Sign out', exact: true }).click()
+      const logoutMs = await measure(
+        page.getByRole('dialog').getByRole('button', { name: 'Sign out', exact: true }),
+        '#account-key[title$="Guest"]',
+      )
+      samples.push({ openMs, loginMs, logoutMs })
+    }
+  } finally {
+    await page.close()
+  }
+  console.log(JSON.stringify({ accountUI: samples }))
+}
 await stack(async ({ query }) => {
   const browser = await chromium.launch({ args: ['--enable-precise-memory-info'] })
   try {
+    await accountUI(browser)
     const p = await browser.newPage()
     // Use the standalone dev entry as a same-origin harness, with no gallery listeners.
     await p.goto(origin + '/identity.html')

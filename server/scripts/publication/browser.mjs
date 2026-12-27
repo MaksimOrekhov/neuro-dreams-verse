@@ -51,56 +51,61 @@ const cache = (p) =>
 async function gallery(p, entry, shot) {
   const w = entry.works[0]
   const order = async (selector, expected) => {
-    const labels = entry.works.map((item) => item.theme + ' ' + item.title)
-    const tiles = p.locator(selector + ' button.tile')
+    const labels = entry.works.map((item) => item.id)
+    const tiles = p.locator(selector + ' article[data-work]')
     await expect
       .poll(async () =>
-        (
-          await tiles.evaluateAll((nodes) => nodes.map((el) => el.getAttribute('aria-label')))
-        ).filter((name) => labels.includes(name)),
+        (await tiles.evaluateAll((nodes) => nodes.map((el) => Number(el.dataset.work)))).filter(
+          (name) => labels.includes(name),
+        ),
       )
-      .toEqual(expected.map((item) => item.theme + ' ' + item.title))
+      .toEqual(expected.map((item) => item.id))
   }
   const byId = [...entry.works].sort((a, b) => a.id - b.id)
   await p.goto(origin + '/#/')
-  await p.locator('.feature h1').waitFor()
-  await p
-    .locator('.releases')
-    .getByRole('button', { name: 'Nature Blue Finch', exact: true })
-    .waitFor()
-  await order('.releases', byId.slice(0, 3))
+  await p.locator('.deck h1').waitFor()
+  const releases = '.further > section:first-child'
+  await p.locator(releases).getByRole('link', { name: 'Blue Finch', exact: true }).waitFor()
+  await order(
+    releases,
+    entry.release.members
+      .slice(0, 4)
+      .map((id) => entry.works.find((work) => work.id === id))
+      .filter(Boolean),
+  )
   await shot(p, 'home')
   await p.goto(origin + '/#/collections/' + entry.release.slug)
   await p.getByRole('heading', { name: entry.release.title }).waitFor()
   await p.locator('.related').waitFor()
-  await order('.library > .grid', entry.works)
+  await order('.within > .grid', entry.works)
   await shot(p, 'detail')
-  await button(p, 'Save collection').click()
+  await button(p, 'Save collection, ' + entry.release.title).click()
   await p.goto(origin + '/#/wallpapers?theme=nature&q=bird')
-  await button(p, 'Nature ' + w.title).waitFor()
+  await p.locator('#open-' + w.id).waitFor()
   await order('.grid', byId.reverse())
   await shot(p, 'wallpapers')
   await button(p, 'Save ' + w.title).click()
   await p.goto(origin + '/#/favorites')
-  await button(p, 'Nature ' + w.title).waitFor()
-  if (shots) await p.locator('.ndv-notice').waitFor({ state: 'hidden' })
+  await p.locator('#open-' + w.id).waitFor()
+  if (shots) await p.locator('.notice.show').waitFor({ state: 'hidden' })
   await shot(p, 'saved')
   await button(p, 'New folder').click()
-  await p.getByLabel('Folder name').fill('Garden')
+  await p.getByRole('dialog').getByRole('textbox').fill('Garden')
   await button(p, 'Create').click()
   await p.locator('.folders').getByText('Garden').waitFor()
-  await p.locator('.ndv-notice').filter({ hasText: 'Folder created' }).waitFor()
-  if (shots) await p.locator('.ndv-notice').waitFor({ state: 'hidden' })
+  await p.locator('.notice.show').filter({ hasText: 'Folder created' }).waitFor()
+  if (shots) await p.locator('.notice.show').waitFor({ state: 'hidden' })
   await p.goto(origin + '/#/wallpapers?art=' + w.slug)
-  await p.locator('dialog .primary:enabled').waitFor()
+  await p.locator('.editor [data-act=jpg]:enabled').waitFor()
   await shot(p, 'preview')
   for (const tall of [19.5, 20, 16, 18]) {
-    const b = button(p, '9:' + tall)
-    await b.click()
-    await expect(b).toHaveAttribute('aria-pressed', 'true')
+    await p.locator('[data-act=device]').click()
+    await p.locator('[data-act=device-ratios]').click()
+    await p.locator('[role=option][data-value="ratio-' + tall + '"]').click()
+    await expect(p.locator('.editor')).toHaveAttribute('data-device', 'ratio-' + tall)
   }
   for (const [locator, format] of [
-    [p.locator('dialog .primary'), 'jpg'],
+    [p.locator('.editor [data-act=jpg]'), 'jpg'],
     [p.getByText('Original WebP'), 'webp'],
   ]) {
     const done = p.waitForEvent('download')
@@ -111,7 +116,7 @@ async function gallery(p, entry, shot) {
       format === 'jpg' ? 65496 : 'WEBP',
     )
   }
-  await p.getByLabel('Close preview').click()
+  await p.getByLabel('Back from preview').click()
   await p.goto(origin + '/#/collections')
 }
 async function run(browser, name, size, iteration, data, root) {
@@ -142,7 +147,7 @@ async function run(browser, name, size, iteration, data, root) {
       const catalog = (tag) =>
         fetch(origin + '/api/v1/catalog', { headers: tag ? { 'If-None-Match': tag } : {} })
       await p.goto(origin + '/#/collections')
-      await p.locator('.cover').first().waitFor()
+      await p.locator('.exhibit').first().waitFor()
       const old = await catalog()
       const before = await old.json()
       const tag = old.headers.get('etag')
@@ -229,7 +234,7 @@ async function run(browser, name, size, iteration, data, root) {
         }
       await measure('visible', async () => {
         await refresh(p)
-        await p.locator('.cover strong').filter({ hasText: input.entry.release.title }).waitFor()
+        await p.locator('.exhibit h2').filter({ hasText: input.entry.release.title }).waitFor()
       })
       await expect.poll(() => cache(p)).toBe(result.revision)
       await shot(p, 'after')
@@ -242,7 +247,7 @@ async function run(browser, name, size, iteration, data, root) {
       await refresh(p)
       await expect.poll(() => cache(p)).toBe(withdrawn.revision)
       assert.deepEqual((await (await catalog()).json()).catalog, before.catalog)
-      await p.locator('.ndv-notice').waitFor({ state: 'hidden' })
+      await p.locator('.notice.show').waitFor({ state: 'hidden' })
       await shot(p, 'rollback')
       await measure('sweep', () => sweep())
       console.log(

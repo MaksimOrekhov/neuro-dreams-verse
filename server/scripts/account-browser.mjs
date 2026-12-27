@@ -8,12 +8,27 @@ const { chromium, firefox, webkit, expect } = fromApp('@playwright/test')
 const { default: AxeBuilder } = fromApp('@axe-core/playwright')
 const shots = process.env.NDV_ACCOUNT_SHOTS
 const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
+const heart = (p, id = 0) => p.locator('[data-save="' + id + '"]')
+const bookmark = (p) => p.locator('.collection .series button[aria-pressed]')
+const folders = (p) => p.locator('.parts').getByRole('link', { name: 'Folders', exact: true })
+async function openAccount(p) {
+  await p.locator('.viewer').click()
+  await p.locator('.account').waitFor()
+}
+async function leaveAccount(p) {
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.account')).toHaveCount(0)
+}
+async function keepAccount(p) {
+  await click(p, 'Keep account version')
+  await click(p.getByRole('dialog'), 'Discard')
+}
 const status = (p, name) =>
   expect(p.locator('.viewer')).toHaveAttribute('title', new RegExp(' · ' + name + '$'), {
     timeout: 15000,
   })
 const check = async (p) => {
-  const result = await new AxeBuilder({ page: p }).include('[role=dialog]').analyze()
+  const result = await new AxeBuilder({ page: p }).include('.profile').analyze()
   assert.deepEqual(
     result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
     [],
@@ -25,25 +40,32 @@ async function capture(p, label) {
   for (const [width, height] of [
     [320, 568],
     [320, 680],
+    [360, 800],
     [360, 640],
     [375, 667],
     [390, 844],
+    [393, 852],
+    [412, 915],
     [430, 932],
     [768, 1024],
+    [1024, 768],
+    [1366, 768],
     [1440, 900],
     [1920, 1080],
+    [2560, 1440],
+    [3440, 1440],
     [844, 390],
   ]) {
     await p.setViewportSize({ width, height })
     await p.evaluate(() => document.fonts.ready)
     await p.waitForTimeout(100)
     const overflow = await p.evaluate(() =>
-      [document.documentElement, ...document.querySelectorAll('[role=dialog]')].some(
+      [document.documentElement, ...document.querySelectorAll('.account,dialog[open]')].some(
         (el) => el.scrollWidth > el.clientWidth + 1,
       ),
     )
     assert.ok(!overflow, label + ' at ' + width)
-    if ([390, 1440].includes(width) && (await p.getByRole('dialog').count())) await check(p)
+    if ([390, 1440].includes(width) && (await p.locator('.account').count())) await check(p)
     if (shots)
       await p.screenshot({
         path: resolve(shots, label + '-' + width + '-' + height + '.png'),
@@ -52,8 +74,9 @@ async function capture(p, label) {
   }
   await p.setViewportSize(size)
 }
-async function login(p, username, password, register = false) {
-  await p.locator('.viewer').click()
+async function login(p, username, password, register = false, review = false) {
+  await status(p, 'Guest')
+  await openAccount(p)
   const form = p.locator('.account form')
   await form.waitFor()
   if (register) {
@@ -68,10 +91,16 @@ async function login(p, username, password, register = false) {
   await form.locator('input').nth(1).fill(password)
   await click(form, 'Sign in')
   await status(p, 'Synced')
+  if (!review) await leaveAccount(p)
 }
 const read = (p) => p.evaluate(async () => (await fetch('/api/v1/me/library')).json())
 const refresh = (p) => p.evaluate(() => window.dispatchEvent(new Event('focus')))
-const go = (p, path) => p.goto(origin + '/#/' + path)
+const go = async (p, path) => {
+  await p.goto(origin + '/#/' + path)
+  // Hash navigation can complete before the lazy route replaces the old page.
+  const page = path.startsWith('favorites') ? 'saved' : path.startsWith('collections/') ? 'collection' : 'gallery'
+  await p.locator('.world.on-' + page).waitFor()
+}
 const sync = async (p) => {
   const done = p.waitForResponse((r) => r.url().endsWith('/me/library'))
   await refresh(p)
@@ -117,17 +146,22 @@ async function exercise(engine, { start, stop }) {
     if (engine === chromium) await capture(p, label)
   }
   p.setDefaultTimeout(10000)
+  // Vite may still be pre-bundling Vue and the icon package on a cold CI runner.
+  p.setDefaultNavigationTimeout(60000)
   const errors = []
   p.on('pageerror', (err) => errors.push(err.message))
   try {
     await go(p, 'wallpapers')
     await status(p, 'Guest')
     await shot('guest')
-    await click(p, 'Collapse sidebar')
+    const desktop = p.viewportSize()
+    await p.setViewportSize({ width: 390, height: 844 })
+    await expect(p.locator('.viewer')).toBeInViewport()
     await shot('compact')
-    await click(p, 'Expand sidebar')
+    await p.setViewportSize(desktop)
     await p.locator('.viewer').focus()
     await p.keyboard.press('Enter')
+    await p.locator('.account form').waitFor()
     await check(p)
     await shot('signin')
     await click(p, 'Create account')
@@ -149,20 +183,25 @@ async function exercise(engine, { start, stop }) {
       await form.getByLabel('Username').fill('')
       await p.setViewportSize(size)
     }
-    await p.keyboard.press('Escape')
+    await leaveAccount(p)
     await expect(p.locator('.viewer')).toBeFocused()
-    await click(p, 'Save Moonveil')
+    await heart(p).click()
     await go(p, 'favorites')
     for (const name of ['Night', 'Recent']) {
       await click(p, 'New folder')
-      await p.getByLabel('Folder name').fill(name)
+      await p.getByRole('dialog').getByRole('textbox').fill(name)
       await click(p, 'Create')
     }
     await go(p, 'collections/winter-watch')
-    await click(p, 'Save collection')
-    await login(p, user, password, true)
+    await bookmark(p).click()
+    await login(p, user, password, true, true)
     await p.getByText('Merge libraries').waitFor()
     await shot('import')
+    await click(p, 'Decide later')
+    await expect(p.getByRole('button', { name: 'Merge libraries' })).toHaveCount(0)
+    assert.deepEqual((await read(p)).saved, [])
+    await click(p, 'Review guest library')
+    await p.getByText('Merge libraries').waitFor()
     assert.deepEqual((await read(p)).saved, [])
     const lost = Promise.withResolvers()
     await p.route(
@@ -190,7 +229,7 @@ async function exercise(engine, { start, stop }) {
     console.log(user, 'interrupted import passed')
     await go(p, 'favorites')
     await shot('signed')
-    await p.locator('.viewer').click()
+    await openAccount(p)
     await shot('menu')
     await p.locator('.account summary').click()
     await expect(p.locator('.account time')).toBeVisible()
@@ -198,7 +237,7 @@ async function exercise(engine, { start, stop }) {
     await p.locator('.account summary').click()
     await click(p, 'Account settings')
     await shot('settings')
-    await click(p, 'Review device library')
+    await click(p, 'Review guest library')
     await expect(
       p.getByText('This device library has already been merged.', { exact: false }).first(),
     ).toBeAttached()
@@ -207,35 +246,36 @@ async function exercise(engine, { start, stop }) {
     await click(p, 'Sign out')
     await shot('logout')
     await p.keyboard.press('Escape')
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    await leaveAccount(p)
     const peer = await browser.newPage()
     await go(peer, 'wallpapers')
     await login(peer, user, password)
-    await click(peer, 'Save Holly Archer')
+    await heart(peer, 10001).click()
     await expect.poll(async () => (await read(peer)).saved).toContain(10001)
     await sync(p)
-    await expect(p.getByRole('button', { name: 'Save Holly Archer', exact: true })).toBeVisible()
+    await expect(heart(p, 10001)).toBeVisible()
+    await expect(heart(p, 10001)).toHaveAttribute('aria-pressed', 'true')
+    await folders(p).click()
     // Two independent cookie jars synchronise a folder and its membership in both directions.
     await go(peer, 'favorites')
     await click(peer, 'Select')
-    await click(peer, 'Select Myth Holly Archer')
+    await click(peer, 'Select Holly Archer')
     await click(peer, 'Add to folder')
-    await peer.getByLabel('Folder name').fill('Winter')
-    await click(peer, 'Create')
+    await peer.getByRole('dialog').getByRole('textbox').fill('Winter')
+    await click(peer, 'Save artwork')
     await expect.poll(async () => (await read(peer)).folders.at(-1)?.ids).toEqual([10001])
     await sync(p)
     await expect(p.locator('.folders')).toContainText('Winter')
     await go(p, 'collections/winter-watch')
-    await click(p, 'Save collection')
+    await bookmark(p).click()
     await expect.poll(async () => (await read(p)).bookmarks).toEqual([])
     await sync(peer)
     await go(peer, 'collections/winter-watch')
-    await click(peer, 'Save collection')
+    await bookmark(peer).click()
     await expect.poll(async () => (await read(peer)).bookmarks).toEqual(['winter-watch'])
     await sync(p)
-    await expect(p.getByRole('button', { name: 'Save collection', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await expect(bookmark(p)).toHaveAttribute('aria-pressed', 'true')
     await go(peer, 'wallpapers')
     await go(p, 'wallpapers')
     const gate = Promise.withResolvers()
@@ -247,11 +287,11 @@ async function exercise(engine, { start, stop }) {
       },
       { times: 1 },
     )
-    await click(p, 'Save Moonveil')
+    await heart(p).click()
     await status(p, 'Syncing…')
-    await p.locator('.viewer').click()
+    await openAccount(p)
     await shot('syncing')
-    await p.keyboard.press('Escape')
+    await leaveAccount(p)
     await click(p, 'Undo')
     gate.resolve()
     await status(p, 'Synced')
@@ -260,34 +300,31 @@ async function exercise(engine, { start, stop }) {
     await sync(peer)
     await setOffline(true)
     await status(p, 'Offline')
-    await click(p, 'Save Moonveil')
-    await p.locator('.viewer').click()
+    await heart(p).click()
+    await openAccount(p)
     await p.getByText('1 pending change', { exact: true }).waitFor()
     await shot('offline')
-    await p.keyboard.press('Escape')
-    await click(peer, 'Save Moonveil')
+    await leaveAccount(p)
+    await heart(peer).click()
     await expect.poll(async () => (await read(peer)).saved).not.toContain(0)
     await setOffline(false)
     await status(p, 'Action required')
-    await p.locator('.viewer').click()
+    await openAccount(p)
     await click(p, 'Review changes')
     await shot('conflict')
-    await click(p, 'Keep account version')
+    await keepAccount(p)
     await status(p, 'Synced')
-    await p.keyboard.press('Escape')
+    await leaveAccount(p)
     // Undo an unsent change without an HTTP write.
     await setOffline(true)
     await status(p, 'Offline')
-    await click(p, 'Save Moonveil')
+    await heart(p).click()
     await click(p, 'Undo')
-    await expect(p.getByRole('button', { name: 'Save Moonveil', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    await expect(heart(p)).toHaveAttribute('aria-pressed', 'false')
     await setOffline(false)
     await sync(p)
     await stop()
-    await click(p, 'Save Moonveil')
+    await heart(p).click()
     await expect(p.locator('.viewer')).toHaveAttribute('title', /Offline|Sync failed/)
     await p.reload()
     await expect(p.locator('.viewer')).toHaveAttribute(
@@ -299,17 +336,20 @@ async function exercise(engine, { start, stop }) {
     await status(p, 'Synced')
     await expect.poll(async () => (await read(p)).saved).toContain(0)
     console.log(user, 'two devices, conflict, offline reload and restart passed')
-    await p.locator('.viewer').click()
+    await openAccount(p)
     await click(p, 'Account settings')
     await click(p, 'Sign out everywhere')
     await shot('everywhere')
-    await p.locator('.account .primary').click()
+    await click(p.getByRole('dialog'), 'Sign out everywhere')
     await status(p, 'Guest')
     await refresh(peer)
     await status(peer, 'Session expired')
+    await openAccount(peer)
+    await expect(peer.getByRole('heading', { name: 'Session expired' })).toBeVisible()
+    await expect(peer.locator('.account form')).toBeVisible()
     assert.deepEqual(errors, [])
   } catch (e) {
-    console.log(engine.name(), errors, (await p.locator('body').innerText()).slice(-700))
+    console.log(engine.name(), p.url(), errors, (await p.locator('body').innerText()).slice(-700))
     throw e
   } finally {
     await browser.close()
@@ -333,18 +373,20 @@ async function isolation() {
     await go(other, 'favorites')
     await status(other, 'Synced')
     await p.route('**/library/operations', (route) => route.abort())
-    await click(p, 'Save Moonveil')
+    await heart(p).click()
     await status(p, 'Offline')
-    await other.locator('.viewer').click()
+    await openAccount(other)
     await other.getByText('1 pending change', { exact: true }).waitFor()
     await click(other, 'Sign out')
     if (shots) await capture(other, 'pending')
-    await click(other.locator('.account'), 'Sign out and keep changes')
+    await other.route('**/library/operations', (route) => route.abort())
+    await click(other.getByRole('dialog'), 'Sync first')
+    await expect(other.getByRole('dialog')).toHaveCount(0)
+    await other.getByText('1 pending change', { exact: true }).waitFor()
+    await click(other, 'Sign out')
+    await click(other.getByRole('dialog'), 'Sign out and keep changes')
     await status(p, 'Session expired')
-    await expect(p.getByRole('button', { name: 'Save Moonveil', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    await expect(heart(p)).toHaveAttribute('aria-pressed', 'false')
     await login(other, 'clean_bob', password, true)
     await status(p, 'Synced')
     assert.deepEqual((await read(p)).saved, [])
@@ -354,35 +396,36 @@ async function isolation() {
     p = await context.newPage()
     await go(p, 'wallpapers')
     await status(p, 'Synced')
-    await p.locator('.viewer').click()
+    await openAccount(p)
     await click(p, 'Sign out')
-    await click(p.locator('.account'), 'Sign out')
+    await click(p.getByRole('dialog'), 'Sign out')
     await status(p, 'Guest')
     await login(p, 'queued_alice', password)
     assert.deepEqual((await read(p)).saved, [0])
     const peer = await context.newPage()
-    await go(peer, 'favorites')
+    await go(peer, 'favorites?view=folders')
     await status(peer, 'Synced')
     await go(p, 'favorites')
     await click(p, 'New folder')
-    await p.getByLabel('Folder name').fill('Light')
+    await p.getByRole('dialog').getByRole('textbox').fill('Light')
     await click(p, 'Create')
     await status(p, 'Synced')
     await expect(peer.locator('.folders')).toContainText('Light')
     await peer.locator('.folders').getByText('Light').click()
+    await p.locator('.folders').getByText('Light').click()
     await click(p, 'Rename')
-    await p.getByLabel('New folder name').fill('New light')
-    await click(p.locator('form:visible').last(), 'Save')
-    await expect(peer.locator('.folders')).toContainText('New light')
+    await p.getByRole('dialog').getByRole('textbox').fill('New light')
+    await click(p.getByRole('dialog'), 'Rename')
+    await expect(peer.getByRole('heading', { name: 'New light' })).toBeVisible()
     const phone = await context.browser().newPage()
-    await go(phone, 'favorites')
+    await go(phone, 'favorites?view=folders')
     await login(phone, 'queued_alice', password)
     await phone.locator('.folders').getByText('New light').click()
     await peer.close()
     const rename = async (page, value) => {
       await click(page, 'Rename')
-      await page.getByLabel('New folder name').fill(value)
-      await click(page.locator('.panel'), 'Save')
+      await page.getByRole('dialog').getByRole('textbox').fill(value)
+      await click(page.getByRole('dialog'), 'Rename')
     }
     await context.setOffline(true)
     await status(p, 'Offline')
@@ -391,22 +434,23 @@ async function isolation() {
     await expect.poll(async () => (await read(phone)).folders[0]?.name).toBe('Mobile')
     await context.setOffline(false)
     await status(p, 'Action required')
-    await p.locator('.viewer').click()
+    await openAccount(p)
     await click(p, 'Review changes')
-    await click(p, 'Keep account version')
+    await keepAccount(p)
     await status(p, 'Synced')
-    await p.keyboard.press('Escape')
-    await expect(p.locator('.folders')).toContainText('Mobile')
+    await leaveAccount(p)
+    await expect(p.getByRole('heading', { name: 'Mobile' })).toBeVisible()
     await context.setOffline(true)
     await status(p, 'Offline')
     await rename(p, 'Offline')
-    await click(phone, 'Delete folder and keep favorites')
+    await click(phone, 'Delete folder')
+    await click(phone.getByRole('dialog'), 'Delete')
     await expect.poll(async () => (await read(phone)).folders.length).toBe(0)
     await context.setOffline(false)
     await status(p, 'Action required')
-    await p.locator('.viewer').click()
+    await openAccount(p)
     await click(p, 'Review changes')
-    await click(p, 'Keep account version')
+    await keepAccount(p)
     await status(p, 'Synced')
     assert.deepEqual((await read(p)).folders, [])
     await phone.close()
@@ -471,7 +515,7 @@ async function storage() {
       await go(tab, 'wallpapers')
       await status(tab, mode === 'local' ? 'Synced' : 'Sync failed')
       if (mode !== 'local') {
-        await click(tab, 'Save Moonveil')
+        await heart(tab).click()
         assert.deepEqual((await read(tab)).saved, [])
       }
       await tab.close()

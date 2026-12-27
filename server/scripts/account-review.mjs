@@ -6,6 +6,14 @@ import { resolve } from 'node:path'
 const { chromium, expect } = fromApp('@playwright/test')
 const shots = process.env.NDV_ACCOUNT_SHOTS
 const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
+async function openAccount(p) {
+  await p.locator('.viewer').click()
+  await p.locator('.account').waitFor()
+}
+async function leaveAccount(p) {
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.account')).toHaveCount(0)
+}
 const status = (p, name) =>
   expect(p.locator('.viewer')).toHaveAttribute('title', new RegExp(' · ' + name + '$'), {
     timeout: 10000,
@@ -145,9 +153,9 @@ async function matrix(p, query) {
   const failed = await read(p)
   assert.deepEqual(failed.cache.saved, [])
   assert.equal(failed.log.queue[0].operationId, requests[0].operationId)
-  await p.locator('.viewer').click()
+  await openAccount(p)
   await shot(p, 'storage-error')
-  await p.keyboard.press('Escape')
+  await leaveAccount(p)
   await p.evaluate(
     async (revision) => {
       const res = await fetch('/api/v1/me/library/operations', {
@@ -259,7 +267,7 @@ async function matrix(p, query) {
   assert.deepEqual((await read(p)).data.saved, [])
 }
 async function rejection(q) {
-  await q.keyboard.press('Escape')
+  await leaveAccount(q)
   await q.unroute(ops)
   const folderId = randomUUID()
   const create = { type: 'createFolder', name: 'Night', folderId }
@@ -287,10 +295,14 @@ async function rejection(q) {
   const other = await q.context().newPage()
   await other.goto(origin + '/#/favorites')
   await status(other, 'Action required')
-  await other.locator('.viewer').click()
+  await openAccount(other)
   await click(other, 'Review changes')
   await shot(other, 'dependencies')
   await click(other, 'Discard 3 changes')
+  await click(other.getByRole('dialog'), 'Cancel')
+  await status(other, 'Action required')
+  await click(other, 'Discard 3 changes')
+  await click(other.getByRole('dialog'), 'Discard')
   await status(other, 'Synced')
   await status(q, 'Synced')
   const { data } = await read(q)
@@ -305,7 +317,7 @@ async function rejection(q) {
   await submit(q, { type: 'bookmark', releaseId: 'winter-watch' }, create, add, rename)
   await status(q, 'Action required')
   const old = (await read(q)).log.queue[0]
-  await q.locator('.viewer').click()
+  await openAccount(q)
   await click(q, 'Review changes')
   await q.getByLabel('New folder name').fill('Evening')
   const retry = q.waitForRequest((r) => r.url().endsWith('/operations'))
@@ -313,7 +325,7 @@ async function rejection(q) {
   assert.notEqual((await retry).postDataJSON().operationId, old.operationId)
   await status(q, 'Synced')
   assert.deepEqual((await read(q)).data.folders, [{ id: folderId, name: 'Morning', ids: [10001] }])
-  await q.keyboard.press('Escape')
+  await leaveAccount(q)
   await q.route(ops, reject, { times: 2 })
   await q.evaluate(
     () =>
@@ -351,7 +363,7 @@ await stack(async ({ query }) => {
     }
     const p = await page()
     await login(p, 'review_cache')
-    await click(p, 'Save Moonveil')
+    await p.locator('[data-save="0"]').click()
     await status(p, 'Synced')
     const first = await read(p)
     const api = await p.evaluate(async () => (await fetch('/api/v1/me/library')).json())
@@ -368,10 +380,10 @@ await stack(async ({ query }) => {
     )
     const q = await page()
     await q.setViewportSize({ width: 320, height: 568 })
-    await q.locator('.viewer').click()
+    await openAccount(q)
     await click(q, 'Create account')
     await shot(q, 'register-320-568')
-    await q.keyboard.press('Escape')
+    await leaveAccount(q)
     await q.setViewportSize({ width: 390, height: 844 })
     await login(q, 'review_queue')
     const posted = []
@@ -400,7 +412,7 @@ await stack(async ({ query }) => {
         state: blocked[0]?.state,
       }),
     )
-    await q.locator('.viewer').click()
+    await openAccount(q)
     await shot(q, 'failed')
     if (blocked[0]?.reason) await click(q, 'Review changes')
     await shot(q, 'resolution')
@@ -411,12 +423,13 @@ await stack(async ({ query }) => {
     assert.equal(posted.length, 1)
     assert.equal(blocked[0].state, 'blocked')
     await click(q, 'Discard change')
+    await click(q.getByRole('dialog'), 'Discard')
     await status(q, 'Synced')
     assert.deepEqual((await read(q)).data.saved, [10001])
     await rejection(q)
     await matrix(p, query)
     const x = await page()
-    await x.locator('.viewer').click()
+    await openAccount(x)
     await x.getByLabel('Username').fill('a'.repeat(32))
     await x.locator('.account input').last().fill(password)
     await click(x, 'Show password')
@@ -436,11 +449,11 @@ await stack(async ({ query }) => {
     gate.resolve()
     await x.locator('.account').getByText('Invalid credentials').waitFor()
     await shot(x, 'invalid')
-    await x.keyboard.press('Escape')
+    await leaveAccount(x)
     await login(x, 'a'.repeat(32))
-    await x.locator('.viewer').click()
+    await openAccount(x)
     await shot(x, 'long-name')
-    await x.keyboard.press('Escape')
+    await leaveAccount(x)
     await x.evaluate(() => {
       const original = window.fetch
       window.fetch = (...args) => {
