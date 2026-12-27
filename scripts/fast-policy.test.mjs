@@ -7,6 +7,39 @@ import { gate, workflows } from "./deploy-gate.mjs";
 const tip = "a".repeat(40);
 const base = "b".repeat(40);
 const event = { before: base, after: tip, ref: "refs/heads/main" };
+
+test("recovery follows only backend classification, with independent lab and manual entry points", () => {
+  const backend = workflow("backend");
+  const recovery = workflow("continuity");
+  const bench = workflow("continuity-benchmark");
+  assert.equal(
+    backend.match(/uses: .\/\.github\/workflows\/continuity\.yml/g)?.length,
+    1,
+  );
+  const caller = backend
+    .split("\n  full-continuity:\n")[1]
+    .split("\n\n")[0]
+    .replace(/\s+/g, " ")
+    .trim();
+  assert.equal(
+    caller,
+    "needs: backend if: >- !cancelled() && (needs.backend.result != 'success' || needs.backend.outputs.mode != 'fast' || github.event_name == 'workflow_dispatch') uses: ./.github/workflows/continuity.yml",
+  );
+  assert.match(
+    backend,
+    /mode: \$\{\{ steps\.classify\.outputs\.mode \}\}[\s\S]*id: classify\s+working-directory: app\s+run: node --experimental-strip-types scripts\/fast-classify.mjs/,
+  );
+  assert.doesNotMatch(recovery, /pull_request|paths-ignore|fast-classify/);
+  assert.match(recovery, /workflow_call:[\s\S]*workflow_dispatch:/);
+  assert.match(recovery, /npm run continuity:test/);
+  for (const lab of [recovery, bench]) {
+    assert.match(lab, /push:\s+branches: \[feature\/ndv-045-backup-monitoring/);
+    assert.doesNotMatch(lab, /branches:.*\bmain\b|pull_request/);
+    assert.match(lab, /workflow_dispatch:/);
+  }
+  assert.doesNotMatch(bench, /workflow_call:/);
+  assert.doesNotMatch(backend, /uses: .*continuity-benchmark/);
+});
 const workflow = (name) =>
   readFileSync(
     new URL("../.github/workflows/" + name + ".yml", import.meta.url),
