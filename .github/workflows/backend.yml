@@ -2,22 +2,6 @@ name: Backend contract and PostgreSQL
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'scripts/deploy*'
-      - 'production/deploy*'
-      - '.github/workflows/deployment.yml'
-      - '.github/workflows/vps.yml'
-      - 'server/**'
-      - 'compose.edge.yaml'
-      - 'production/Caddyfile'
-      - 'production.Dockerfile*'
-      - 'app/src/**'
-      - 'app/vite.config.ts'
-      - 'app/public/**'
-      - 'app/scripts/**'
-      - 'app/package*.json'
-      - 'app/.prettierrc.json'
-      - '.github/workflows/backend.yml'
   push:
     branches: [main]
   workflow_dispatch:
@@ -26,7 +10,99 @@ permissions:
   contents: read
 
 jobs:
+  # Never dispatch quality.yml directly. Studio reads its latest run on main.
+  manual-gallery:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/quality.yml
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      mode: ${{ steps.classify.outputs.mode }}
+      standalone: ${{ steps.policy.outputs.standalone }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            server/package-lock.json
+      - id: policy
+        run: node scripts/fast-policy.mjs
+      - run: npm ci --prefix app --ignore-scripts --no-fund --no-audit
+      - id: classify
+        working-directory: app
+        run: node --experimental-strip-types scripts/fast-classify.mjs
+      - run: npm ci --prefix server --ignore-scripts --no-fund --no-audit
+      - name: Validate backend import and production projection
+        working-directory: server
+        run: node --import tsx scripts/fast-contract.mjs
+      - name: Report executed checks
+        env:
+          MODE: ${{ steps.classify.outputs.mode }}
+          REASON: ${{ steps.classify.outputs.reason }}
+        run: |
+          echo "Catalog contract passed ($MODE, $REASON)." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$MODE" == fast ]]; then
+            echo "PostgreSQL and infrastructure regression suites skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  full-acceptance:
+    needs: backend
+    if: >-
+      !cancelled() && needs.backend.outputs.mode != 'fast' &&
+      needs.backend.outputs.standalone != 'true'
+    uses: ./.github/workflows/acceptance.yml
+
+  full-local-stack:
+    needs: backend
+    if: >-
+      !cancelled() && needs.backend.outputs.mode != 'fast' &&
+      needs.backend.outputs.standalone != 'true'
+    uses: ./.github/workflows/local-stack.yml
+
+  full-deployment:
+    needs: backend
+    if: >-
+      !cancelled() && needs.backend.outputs.mode != 'fast' &&
+      needs.backend.outputs.standalone != 'true'
+    uses: ./.github/workflows/deployment.yml
+
+  full-production:
+    needs: backend
+    if: >-
+      !cancelled() && needs.backend.outputs.mode != 'fast' &&
+      needs.backend.outputs.standalone != 'true'
+    uses: ./.github/workflows/production.yml
+
+  full-edge:
+    needs: backend
+    if: >-
+      !cancelled() && needs.backend.outputs.mode != 'fast' &&
+      needs.backend.outputs.standalone != 'true'
+    uses: ./.github/workflows/edge.yml
+
+  full-catalog-migration:
+    needs: backend
+    if: >-
+      !cancelled() && needs.backend.outputs.mode != 'fast' &&
+      github.event_name != 'push'
+    uses: ./.github/workflows/catalog-migration.yml
+
   synthetic-windows:
+    needs: backend
+    if: "!cancelled() && needs.backend.outputs.mode != 'fast'"
     runs-on: windows-2025
     timeout-minutes: 10
     outputs:
@@ -119,7 +195,9 @@ jobs:
           NDV_MEDIA_ROOT: ${{ runner.temp }}/test-media
         run: node --import tsx scripts/backup/cross-os.mjs
 
-  backend:
+  postgres-regression:
+    needs: backend
+    if: "!cancelled() && needs.backend.outputs.mode != 'fast'"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:

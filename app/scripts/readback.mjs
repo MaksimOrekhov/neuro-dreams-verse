@@ -4,6 +4,7 @@ import { isDeepStrictEqual as same } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { receipt } from './receipt.ts'
+import { collectionPath, wallpaperPath } from '../src/publicLinks.ts'
 import { publicEditions } from '../src/content/publicCatalog.ts'
 import history from '../src/content/published.json' with { type: 'json' }
 const entries = publicEditions(history)
@@ -22,13 +23,14 @@ export async function verifyLive(expected, url, request = fetch, attempts = 6, p
       const marker = await (await get('revision.json?rev=' + expected.revision)).json()
       if (marker.revision === expected.revision) {
         if (!same(marker, expected)) return 'mismatch'
-        const html = await (await get('./')).text()
-        if (!html.includes('id="app"') || !html.includes('content="' + expected.revision + '"'))
-          throw Error('Missing app')
-        for (const r of expected.releases) {
-          for (const path of r.links)
-            if (!(await (await get(path)).text()).includes('id="app"')) throw Error('Missing shell')
-          const asset = r.assets.find((a) => a.url.endsWith('-download.webp'))
+        const checkPage = async (path) => {
+          const html = await (await get(path)).text()
+          if (path !== './' && !html.includes('data-path="' + path.slice(0, -10) + '"'))
+            throw Error('Wrong static page')
+          if (!html.includes('id="app"') || !html.includes('content="' + expected.revision + '"'))
+            throw Error('Missing or stale app')
+        }
+        const checkAsset = async (asset) => {
           const bytes = Buffer.from(await (await get(asset.url)).arrayBuffer())
           if (
             bytes.length !== asset.bytes ||
@@ -36,6 +38,25 @@ export async function verifyLive(expected, url, request = fetch, attempts = 6, p
           )
             throw Error('Asset mismatch')
         }
+        await checkPage('./')
+        // Hash fragments resolve to the same shell over HTTP. Check the real
+        // canonical documents and retain verifyRoutes for the client router.
+        const checks = []
+        for (const r of expected.releases) {
+          for (const link of r.links) {
+            const path = link.startsWith('#/collections/')
+              ? collectionPath(link.slice('#/collections/'.length))
+              : wallpaperPath(new URL(link.slice(1), url).searchParams.get('art'))
+            checks.push(() => checkPage(path + 'index.html'))
+          }
+          const assets =
+            r === expected.releases.at(-1)
+              ? r.assets
+              : [r.assets.find((a) => a.url.endsWith('-download.webp'))]
+          for (const asset of assets) checks.push(() => checkAsset(asset))
+        }
+        for (let i = 0; i < checks.length; i += 4)
+          await Promise.all(checks.slice(i, i + 4).map((check) => check()))
         return 'verified'
       }
       if (attempt === attempts - 1) return 'timeout'
@@ -115,5 +136,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const expected = { revision, releases: entries.map((e) => receipt(e, 'public')) }
   const state = await deployment(expected, process.argv[2], current, checkPages)
   console.log(JSON.stringify({ state, ...expected }))
-  if (state !== 'verified' && state !== 'superseded') process.exitCode = 1
+  if (state !== 'verified') process.exitCode = 1
 }

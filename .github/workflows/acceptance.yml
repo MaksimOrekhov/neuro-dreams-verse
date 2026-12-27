@@ -1,25 +1,11 @@
 name: Docker acceptance
 on:
-  pull_request:
-    paths:
-      - 'scripts/deploy*'
-      - 'production/deploy*'
-      - '.github/workflows/deployment.yml'
-      - '.github/workflows/vps.yml'
-      - 'app/**'
-      - 'server/**'
-      - 'scripts/acceptance*'
-      - 'docs/backend/acceptance*'
-      - 'acceptance.Dockerfile*'
-      - 'compose.acceptance.yaml'
-      - 'compose.edge.yaml'
-      - 'compose.compat.yaml'
-      - 'production/Caddyfile'
-      - 'production.Dockerfile*'
-      - 'scripts/edge*'
-      - '.github/workflows/acceptance.yml'
+  workflow_call:
   push:
     branches: [main, feature/ndv-037-docker-acceptance]
+    paths-ignore:
+      - 'app/src/content/published.json'
+      - 'app/public/releases/**'
   workflow_dispatch:
 permissions:
   contents: read

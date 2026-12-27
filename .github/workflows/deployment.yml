@@ -1,14 +1,16 @@
 name: Deployment verification
 on:
-  pull_request:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore:
+      - 'app/src/content/published.json'
+      - 'app/public/releases/**'
 permissions:
   contents: read
 concurrency:
-  group: deployment-verification-${{ github.event.pull_request.number || github.sha }}
+  group: deployment-verification-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   package:

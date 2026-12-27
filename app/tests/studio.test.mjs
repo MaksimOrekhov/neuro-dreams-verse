@@ -138,7 +138,10 @@ test('read-back retries stale markers and distinguishes corrupt bytes, timeout a
   const read = async (url) => {
     if (url.pathname === '/revision.json')
       return Response.json(++calls > 1 ? expected : { revision: 'old' })
-    if (url.pathname === '/') return new Response('<meta content="abc"><div id="app">')
+    if (url.pathname === '/' || url.pathname.endsWith('/index.html'))
+      return new Response(
+        '<meta content="abc"><div id="app" data-path="' + url.pathname.slice(1, -10) + '">',
+      )
     return new Response(await readFile(join('public', url.pathname)))
   }
   assert.equal(await verifyLive(expected, site, read, 2, 1), 'verified')
@@ -156,4 +159,21 @@ test('read-back retries stale markers and distinguishes corrupt bytes, timeout a
     'unreachable',
   )
   assert.equal(await deployment(expected, site, () => 'new'), 'superseded')
+  let current = 'abc'
+  assert.equal(
+    await deployment(
+      expected,
+      site,
+      () => current,
+      async () => {
+        current = 'new'
+        return 'verified'
+      },
+    ),
+    'superseded',
+  )
+  for (const suffix of ['/index.html', '-preview.webp', '-thumb.webp']) {
+    const stale = (url) => (url.pathname.endsWith(suffix) ? new Response('stale') : read(url))
+    assert.equal(await verifyLive(expected, site, stale, 1), 'unreachable')
+  }
 })

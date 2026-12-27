@@ -1,0 +1,40 @@
+name: Isolated content replay
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/scripts/fast-*.mjs'
+      - '.github/workflows/content-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --prefix app --no-audit --no-fund
+      - working-directory: app
+        run: npm exec -- playwright install --only-shell chromium
+      - name: Replay two editions on loopback with isolated Git indexes
+        working-directory: app
+        run: node --experimental-strip-types scripts/fast-replay.mjs --trial ${{ matrix.trial }} --out "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: replay-${{ matrix.trial }}
+          path: ${{ runner.temp }}/fast-replay-${{ matrix.trial }}.csv
+          if-no-files-found: error
+          retention-days: 14
