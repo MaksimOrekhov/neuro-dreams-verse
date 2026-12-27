@@ -34,6 +34,10 @@
 !app/src/content/published.json
 !app/public/*.webp
 !app/public/logo.svg
+!app/public/seal.svg
+!app/public/brand/*.svg
+!app/public/brand/apple-touch-icon.png
+!app/public/devices.json
 !app/public/notices.txt
 !app/public/media/*.webp
 !app/public/releases/**/*.webp

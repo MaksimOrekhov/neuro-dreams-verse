@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
-  copyFile,
   mkdir,
   mkdtemp,
   readFile,
@@ -58,10 +57,17 @@ const parent = await realpath(tmpdir())
 const now = () => performance.now()
 const round = (ms) => Number(ms.toFixed(2))
 
+// #85 and #87 predate the new HTML and navigation. Run the exact NDV-046A
+// checks for those two trees only. Current releases use the R2 checks in this
+// checkout. Both historical Vite builds also need the Embla devDependencies.
+function replayVerifier(name) {
+  const verifier = 'af8a28d610f45e4bc478c00fa617c4f2e83d31d7'
+  return git('.', 'show', verifier + ':app/scripts/' + name) + '\n'
+}
+
 async function readback(app, dir, expected, stale) {
-  // Use today's verifier with the historical checkout's catalog and receipts.
   const reader = join(app, 'scripts/current-readback.mjs')
-  await copyFile('scripts/readback.mjs', reader)
+  await writeFile(reader, replayVerifier('readback.mjs'))
   const { verifyLive, verifyRoutes } = await import(pathToFileURL(reader).href)
   const files = new Map()
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
@@ -208,7 +214,7 @@ async function replay(number, tip) {
         node('--experimental-strip-types', '../scripts/acceptance-pages.mjs'),
       )
       const script = join(app, 'scripts/fast-verify.mjs')
-      await copyFile('scripts/fast-verify.mjs', script)
+      await writeFile(script, replayVerifier('fast-verify.mjs'))
       const evidence = JSON.parse(
         await tick(name + '_verify', () =>
           node(

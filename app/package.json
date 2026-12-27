@@ -35,6 +35,8 @@
     "@playwright/test": "1.66.1",
     "@types/node": "22.20.8",
     "@vitejs/plugin-vue": "6.1.2",
+    "embla-carousel-fade": "8.6.0",
+    "embla-carousel-vue": "8.6.0",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-vue": "10.14.0",
