@@ -1,0 +1,75 @@
+name: Backup load and soak
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/ndv-045-backup-monitoring]
+    paths:
+      - '.github/workflows/continuity-benchmark.yml'
+      - 'server/scripts/continuity/benchmark.mjs'
+      - 'server/scripts/continuity/driver.mjs'
+permissions:
+  contents: read
+jobs:
+  trials:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [matrix, soak, scale]
+    timeout-minutes: 55
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - name: Install test dependencies and export approved history
+        run: |
+          npm ci --prefix app --no-audit --ignore-scripts
+          npm ci --prefix server --no-audit --ignore-scripts
+          npm --prefix server run migration:export -- --out="$RUNNER_TEMP/input"
+          chmod 755 "$RUNNER_TEMP/input"
+          chmod 644 "$RUNNER_TEMP/input/history.json"
+          docker build -t ndv-trial - <<'EOF'
+          FROM postgres:17-bookworm
+          RUN apt-get update && apt-get install -y --no-install-recommends age rclone
+          USER postgres
+          ENTRYPOINT []
+          EOF
+      - name: Offline application and independent driver with mock storage
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          mounts=(-v "$PWD/app:/repo/app:ro" -v "$PWD/server:/repo/server:ro" -v "$PWD/scripts:/repo/scripts:ro"
+            -v "$RUNNER_TEMP/input:/input:ro" -v "$(command -v node):/usr/local/bin/node:ro" -w /repo/server)
+          docker run -d --name subject --network none --cpus=2 --memory=4g --memory-swap=4g "${mounts[@]}" ndv-trial sleep infinity
+          docker run -d --name client --network container:subject "${mounts[@]}" ndv-trial node scripts/continuity/driver.mjs
+          trap 'docker logs client; docker rm -f client subject' EXIT
+          docker exec -e MODE="$MODE" subject bash -ec '
+            export PGDATABASE=ndv_test PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres
+            export PGPASSWORD=fixture NDV_MEDIA_ROOT=/tmp/media NDV_DB_VOLUME=/tmp/db
+            mkdir /tmp/media
+            initdb -D /tmp/db --locale=C -E UTF8 --auth=trust
+            pg_ctl -D /tmp/db -l /tmp/db.log -w start
+            createdb ndv_test
+            node --max-old-space-size=2304 --import tsx scripts/continuity/benchmark.mjs "$MODE"
+          ' | tee "$RUNNER_TEMP/results"
+          sed -nE 's/^(RUN|SCALE) //p' "$RUNNER_TEMP/results" > "$MODE.csv"
+          case "$MODE" in
+            matrix) test "$(wc -l < matrix.csv)" = 85 ;;
+            scale) test "$(wc -l < scale.csv)" = 6 ;;
+            soak) test "$(wc -l < soak.csv)" = 31
+              sed -n 's/^PROOF //p' "$RUNNER_TEMP/results" > proof.json
+              jq -e '.alerts == 2 and .verified >= 5' proof.json ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backup-${{ matrix.mode }}
+          path: |
+            ${{ matrix.mode }}.csv
+            proof.json
+          retention-days: 14
+          if-no-files-found: error
