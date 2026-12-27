@@ -3,6 +3,10 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'scripts/deploy*'
+      - 'production/deploy*'
+      - '.github/workflows/deployment.yml'
+      - '.github/workflows/vps.yml'
       - 'server/**'
       - 'compose.edge.yaml'
       - 'production/Caddyfile'
@@ -14,6 +18,8 @@ on:
       - 'app/package*.json'
       - 'app/.prettierrc.json'
       - '.github/workflows/backend.yml'
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

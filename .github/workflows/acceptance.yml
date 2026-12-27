@@ -2,6 +2,10 @@ name: Docker acceptance
 on:
   pull_request:
     paths:
+      - 'scripts/deploy*'
+      - 'production/deploy*'
+      - '.github/workflows/deployment.yml'
+      - '.github/workflows/vps.yml'
       - 'app/**'
       - 'server/**'
       - 'scripts/acceptance*'
@@ -15,14 +19,7 @@ on:
       - 'scripts/edge*'
       - '.github/workflows/acceptance.yml'
   push:
-    branches: [feature/ndv-037-docker-acceptance]
-    paths:
-      - 'server/src/**'
-      - 'server/scripts/acceptance/**'
-      - 'scripts/acceptance*.mjs'
-      - 'compose.acceptance.yaml'
-      - 'acceptance.Dockerfile*'
-      - '.github/workflows/acceptance.yml'
+    branches: [main, feature/ndv-037-docker-acceptance]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: ${{ fromJSON(github.event_name != 'pull_request' && '["1x1","1x2","2x2","2x4","soak","soak2"]' || '["check"]') }}
+        profile: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main')) && '["1x1","1x2","2x2","2x4","soak","soak2"]' || '["check"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,7 +40,7 @@ jobs:
           node-version: '22.22.0'
       - run: node scripts/acceptance.mjs ${{ matrix.profile }}
   functional:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

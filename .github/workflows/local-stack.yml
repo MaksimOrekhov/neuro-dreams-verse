@@ -12,6 +12,8 @@ on:
       - 'app/vite.config.ts'
       - 'app/package*.json'
       - '.github/workflows/local-stack.yml'
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -16,7 +16,7 @@ export function client(opts) {
       body = "",
       agent = false,
       measure = false,
-      keep = false,
+      keep = false,limit=4*1024*1024,timeout=15000,
       onSocket,
     } = {},
   ) =>
@@ -29,7 +29,7 @@ export function client(opts) {
         path,
         agent,
         headers: { Host: name, ...headers },
-        timeout: 15000,
+        timeout,
       };
       if (secure)
         Object.assign(socketOptions, { servername: name, ca: opts.ca });
@@ -45,7 +45,7 @@ export function client(opts) {
         res.on("data", (chunk) => {
           bytes += chunk.length;
           hash?.update(chunk);
-          if (keep && bytes < 4 * 1024 * 1024) chunks.push(chunk);
+          if(keep&&bytes<=limit) chunks.push(chunk);
         });
         res.on("error", reject);
         res.on("end", () =>
@@ -75,7 +75,7 @@ export function client(opts) {
           });
       });
       req.on("error", reject);
-      req.setTimeout(15000, () => req.destroy(Error("Request timeout")));
+      req.setTimeout(timeout, () => req.destroy(Error("Request timeout")));
       req.end(body);
     });
 }

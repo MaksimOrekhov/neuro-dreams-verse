@@ -1,0 +1,82 @@
+name: VPS deployment
+on:
+  workflow_run:
+    workflows: [Deployment verification]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [dry-run, prepare, deploy, rollback, status]
+        default: dry-run
+        required: true
+      target:
+        description: Full SHA to deploy or restore
+        type: string
+      expected:
+        description: Active SHA from status
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ndv-vps-production
+  cancel-in-progress: false
+env:
+  MODE: ${{ inputs.mode || (vars.NDV_AUTO_DEPLOY == 'true' && 'deploy' || 'dry-run') }}
+  TARGET: ${{ inputs.target || ((inputs.mode == 'deploy' || inputs.mode == 'rollback') && 'missing' || github.event.workflow_run.head_sha || github.sha) }}
+  EXPECTED: ${{ inputs.expected || (github.event_name == 'workflow_run' && 'auto' || '') }}
+jobs:
+  verify:
+    if: >-
+      github.repository == 'MaksimOrekhov/neuro-dreams-verse' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.22.0'
+      - name: Gate exact push and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/deploy-gate.mjs --gate
+  operate:
+    needs: verify
+    if: >-
+      vars.NDV_VPS_ENABLED == 'true' &&
+      (inputs.mode == 'status' || inputs.mode == 'rollback' || inputs.mode == 'deploy' ||
+      (github.event_name == 'workflow_run' && vars.NDV_AUTO_DEPLOY == 'true'))
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.22.0'
+      - name: Recheck after approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/deploy-gate.mjs --gate
+      - name: Request restricted operation
+        env:
+          VPS_HOST: ${{ vars.NDV_SSH_HOST }}
+          VPS_PIN: ${{ vars.NDV_SSH_HOST_KEY }}
+          VPS_KEY: ${{ secrets.NDV_SSH_KEY }}
+        run: bash production/deploy-client.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: operation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: operation.json
+          if-no-files-found: ignore
+          retention-days: 14
