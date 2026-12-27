@@ -17,6 +17,7 @@ const accents = computed(() => {
   return interpolate(deck[cycle(lower)].id, deck[cycle(lower + 1)].id, exposure.value - lower)
 })
 const selected = computed(() => deck[picked.value])
+const wideCaptions = computed(() => deck.some((work) => work.title.length > 18))
 const {
   fan,
   cards,
@@ -61,6 +62,7 @@ function choose(event: MouseEvent, slot: number) {
       solo: n === 1,
       pair: n === 2,
       extended: selected.title.length > 30,
+      wideCaptions,
     }"
     @focusin="focus"
   >
@@ -493,6 +495,10 @@ h1.long {
   }
   .extended .caption {
     min-height: min(18vw, 111px);
+  }
+  /* Keep the actions anchored across slides, including a wrapped wide title. */
+  .deck.wideCaptions .caption {
+    min-height: min(13.4svh, 18.8vw, 96px);
   }
   .extended h1.wide {
     font-size: min(6.7svh, 8.7vw, 48px);
