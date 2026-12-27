@@ -14,7 +14,8 @@ import { verify, exclusive, exists, write, digest } from '../backup/vault.mjs'
 import { transport, scratch, retrieve, history, validateRemote, sync } from './store.mjs'
 import { collect } from './probe.mjs'
 import { evaluate } from './incidents.mjs'
-import { cycle, status, rotate } from './cycle.mjs'
+import { cycle, status, rotate, synchronize } from './cycle.mjs'
+import { prune } from '../backup/operations.mjs'
 import { retire } from './retention.mjs'
 const env = process.env
 function age(dir) {
@@ -128,6 +129,7 @@ async function interruptedSync(opts, first, next, cliEnv, commands, config, targ
 
   crashSync(cliEnv, id, receipt)
   const saved = await readFile(receipt)
+  await assert.rejects(prune(root, 1), /pending_transfer/)
   assert.ok(!(await exists(pinFile)))
   assert.equal((await status(root, storage)).receipt.id, first.id)
   crashSync(cliEnv, id, pinFile)
@@ -255,10 +257,31 @@ else if (env.NDV_LAB === 'offline-fixtures')
           async () => {
             const previous = await status(root, storage)
             const { m } = await capture(sourceConfig, root)
+            // A newer snapshot makes m eligible for --keep 1. Simulate a
+            // lost connection even before seal() can create .pending-*.
+            await capture(sourceConfig, root)
+            const plan = await prune(root, 1)
+            assert.ok(plan.candidates.includes(m.id))
+            const offline = {
+              ...remote,
+              markers: async () => {
+                throw Error('offline')
+              },
+            }
+            await assert.rejects(
+              synchronize(root, await status(root, storage), offline, m.id, old.recipient, pins),
+              /offline/,
+            )
+            assert.equal((await status(root, storage)).manual, m.id)
+            assert.ok(!(await exists(join(root, '.pending-' + m.id))))
+            await assert.rejects(prune(root, 1, plan.token), /pending_transfer/)
+            await assert.rejects(retire(root, remote, storage), /pending_transfer/)
+            await verify(root, m.id, tables)
             const pinFile = join(pins, m.id + '.pin')
             crashSync(cliEnv, m.id, pinFile)
             const interrupted = await status(root, storage)
             assert.equal(interrupted.manual, m.id)
+            await assert.rejects(prune(root, 1, plan.token), /pending_transfer/)
             assert.equal(interrupted.receipt.id, previous.receipt.id)
             const expected = JSON.parse(await readFile(pinFile, 'utf8'))
             assert.equal(expected.id, m.id)
@@ -271,6 +294,7 @@ else if (env.NDV_LAB === 'offline-fixtures')
             assert.equal(state.receipt.id, m.id)
             assert.equal(state.receipt.pin, expected.pin)
             assert.equal(state.external, m.created)
+            assert.ok((await prune(root, 1)).candidates.includes(m.id))
             assert.equal(state.stage, 'complete')
             assert.equal(state.failed, false)
             assert.ok(!(await exists(join(pins, '.' + m.id + '.pin.tmp'))))

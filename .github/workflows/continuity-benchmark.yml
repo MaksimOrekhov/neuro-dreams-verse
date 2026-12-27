@@ -7,6 +7,9 @@ on:
       - '.github/workflows/continuity-benchmark.yml'
       - 'server/scripts/continuity/benchmark.mjs'
       - 'server/scripts/continuity/driver.mjs'
+      - 'server/scripts/continuity/retention.mjs'
+      - 'server/scripts/backup/operations.mjs'
+      - 'server/scripts/backup/vault.mjs'
 permissions:
   contents: read
 jobs:
