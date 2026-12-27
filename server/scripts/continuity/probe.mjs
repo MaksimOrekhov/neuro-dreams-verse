@@ -1,14 +1,13 @@
 import { request as http } from 'node:http'
 import { request as https } from 'node:https'
 import { readFile, statfs } from 'node:fs/promises'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { containers } from './docker.mjs'
+import { join } from 'node:path'
 import { database } from '../../src/bootstrap.ts'
 import { LocalStorage } from '../../src/media/local.ts'
 import { requireSafe } from '../backup/vault.mjs'
 import { readState } from '../../../scripts/deploy-state.mjs'
 
-const run = promisify(execFile)
 const percent = (part, total) => (total ? Math.round((part * 1000) / total) / 10 : 0)
 export function endpoint(url) {
   const u = new URL(url)
@@ -82,48 +81,6 @@ export async function pg(pool) {
   )
   return data
 }
-async function containers(names) {
-  const docker = async (...args) =>
-    (await run('docker', args, { timeout: 4000, maxBuffer: 4 * 1024 ** 2 })).stdout
-  const result = []
-  requireSafe(
-    names.length > 0 &&
-      names.length <= 8 &&
-      names.every((n) => /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(n)),
-    'containers',
-  )
-  for (const name of names) {
-    const line = await docker(
-      'inspect',
-      '--format',
-      '{{.State.Running}} {{.State.OOMKilled}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{end}}',
-      name,
-    )
-    const [running, oom, restarts, health] = line.trim().split(' ')
-    result.push({
-      running: running === 'true',
-      oom: oom === 'true',
-      restarts: Number(restarts),
-      healthy: !health || health === 'healthy',
-    })
-  }
-  // The first service is the structured API access logger. Never persist raw entries.
-  const lines = await docker('logs', '--since', '5m', '--tail', '5000', names[0])
-  let requests = 0,
-    errors = 0
-  for (const line of lines.split('\n')) {
-    try {
-      const item = JSON.parse(line)
-      if (item.operation === 'http' && Number.isInteger(item.status)) {
-        requests++
-        if (item.status >= 500) errors++
-      }
-    } catch {
-      /* skip non-HTTP lines */
-    }
-  }
-  return { services: result, requests, errors }
-}
 export async function collect(options, last = {}) {
   const { url, ready, config, paths, storage, names, deployment } = options
   const m = { at: Date.now() }
@@ -157,7 +114,7 @@ export async function collect(options, last = {}) {
     if (deployment)
       tasks.push(
         sample('deploy', async () => {
-          const state = await readState(deployment)
+          const state = await readState(join(deployment, 'releases'))
           return { active: state.active?.sha ?? null, pending: !!state.pending }
         }),
       )

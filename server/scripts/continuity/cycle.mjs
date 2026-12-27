@@ -11,7 +11,11 @@ import {
   size,
   verify,
   Failure,
+  distinct,
+  privateRoot,
+  write,
 } from '../backup/vault.mjs'
+import { LocalStorage } from '../../src/media/local.ts'
 import { atomic, bounded, sync } from './store.mjs'
 
 const filename = (root) => join(root, 'continuity.json')
@@ -32,7 +36,15 @@ export async function rotate(root, storage, execute) {
   if (!execute || !plan.confirmedCopy) return plan
   return prune(root, 3, plan.token)
 }
-export async function cycle({ config, root, storage, remote, recipient, cleanup = false }) {
+export async function escrow(root, storage, result, pins) {
+  if (!pins) return
+  distinct(root, pins)
+  const path = join(await privateRoot(pins), result.id + '.pin')
+  const data = JSON.stringify({ id: result.id, pin: result.pin, storage, created: result.created })
+  if (!(await exists(path))) await write(path, data)
+  requireSafe((await bounded(path, 1024)) === data, 'escrow')
+}
+export async function cycle({ config, root, storage, remote, recipient, cleanup = false, pins }) {
   return exclusive(root, async () => {
     const state = await status(root, storage)
     const requestId = randomUUID(),
@@ -50,6 +62,8 @@ export async function cycle({ config, root, storage, remote, recipient, cleanup 
       state.stage = 'capture'
       state.started = new Date().toISOString()
       await save()
+      requireSafe((await new LocalStorage(config.media).identity()) === storage, 'binding')
+      if (config.production) requireSafe(pins, 'escrow')
       requireSafe((await free(root)) > 128 * 1024 ** 2, 'space')
       const { m } = await capture(config, root)
       requireSafe(m.storage === storage, 'binding')
@@ -64,6 +78,7 @@ export async function cycle({ config, root, storage, remote, recipient, cleanup 
       })
       await save()
       const result = await sync(root, remote, m.id, recipient, storage)
+      await escrow(root, storage, result, pins)
       Object.assign(state, {
         external: m.created,
         receipt: result,

@@ -1,0 +1,11 @@
+[Unit]
+Description=NDV Capture and verify the external v2 generation
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+AccuracySec=3s
+Persistent=true
+Unit=ndv-cycle.service
+
+[Install]
+WantedBy=timers.target

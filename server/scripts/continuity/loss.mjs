@@ -20,7 +20,7 @@ import { cycle } from './cycle.mjs'
 import { transport, retrieve } from './store.mjs'
 const env = process.env
 const oracle = join(env.NDV_LOSS, 'oracle')
-const address = join(env.NDV_LOSS, 'pointer')
+const pins = join(env.NDV_LOSS, 'pins')
 const evidence = env.NDV_EVIDENCE
 const remote = await transport(env.NDV_REMOTE_CONFIG, 'mock:drill')
 const system = async (ctx) =>
@@ -88,13 +88,13 @@ async function captureSource({ root }) {
           storage,
           remote,
           recipient: env.NDV_RECIPIENT,
+          pins,
         })
         const m = await verify(root, state.id, tables)
         assert.equal(m.tables.catalog_origin.rows, 1)
         assert.equal(m.tables.users.rows, 2)
         assert.equal(m.tables.rehearsal.rows, 1)
-        const pointer = { id: m.id, pin: state.receipt.pin, storage }
-        await write(address, JSON.stringify(pointer))
+        assert.ok(await exists(join(pins, m.id + '.pin')))
         await write(
           oracle,
           JSON.stringify({
@@ -164,7 +164,9 @@ async function restoreHost({ config, target, root }) {
   const start = Number(env.NDV_LOST_AT)
   assert.ok(Date.now() >= start)
   const stamp = { newClusterAndBootstrapMs: Date.now() - start }
-  const { id, pin, storage } = JSON.parse(await readFile(address, 'utf8'))
+  const pointers = await readdir(pins)
+  assert.equal(pointers.length, 1)
+  const { id, pin, storage } = JSON.parse(await readFile(join(pins, pointers[0]), 'utf8'))
   assert.deepEqual(await readdir(root), [])
   const retrieved = await retrieve(root, remote, id, pin, env.NDV_IDENTITY_FILE, storage)
   const loaded = Date.now()

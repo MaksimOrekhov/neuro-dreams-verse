@@ -30,7 +30,7 @@ import {
   validateRemote,
   atomic,
 } from './store.mjs'
-import { status, cycle } from './cycle.mjs'
+import { status, cycle, escrow } from './cycle.mjs'
 const env = process.env
 const operation = process.argv[2]
 const start = performance.now()
@@ -76,20 +76,29 @@ async function run() {
   }
   const connect = () => transport(env.NDV_REMOTE_CONFIG, env.NDV_REMOTE)
   if (operation === 'cycle') {
+    const host = env.NDV_HOST_SAMPLE ? JSON.parse(env.NDV_HOST_SAMPLE) : null
     const act = async () => {
-      if (env.NDV_DEPLOY_DIR)
-        requireSafe(!(await readState(env.NDV_DEPLOY_DIR)).pending, 'deploy_pending')
+      if (host)
+        requireSafe(
+          host.mode === 'cycle' && host.deploy?.active && !host.deploy.pending,
+          'deploy_pending',
+        )
+      else if (env.NDV_DEPLOY_DIR) {
+        const journal = await readState(join(env.NDV_DEPLOY_DIR, 'releases'))
+        requireSafe(journal.active && !journal.pending, 'deploy_pending')
+      }
       return cycle({
         root,
         storage,
         remote: await connect(),
         config: settings(),
         recipient: env.NDV_RECIPIENT,
+        pins: env.NDV_PIN_ROOT,
         cleanup: true,
       })
     }
-    if (env.NODE_ENV === 'production') requireSafe(env.NDV_DEPLOY_DIR, 'deploy_lock')
-    return env.NDV_DEPLOY_DIR ? locked(env.NDV_DEPLOY_DIR, act) : act()
+    if (env.NODE_ENV === 'production') requireSafe(host || env.NDV_DEPLOY_DIR, 'deploy_lock')
+    return !host && env.NDV_DEPLOY_DIR ? locked(env.NDV_DEPLOY_DIR, act) : act()
   }
   return exclusive(root, async () => {
     const state = await status(root, storage)
@@ -102,24 +111,20 @@ async function run() {
           env.PGDATABASE === 'ndv_test',
         'drill_target',
       )
-      return scratch(
-        dir === root ? env.NDV_DRILL_ROOT : await privateRoot(env.NDV_DRILL_ROOT),
-        async (temp) => {
-          const result = await recover(settings(), dir, id, {
-            dbVolume: env.NDV_DB_VOLUME,
-            media: join(temp, 'media'),
-            password: randomUUID(),
-            drill: async () => {},
-          })
-          return { id, revision: result.revision, objects: result.objects }
-        },
-      )
+      return scratch(await privateRoot(env.NDV_DRILL_ROOT), async (temp) => {
+        const result = await recover(settings(), dir, id, {
+          dbVolume: env.NDV_DB_VOLUME,
+          media: join(temp, 'media'),
+          password: randomUUID(),
+          drill: async () => {},
+        })
+        return { id, revision: result.revision, objects: result.objects }
+      })
     }
     if (operation === 'weekly') {
       const items = await list(root)
       const id = items.find((g) => g.storage === storage && g.id === state.receipt?.id)?.id
       requireSafe(id, 'no_verified_generation')
-      await privateRoot(env.NDV_DRILL_ROOT)
       return drill(root, id)
     }
     const remote = await connect()
@@ -133,9 +138,19 @@ async function run() {
     }
     if (operation === 'sync') {
       const id = v.id ?? state.id
-      const result = await sync(root, remote, id, env.NDV_RECIPIENT, storage)
+      if (env.NODE_ENV === 'production') requireSafe(env.NDV_PIN_ROOT, 'escrow')
+      const current = (await history(root, storage)).find((r) => r.index.id === id)
+      const result = current
+        ? {
+            ...(await scratch(root, (dir) => validateRemote(remote, dir, current))),
+            created: current.created,
+          }
+        : await sync(root, remote, id, env.NDV_RECIPIENT, storage)
+      await escrow(root, storage, result, env.NDV_PIN_ROOT)
       if (!state.external || state.external <= result.created) {
         Object.assign(state, { receipt: result, external: result.created })
+        if (!state.id || state.local <= result.created)
+          Object.assign(state, { id, local: result.created })
         if (state.id === id) Object.assign(state, { stage: 'complete', failed: false })
         await atomic(join(root, 'continuity.json'), state)
       }

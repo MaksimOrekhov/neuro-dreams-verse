@@ -1,0 +1,11 @@
+[Unit]
+Description=NDV Probe public availability from the independent host
+
+[Timer]
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=3s
+Persistent=true
+Unit=ndv-observe.service
+
+[Install]
+WantedBy=timers.target

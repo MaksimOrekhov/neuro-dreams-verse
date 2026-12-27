@@ -90,6 +90,11 @@ export async function watch(action, env) {
       }
     }
     const sample = await collect(options, state.samples.at(-1))
+    if (!external && env.NDV_HOST_SAMPLE) {
+      const { mode, deploy, docker, failed } = JSON.parse(env.NDV_HOST_SAMPLE)
+      requireSafe(mode === 'tick', 'host')
+      Object.assign(sample, { deploy, docker, failed })
+    }
     const active = evaluate(sample, state.samples, external ? undefined : state.backup)
     state.samples = [...state.samples.slice(-11), sample]
     const result = await dispatch(state.incidents, active, sample.at, (text) =>

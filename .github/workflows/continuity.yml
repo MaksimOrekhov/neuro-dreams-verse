@@ -38,13 +38,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends age rclone
           docker pull postgres:17-bookworm
           docker pull caddy:2-alpine
+          systemd-analyze verify --man=no production/continuity/ndv-*.service production/continuity/ndv-*.timer
       - name: Destroy source and verify independent recovery
         working-directory: server
         run: |
           set -euo pipefail
           umask 077
           export NDV_LAB=offline-fixtures NDV_LOSS="$RUNNER_TEMP/loss" NDV_EVIDENCE="$RUNNER_TEMP/evidence"
-          mkdir "$NDV_LOSS" "$NDV_EVIDENCE" "$NDV_LOSS/objects"
+          mkdir "$NDV_LOSS" "$NDV_EVIDENCE" "$NDV_LOSS/objects" "$NDV_LOSS/pins"
           export NDV_REMOTE_CONFIG="$NDV_LOSS/test.conf"
           printf '[mock]\ntype = webdav\nurl = http://127.0.0.1:8390\nvendor = other\n' > "$NDV_REMOTE_CONFIG"
           rclone serve webdav "$NDV_LOSS/objects" --addr 127.0.0.1:8390 >/dev/null 2>&1 &

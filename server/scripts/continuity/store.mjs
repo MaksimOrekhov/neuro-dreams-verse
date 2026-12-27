@@ -155,7 +155,9 @@ export async function history(root, storage) {
   const result = []
   for (const name of await readdir(root)) {
     if (!name.endsWith('.receipt')) continue
-    const r = receipt.parse(JSON.parse(await bounded(join(root, name))))
+    const { record, seal } = JSON.parse(await bounded(join(root, name)))
+    requireSafe(digest(JSON.stringify(record)) === seal, 'receipt_checksum')
+    const r = receipt.parse(record)
     requireSafe(name === r.index.id + '.receipt' && r.storage === storage, 'mixed_storage')
     result.push(r)
   }
@@ -263,7 +265,7 @@ export async function ship(root, remote, dir, { draft, upload, sent }) {
   await remote.commit(join(dir, marker(id)), id)
   await readIndex(remote, back, id, pin(draft))
   const r = receipt.parse({ ...draft, verified: new Date().toISOString() })
-  await write(join(root, id + '.receipt'), JSON.stringify(r))
+  await atomic(join(root, id + '.receipt'), { record: r, seal: digest(JSON.stringify(r)) })
   return {
     id,
     pin: pin(r),

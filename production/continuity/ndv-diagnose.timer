@@ -1,0 +1,11 @@
+[Unit]
+Description=NDV Inspect the storage inventory
+
+[Timer]
+OnCalendar=Sun *-*-* 06:15:00 UTC
+AccuracySec=3s
+Persistent=true
+Unit=ndv-diagnose.service
+
+[Install]
+WantedBy=timers.target

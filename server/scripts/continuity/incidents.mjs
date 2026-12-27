@@ -84,6 +84,9 @@ export function evaluate(m, history = [], backup) {
         add('HTTP 5xx', errors / requests >= 0.05, 'Check API errors and PostgreSQL.')
     }
   }
+  for (const name of ['weekly', 'diagnose'])
+    if (m.failed?.includes(name))
+      add(name, true, 'Check the failed systemd job and protected generation.')
   if (backup) {
     for (const [key, w, c] of [
       ['local', 26, 36],
@@ -98,7 +101,7 @@ export function evaluate(m, history = [], backup) {
           'Check timer, last good copy and free space.',
         )
     }
-    if (backup.failed)
+    if (backup.failed || m.failed?.includes('cycle'))
       add('Backup failed', true, 'Check backup status. Suspend pruning and retry delivery.')
   }
   return active
