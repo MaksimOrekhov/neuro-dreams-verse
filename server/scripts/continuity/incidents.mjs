@@ -137,44 +137,117 @@ export async function notify(path, message) {
   )
   if (!response.bodyUsed) await response.body?.cancel()
 }
-// Keep a failed transition pending between timer invocations. Group by monitor, no per-user labels.
-export async function dispatch(old, active, at, send) {
-  const state = { ...old },
-    pending = []
-  for (const key of new Set([...Object.keys(old), ...Object.keys(active)])) {
-    const current = active[key]
-    const prior = old[key]
-    const level = current?.level ?? 'Recovery'
-    if (!current && !prior?.sent) {
-      delete state[key]
-      continue
-    }
-    state[key] = { ...prior, since: prior?.since ?? at }
-    if (prior?.sent === level || prior?.retry > at) continue
-    const elapsed = Math.round((at - state[key].since) / minute)
-    pending.push({
-      key,
-      level,
-      text:
-        level +
-        ' · ' +
-        key +
-        ' · ' +
-        elapsed +
-        ' min\n' +
-        (current?.action ?? 'Confirm normal operation.'),
-    })
+// One pending summary per fixed evaluate() code, even across a long series of flaps.
+// The first timestamp, counts and durations survive compaction and process restarts.
+function pending(at, since) {
+  return { at, since, changes: 0, critical: 0, recovered: 0, closedMs: 0 }
+}
+function observe(prior, level, at) {
+  // Older health.json retained only the last acknowledged level and a retry deadline.
+  // Never infer that an unacknowledged historical transition was harmless.
+  const row = prior ?? { level: 'Recovery' }
+  if (!row.level) {
+    row.level = row.sent ?? 'Unknown'
+    if (row.retry)
+      row.pending = { ...pending(row.since, row.since), retry: row.retry, legacy: true }
+    delete row.sent
+    delete row.retry
   }
-  if (!pending.length) return { state, sent: 0 }
+  if (row.level === level) return row
+  if (row.level === 'Recovery') row.since = at
+  row.level = level
+  const p = (row.pending ??= pending(at, row.since))
+  p.changes++
+  if (level === 'Critical') p.critical++
+  if (level === 'Recovery') {
+    p.recovered++
+    p.lastEnd = at
+    p.lastMs = Math.max(0, at - row.since)
+    p.closedMs += p.lastMs
+  }
+  return row
+}
+function duration(ms) {
+  const seconds = Math.round(ms / 1000)
+  return Math.floor(seconds / 60) + ' min' + (seconds % 60 ? ' ' + (seconds % 60) + ' s' : '')
+}
+function describe(key, { level, since, pending: p }, at, current) {
+  const age = level === 'Recovery' ? p.lastMs : Math.max(0, at - since)
+  const lines = [level + ' · ' + key + ' · ' + duration(age)]
+  if (p.legacy) lines.push('Previous delivery unconfirmed. Check the incident log.')
+  if (p.changes > 1 || p.retry || p.legacy) {
+    lines.push(
+      'Since ' +
+        new Date(p.since).toISOString() +
+        ' · changes ' +
+        p.changes +
+        (p.critical ? ' · Critical ' + p.critical : '') +
+        ' · recoveries ' +
+        p.recovered,
+    )
+    if (p.recovered)
+      lines.push(
+        'Last recovery ' +
+          new Date(p.lastEnd).toISOString() +
+          ' after ' +
+          duration(p.lastMs) +
+          ' · total closed ' +
+          duration(p.closedMs),
+      )
+  }
+  lines.push(current?.action ?? 'Confirm normal operation.')
+  return lines.join('\n')
+}
+// Persist the cooldown and unacknowledged batch BEFORE network I/O. Only a
+// successful transport response permits removing pending transitions.
+export async function dispatch(old, active, at, send, save) {
+  const state = structuredClone(old)
+  const queued = []
+  let retryAt = 0
+  const keys = new Set([...Object.keys(old), ...Object.keys(active)])
+  // evaluate emits at most 41 distinct codes including all eight Docker slots.
+  // Fail visibly with the previous queue intact on schema drift, never evict a code.
+  requireSafe(keys.size <= 64, 'alert_capacity')
+  for (const key of keys) {
+    const row = observe(state[key], active[key]?.level ?? 'Recovery', at)
+    state[key] = row
+    if (!row.pending) continue
+    retryAt = Math.max(retryAt, row.pending.retry ?? 0)
+    queued.push(key)
+  }
+  async function commit(sent) {
+    const result = { state, sent, deliveryFailed: queued.length > sent }
+    if (save) await save(result)
+    return result
+  }
+  if (!queued.length || retryAt > at) return commit(0)
+  // Drain oldest summaries first, prioritising Critical for ties. One bounded
+  // message per tick keeps retry time below the service deadline.
+  queued.sort((a, b) => {
+    const x = state[a].pending,
+      y = state[b].pending
+    return x.at - y.at || Number(!!y.critical) - Number(!!x.critical)
+  })
+  let message = 'NeuroDreamsVerse\n'
+  const batch = []
+  for (const key of queued) {
+    const text = describe(key, state[key], at, active[key])
+    const next = message + (batch.length ? '\n\n' : '') + text
+    if (next.length > 3900) break
+    message = next
+    batch.push(key)
+    state[key].pending.retry = at + 2 * minute
+  }
+  requireSafe(batch.length, 'alert_size')
+  const inFlight = await commit(0)
   try {
-    await retry(() => send('NeuroDreamsVerse\n' + pending.map((p) => p.text).join('\n\n')))
-    for (const { key, level } of pending) {
-      if (level === 'Recovery') delete state[key]
-      else state[key] = { since: state[key].since, sent: level }
-    }
-    return { state, sent: pending.length }
+    await retry(() => send(message))
   } catch {
-    for (const { key } of pending) state[key].retry = at + 2 * minute
-    return { state, sent: 0, deliveryFailed: true }
+    return inFlight
   }
+  for (const key of batch) {
+    if (state[key].level === 'Recovery') delete state[key]
+    else delete state[key].pending
+  }
+  return commit(batch.length)
 }

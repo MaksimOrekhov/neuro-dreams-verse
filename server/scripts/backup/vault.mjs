@@ -157,6 +157,25 @@ export async function write(path, data) {
 }
 export async function exclusive(root, run) {
   const lock = join(root, '.busy')
+  // Keep the open file description in Node. On Linux the kernel releases the
+  // directory lock even on SIGKILL. Never unlink a legacy operator's lock.
+  if (process.platform === 'linux') {
+    const dir = await open(root, 'r')
+    try {
+      try {
+        execFileSync('flock', ['-xn', '3'], {
+          stdio: ['ignore', 'ignore', 'ignore', dir.fd],
+          timeout: 5000,
+        })
+      } catch (e) {
+        throw new Failure(e.status === 1 ? 'vault_busy' : 'vault_lock')
+      }
+      requireSafe(!(await exists(lock)), 'vault_busy')
+      return await run()
+    } finally {
+      await dir.close()
+    }
+  }
   try {
     await write(lock, String(process.pid))
   } catch {

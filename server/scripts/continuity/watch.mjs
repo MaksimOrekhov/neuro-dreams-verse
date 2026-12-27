@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { readdir } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { privateRoot, exclusive, exists, requireSafe, distinct, list } from '../backup/vault.mjs'
 import { log } from '../backup/operations.mjs'
@@ -23,6 +24,13 @@ export async function summary(root, storage) {
     drill,
     failed:
       !!s.failed ||
+      !!s.manualFailed ||
+      !!(s.manual && Date.now() - Date.parse(s.manualStarted) > 45 * 60000) ||
+      !!(
+        (await readdir(root)).some((name) => name.startsWith('.pending-')) &&
+        !s.manual &&
+        s.stage !== 'transfer'
+      ) ||
       !!s.verificationFailed ||
       all.length !== selected.length ||
       !!(s.started && s.stage !== 'complete' && Date.now() - Date.parse(s.started) > 45 * 60000),
@@ -98,12 +106,17 @@ export async function watch(action, env) {
     }
     const active = evaluate(sample, state.samples, external ? undefined : state.backup)
     state.samples = [...state.samples.slice(-11), sample]
-    const result = await dispatch(state.incidents, active, sample.at, (text) =>
-      notify(env.NDV_ALERT_FILE, text),
+    const result = await dispatch(
+      state.incidents,
+      active,
+      sample.at,
+      (text) => notify(env.NDV_ALERT_FILE, text),
+      async ({ state: incidents, deliveryFailed }) => {
+        state.incidents = incidents
+        state.deliveryFailed = deliveryFailed
+        await atomic(file, state)
+      },
     )
-    state.incidents = result.state
-    state.deliveryFailed = !!result.deliveryFailed
-    await atomic(file, state)
     await log(root, {
       at: new Date(sample.at).toISOString(),
       requestId: randomUUID(),

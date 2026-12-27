@@ -1,15 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { syncBuiltinESMExports } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { readFile, writeFile, readdir, rename, mkdir } from 'node:fs/promises'
+import fs, { readFile, writeFile, readdir, rename, mkdir } from 'node:fs/promises'
 import { fixture, review } from '../migration/fixture.mjs'
 import { migrate } from '../migration/engine.mjs'
 import { lab, source } from '../backup/lab.mjs'
 import { capture, tables } from '../backup/snapshot.mjs'
 import { recover } from '../backup/restore.mjs'
-import { verify, exclusive, exists, write } from '../backup/vault.mjs'
+import { verify, exclusive, exists, write, digest } from '../backup/vault.mjs'
 import { transport, scratch, retrieve, history, validateRemote, sync } from './store.mjs'
 import { collect } from './probe.mjs'
 import { evaluate } from './incidents.mjs'
@@ -24,8 +25,146 @@ function age(dir) {
     recipient: execFileSync('age-keygen', ['-y', identity], { encoding: 'utf8' }).trim(),
   }
 }
-if (env.NDV_LAB === 'offline-fixtures')
-  test('v2 transfer faults, bare recovery, rotation, retention and CLI', () =>
+// Restrict crash injection to the disposable test subprocess. Stop immediately
+// after the filesystem operation, before the CLI can run its cleanup handlers.
+async function crashWorker() {
+  const [, , , id, stop] = process.argv
+  for (const method of ['rename', 'link']) {
+    const operation = fs[method]
+    fs[method] = async (from, to) => {
+      await operation(from, to)
+      if (to === stop) process.kill(process.pid, 'SIGKILL')
+    }
+  }
+  syncBuiltinESMExports()
+  process.argv.splice(2, 3, 'sync', '--id', id, '--json')
+  await import('./cli.mjs')
+}
+
+function crashSync(cliEnv, id, stop) {
+  const child = spawnSync(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/continuity/store.test.mjs', '--stop-after', id, stop],
+    { env: cliEnv, timeout: 90000 },
+  )
+  assert.ifError(child.error)
+  assert.equal(child.signal, 'SIGKILL', 'CLI did not reach ' + stop.split('/').at(-1))
+}
+
+async function interruptedSync(opts, first, next, cliEnv, commands, config, target) {
+  const { root, remote, recipient, storage, pins } = opts
+  const cut = (phase, after) => ({
+    ...remote,
+    [phase]: async (...args) => {
+      if (after) await remote[phase](...args)
+      throw Error('transfer_cut')
+    },
+  })
+  await assert.rejects(cycle({ ...opts, remote: cut('upload'), cleanup: true }), /transfer_cut/)
+  const failed = await status(root, storage)
+  const { id } = failed
+  assert.equal(failed.failed, true)
+  assert.equal(failed.receipt.id, first.id)
+  const pending = join(root, '.pending-' + id)
+  const intentFile = join(pending, 'intent.json')
+  const intent = async () => {
+    const { data } = JSON.parse(await readFile(intentFile, 'utf8'))
+    return { digest: digest(JSON.stringify(data.draft)), committing: data.committing }
+  }
+  const original = await intent()
+  assert.equal(original.committing, false)
+  const receipt = join(root, id + '.receipt')
+  const pinFile = join(pins, id + '.pin')
+  const restart = (connection) => sync(root, connection, id, recipient, storage)
+  await assert.rejects(sync(root, remote, id, next.recipient, storage), /recipient_mismatch/)
+  await assert.rejects(restart({ ...remote, scope: digest('other') }), /remote_mismatch/)
+  const savedIntent = await readFile(intentFile)
+  await writeFile(intentFile, '{"data":{}}')
+  await assert.rejects(restart(remote), /intent_checksum/)
+  await writeFile(intentFile, savedIntent)
+  await assert.rejects(rotate(root, storage, true), /pending_transfer/)
+  await assert.rejects(retire(root, remote, storage), /pending_transfer/)
+  for (const [phase, after] of [
+    ['upload', true],
+    ['download', false],
+    ['download', true],
+    ['commit', false],
+    ['commit', true],
+  ]) {
+    assert.deepEqual(await remote.markers(), [first.id + '.json'])
+    await assert.rejects(restart(cut(phase, after)), /transfer_cut/)
+    assert.deepEqual(await intent(), { ...original, committing: phase === 'commit' })
+    assert.ok(!(await exists(receipt)))
+  }
+  const destination = join(env.NDV_LOSS, 'objects', 'faults')
+  const marker = join(destination, id + '.json')
+  const published = await readFile(marker)
+  const expected = digest(published)
+  const files = (await readdir(destination)).sort()
+  const readOnly = {
+    ...remote,
+    upload: () => assert.fail('Unexpected second upload'),
+    commit: () => assert.fail('Unexpected second commit'),
+  }
+  // A marker on its own cannot authenticate this generation.
+  const offline = join(root, 'offline-intent')
+  await rename(pending, offline)
+  await assert.rejects(restart(readOnly), /untrusted_marker/)
+  await rename(offline, pending)
+  await assert.rejects(
+    restart({ ...readOnly, read: (dir) => write(join(dir, id + '.json'), '{}') }),
+    /receipt_mismatch/,
+  )
+  for (const after of [false, true])
+    await assert.rejects(restart({ ...readOnly, read: cut('read', after).read }), /transfer_cut/)
+  await assert.rejects(
+    restart({ ...readOnly, download: cut('download', true).download }),
+    /transfer_cut/,
+  )
+  assert.deepEqual(await intent(), { ...original, committing: true })
+  assert.ok(!(await exists(receipt)))
+  assert.ok(!(await exists(pinFile)))
+  assert.equal((await status(root, storage)).receipt.id, first.id)
+
+  crashSync(cliEnv, id, receipt)
+  const saved = await readFile(receipt)
+  assert.ok(!(await exists(pinFile)))
+  assert.equal((await status(root, storage)).receipt.id, first.id)
+  crashSync(cliEnv, id, pinFile)
+  const pin = await readFile(pinFile, 'utf8')
+  assert.deepEqual(JSON.parse(pin), { id, pin: expected, created: failed.local, storage })
+  assert.equal((await status(root, storage)).receipt.id, first.id)
+  crashSync(cliEnv, id, join(root, 'continuity.json'))
+  const updated = await status(root, storage)
+  assert.equal(updated.receipt.id, id)
+  assert.equal(updated.receipt.pin, expected)
+  assert.equal(updated.failed, false)
+  assert.equal(updated.stage, 'complete')
+  assert.equal((await commands('sync', '--id', id)).pin, expected)
+  assert.ok(!(await exists(join(pins, '.' + id + '.pin.tmp'))))
+  assert.deepEqual(await readFile(receipt), saved)
+  assert.equal(await readFile(pinFile, 'utf8'), pin)
+  assert.deepEqual(await readFile(marker), published)
+  assert.deepEqual((await readdir(destination)).sort(), files)
+  assert.ok(!(await exists(pending)))
+  assert.equal((await history(root, storage)).length, 2)
+  assert.equal((await retire(root, remote, storage)).protected, first.id)
+  await scratch(root, async (blank) => {
+    const copy = await retrieve(blank, remote, id, expected, cliEnv.NDV_IDENTITY_FILE, storage)
+    const recovered = await recover(
+      config,
+      blank,
+      id,
+      target(async () => {}),
+    )
+    assert.equal(recovered.revision, copy.revision)
+    assert.equal(recovered.objects, copy.objects)
+  })
+}
+
+if (env.NDV_LAB === 'offline-fixtures' && process.argv[2] === '--stop-after') await crashWorker()
+else if (env.NDV_LAB === 'offline-fixtures')
+  test('v2 transfer faults, bare recovery, rotation, retention and CLI', (t) =>
     lab(({ root, config, target }) =>
       fixture(async (ctx) => {
         await migrate(ctx, 'apply', await review(ctx))
@@ -34,21 +173,27 @@ if (env.NDV_LAB === 'offline-fixtures')
         const remote = await transport(env.NDV_REMOTE_CONFIG, 'mock:faults')
         const old = age(root),
           next = age(root)
-        const opts = { root, remote, storage, config: sourceConfig, recipient: old.recipient }
+        const pins = join(env.NDV_LOSS, 'fault-pins')
+        await mkdir(pins, { mode: 0o700 })
+        const opts = { root, remote, storage, config: sourceConfig, recipient: old.recipient, pins }
+        const cliEnv = {
+          ...env,
+          NDV_STORAGE_UUID: storage,
+          NDV_BACKUP_ROOT: root,
+          NDV_RECIPIENT: old.recipient,
+          NDV_PIN_ROOT: pins,
+          NDV_IDENTITY_FILE: old.identity,
+          NDV_DRILL_ROOT: join(env.NDV_LOSS, 'drill'),
+          NDV_REMOTE: 'mock:faults',
+          NDV_DRILL_CLUSTER: 'dedicated',
+        }
+        delete cliEnv.NODE_TEST_CONTEXT
         const commands = async (action, ...args) => {
           const result = execFileSync(
             process.execPath,
             ['--import', 'tsx', 'scripts/continuity/cli.mjs', action, '--json', ...args],
             {
-              env: {
-                ...env,
-                NDV_STORAGE_UUID: storage,
-                NDV_BACKUP_ROOT: root,
-                NDV_IDENTITY_FILE: old.identity,
-                NDV_DRILL_ROOT: join(env.NDV_LOSS, 'drill'),
-                NDV_REMOTE: 'mock:faults',
-                NDV_DRILL_CLUSTER: 'dedicated',
-              },
+              env: cliEnv,
               encoding: 'utf8',
             },
           )
@@ -85,6 +230,8 @@ if (env.NDV_LAB === 'offline-fixtures')
         const original = await readFile(data)
         await writeFile(data, Buffer.alloc(original.length))
         await assert.rejects(restore(first), /remote_checksum/)
+        await assert.rejects(commands('sync', '--id', first.id))
+        assert.equal((await status(root, storage)).verificationFailed, true)
         await assert.rejects(commands('remote-verify'))
         assert.equal((await status(root, storage)).verificationFailed, true)
         await rename(data, data + '.lost')
@@ -99,6 +246,36 @@ if (env.NDV_LAB === 'offline-fixtures')
           ),
         )
         await assert.rejects(history(root, randomUUID()), /mixed_storage/)
+        await t.test(
+          'resume lost WebDAV commit and survive SIGKILL after receipt, pin and state',
+          () => interruptedSync(opts, first, next, cliEnv, commands, config, target),
+        )
+        await t.test(
+          'sync without an id completes a manual transfer interrupted at pin',
+          async () => {
+            const previous = await status(root, storage)
+            const { m } = await capture(sourceConfig, root)
+            const pinFile = join(pins, m.id + '.pin')
+            crashSync(cliEnv, m.id, pinFile)
+            const interrupted = await status(root, storage)
+            assert.equal(interrupted.manual, m.id)
+            assert.equal(interrupted.receipt.id, previous.receipt.id)
+            const expected = JSON.parse(await readFile(pinFile, 'utf8'))
+            assert.equal(expected.id, m.id)
+            const result = await commands('sync')
+            assert.equal(result.id, m.id)
+            assert.equal(result.pin, expected.pin)
+            const state = await status(root, storage)
+            assert.equal(state.id, m.id)
+            assert.equal(state.manual, undefined)
+            assert.equal(state.receipt.id, m.id)
+            assert.equal(state.receipt.pin, expected.pin)
+            assert.equal(state.external, m.created)
+            assert.equal(state.stage, 'complete')
+            assert.equal(state.failed, false)
+            assert.ok(!(await exists(join(pins, '.' + m.id + '.pin.tmp'))))
+          },
+        )
         const interrupted = {
           ...remote,
           commit: async () => {
@@ -108,8 +285,8 @@ if (env.NDV_LAB === 'offline-fixtures')
         await assert.rejects(cycle({ ...opts, remote: interrupted, cleanup: true }), /cut/)
         const failed = await status(root, storage)
         assert.equal(failed.failed, true)
-        assert.equal(failed.receipt.id, first.id)
-        assert.deepEqual(await remote.markers(), [first.id + '.json'])
+        assert.notEqual(failed.receipt.id, failed.id)
+        assert.equal((await remote.markers()).length, 3)
         const retry = await sync(root, remote, failed.id, old.recipient, storage)
         assert.ok(retry.sent < retry.total)
         const second = await cycle({ ...opts, recipient: next.recipient })

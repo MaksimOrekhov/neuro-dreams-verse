@@ -20,17 +20,8 @@ import { tables } from '../backup/snapshot.mjs'
 import { diagnostics } from '../backup/operations.mjs'
 import { watch, summary } from './watch.mjs'
 import { retire } from './retention.mjs'
-import {
-  history,
-  pin,
-  transport,
-  scratch,
-  retrieve,
-  sync,
-  validateRemote,
-  atomic,
-} from './store.mjs'
-import { status, cycle, escrow } from './cycle.mjs'
+import { history, pin, transport, scratch, retrieve, validateRemote, atomic } from './store.mjs'
+import { status, cycle, synchronize } from './cycle.mjs'
 const env = process.env
 const operation = process.argv[2]
 const start = performance.now()
@@ -143,35 +134,24 @@ async function run() {
       requireSafe(!(v.confirm !== undefined && v['dry-run']), 'confirmation')
       if (v.confirm !== undefined)
         requireSafe(
-          env.NDV_CUSTODIAN === 'writer-paused' && !state.failed && !state.verificationFailed,
+          env.NDV_CUSTODIAN === 'writer-paused' &&
+            !state.failed &&
+            !state.verificationFailed &&
+            !state.manual &&
+            state.stage !== 'transfer',
           'custodian',
         )
       return retire(root, remote, storage, v.confirm)
     }
     if (operation === 'sync') {
-      const id = v.id ?? state.id ?? (await list(root)).find((g) => g.storage === storage)?.id
+      const id =
+        v.id ??
+        state.manual ??
+        state.id ??
+        (await list(root)).find((g) => g.storage === storage)?.id
       requireSafe(id, 'missing')
       if (env.NODE_ENV === 'production') requireSafe(env.NDV_PIN_ROOT, 'escrow')
-      const current = (await history(root, storage)).find((r) => r.index.id === id)
-      const result = current
-        ? {
-            ...(await scratch(root, (dir) => validateRemote(remote, dir, current))),
-            created: current.created,
-          }
-        : await sync(root, remote, id, env.NDV_RECIPIENT, storage)
-      await escrow(root, storage, result, env.NDV_PIN_ROOT)
-      if (!state.external || state.external <= result.created) {
-        Object.assign(state, {
-          receipt: result,
-          external: result.created,
-          verificationFailed: false,
-        })
-        if (!state.id || state.local <= result.created)
-          Object.assign(state, { id, local: result.created })
-        if (state.id === id) Object.assign(state, { stage: 'complete', failed: false })
-        await atomic(join(root, 'continuity.json'), state)
-      }
-      return result
+      return synchronize(root, state, remote, id, env.NDV_RECIPIENT, env.NDV_PIN_ROOT)
     }
     const records = await history(root, storage)
     const record = v.id ? records.find((r) => r.index.id === v.id) : records[0]

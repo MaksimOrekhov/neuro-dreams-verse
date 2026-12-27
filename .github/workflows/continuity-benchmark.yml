@@ -63,7 +63,7 @@ jobs:
             scale) test "$(wc -l < scale.csv)" = 6 ;;
             soak) test "$(wc -l < soak.csv)" = 31
               sed -n 's/^PROOF //p' "$RUNNER_TEMP/results" > proof.json
-              jq -e '.alerts == 2 and .verified >= 5' proof.json ;;
+              jq -e '.alerts == 2 and .verified == 7 and .receipts > 0' proof.json ;;
           esac
       - uses: actions/upload-artifact@v7
         with:

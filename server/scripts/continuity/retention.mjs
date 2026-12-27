@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { rename } from 'node:fs/promises'
+import { readdir, rename } from 'node:fs/promises'
 import { digest, requireSafe, exists } from '../backup/vault.mjs'
 import { history, pin, bounded, scratch, validateRemote } from './store.mjs'
 
@@ -43,6 +43,10 @@ export function plan(records, drilled) {
 }
 // Custodian only. Pause the writer before planning. Never infer ownership from a prefix alone.
 export async function retire(root, remote, storage, confirmation) {
+  requireSafe(
+    !(await readdir(root)).some((name) => name.startsWith('.pending-')),
+    'pending_transfer',
+  )
   const records = await history(root, storage)
   const markers = records.map((r) => r.index.id + '.json').sort()
   const check = async () =>

@@ -221,15 +221,26 @@ if (mode === 'scale') {
                 info.verifyMs = now() - t
               })
             if (name === 'cycle' || (soak && [1, 10, 20, 30].includes(trial))) {
+              let interrupted
               if (soak && trial === 10) {
                 await driver('down')
                 await assert.rejects(cycle(opts), /transfer/)
+                interrupted = (await status(root, storage)).id
+                assert.ok(interrupted)
                 await monitor()
                 await monitor()
                 assert.equal(alerts, 1)
                 await driver('up')
               }
               const result = await cycle(opts)
+              if (interrupted) {
+                assert.notEqual(result.id, interrupted)
+                const recovered = (await history(root, storage)).find(
+                  (r) => r.index.id === interrupted,
+                )
+                assert.ok(recovered)
+                await scratch(root, (dir) => validateRemote(remote, dir, recovered))
+              }
               captureMs = result.captureMs
               archive = result.bytes
               info = result.receipt
@@ -284,7 +295,11 @@ if (mode === 'scale') {
             )
           assert.equal(
             (await readdir(root)).filter(
-              (f) => f.startsWith('.transfer-') || f.startsWith('.partial-') || f === '.busy',
+              (f) =>
+                f.startsWith('.transfer-') ||
+                f.startsWith('.partial-') ||
+                f.startsWith('.pending-') ||
+                f === '.busy',
             ).length,
             0,
           )
@@ -292,7 +307,7 @@ if (mode === 'scale') {
         if (mode === 'soak') {
           for (let i = 1; i <= 30; i++) await row('soak', 25, i, 60000)
           assert.equal(alerts, 2)
-          assert.ok((await history(root, storage)).length >= 5)
+          assert.equal((await history(root, storage)).length, 6)
           const result = await cycle(opts)
           await scratch(root, async (blank) => {
             await retrieve(blank, remote, result.id, result.receipt.pin, identity, storage)

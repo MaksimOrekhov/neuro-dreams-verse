@@ -41,6 +41,10 @@ async function inventory(dir, m, drilled) {
 }
 
 export async function prune(root, keep, confirmation) {
+  requireSafe(
+    !(await readdir(root)).some((name) => name.startsWith('.pending-')),
+    'pending_transfer',
+  )
   requireSafe(Number.isSafeInteger(keep) && keep >= 1, 'retention')
   const copies = (await list(root)).filter((c) => !c.invalid)
   requireSafe(new Set(copies.map((c) => c.storage)).size <= 1, 'mixed_storage')
