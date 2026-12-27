@@ -775,5 +775,365 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "wild-kin",
+      "number": 10,
+      "title": "Wild Kin",
+      "description": "A tiny dragon breathes fire, a blue flame floats above white fur, and violet crystals glow behind a striped cat. Four quiet encounters with creatures of myth.",
+      "theme": "Myth",
+      "publishedAt": "2026-12-27",
+      "swatches": ["#ffcc76", "#a689ff", "#d5deef"],
+      "cover": 10021,
+      "id": "wild-kin",
+      "members": [10018, 10019, 10020, 10021]
+    },
+    "works": [
+      {
+        "id": 10018,
+        "slug": "a-spark-on-her-shoulder",
+        "title": "A Spark on Her Shoulder",
+        "alt": "A smiling woman with windswept red hair and a brown leather jacket turns toward a small winged dragon perched on her shoulder.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "48% 29%",
+        "landscape": "55% 6%",
+        "tags": ["Dragon", "Fire", "Leather", "Canyon"],
+        "palette": ["Red", "Gold", "Green"],
+        "hair": "Auburn",
+        "light": "Bright",
+        "tint": "#562321",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wild-kin/a-spark-on-her-shoulder-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 27658
+          },
+          "preview": {
+            "url": "./releases/wild-kin/a-spark-on-her-shoulder-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 272522
+          },
+          "download": {
+            "url": "./releases/wild-kin/a-spark-on-her-shoulder-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 594700
+          }
+        }
+      },
+      {
+        "id": 10019,
+        "slug": "a-handful-of-stars",
+        "title": "A Handful of Stars",
+        "alt": "A woman with mint green hair, pointed ears and round glasses hugs a smiling turquoise blob dotted with gold stars. Shelves of round bottles surround her.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "51% 34%",
+        "landscape": "54% 10%",
+        "tags": ["Slime", "Stars", "Glasses", "Potions"],
+        "palette": ["Green", "Gold", "Silver"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#233d2f",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wild-kin/a-handful-of-stars-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 24740
+          },
+          "preview": {
+            "url": "./releases/wild-kin/a-handful-of-stars-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 208128
+          },
+          "download": {
+            "url": "./releases/wild-kin/a-handful-of-stars-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 483950
+          }
+        }
+      },
+      {
+        "id": 10020,
+        "slug": "the-fox-and-the-blue-flame",
+        "title": "The Fox and the Blue Flame",
+        "alt": "A black-haired woman in a white robe edged in red cups the cheek of a large white fox. A blue flame floats above them near a red gate.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "48% 36%",
+        "landscape": "48% 19%",
+        "tags": ["White fox", "Blue flame", "Kimono", "Shrine"],
+        "palette": ["Silver", "Rose"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#3a344b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wild-kin/the-fox-and-the-blue-flame-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22276
+          },
+          "preview": {
+            "url": "./releases/wild-kin/the-fox-and-the-blue-flame-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 197966
+          },
+          "download": {
+            "url": "./releases/wild-kin/the-fox-and-the-blue-flame-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 468680
+          }
+        }
+      },
+      {
+        "id": 10021,
+        "slug": "amethyst-watch",
+        "title": "Amethyst Watch",
+        "alt": "A woman with a long silver braid and dark metal armor rests a hand against a large black striped cat with violet and gold eyes. Purple crystals rise behind them.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "52% 35%",
+        "landscape": "54% 11%",
+        "tags": ["Black tiger", "Amethyst", "Armor", "Silver braid"],
+        "palette": ["Gold", "Violet", "Silver"],
+        "hair": "Silver",
+        "light": "Dark",
+        "tint": "#4c3128",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wild-kin/amethyst-watch-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 24696
+          },
+          "preview": {
+            "url": "./releases/wild-kin/amethyst-watch-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 228734
+          },
+          "download": {
+            "url": "./releases/wild-kin/amethyst-watch-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 546204
+          }
+        }
+      }
+    ]
+  },
+  {
+    "release": {
+      "slug": "elven-hues",
+      "number": 11,
+      "title": "Elven Hues",
+      "description": "Petal pink, deep emerald, warm gold and icy blue frame four pointed-ear portraits. Fine lace and dangling jewels catch the light.",
+      "theme": "Myth",
+      "publishedAt": "2026-12-27",
+      "swatches": ["#ffcc76"],
+      "cover": 10024,
+      "id": "elven-hues",
+      "members": [10022, 10023, 10024, 10025]
+    },
+    "works": [
+      {
+        "id": 10022,
+        "slug": "cherry-blossom-heart",
+        "title": "Cherry Blossom Heart",
+        "alt": "A blue-eyed elf with long pale pink hair and flowers above her pointed ears wears white floral lace and a heart pendant against a pink wall.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "50% 35%",
+        "landscape": "49% 14%",
+        "tags": ["Pink", "Blossoms", "Lace", "Blue eyes"],
+        "palette": ["Rose"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#531c3b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/elven-hues/cherry-blossom-heart-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 20204
+          },
+          "preview": {
+            "url": "./releases/elven-hues/cherry-blossom-heart-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 188872
+          },
+          "download": {
+            "url": "./releases/elven-hues/cherry-blossom-heart-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 465458
+          }
+        }
+      },
+      {
+        "id": 10023,
+        "slug": "emerald-laurel",
+        "title": "Emerald Laurel",
+        "alt": "A black-haired elf poses with one hand on her hip against a teal background. Gold leaves decorate her green outfit, and green jewels hang from her ears.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "45% 30%",
+        "landscape": "46% 0%",
+        "tags": ["Emerald", "Gold leaves", "Teal", "Black hair"],
+        "palette": ["Green", "Gold"],
+        "hair": "Black",
+        "light": "Bright",
+        "tint": "#233d2f",
+        "variants": {
+          "thumb": {
+            "url": "./releases/elven-hues/emerald-laurel-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 19838
+          },
+          "preview": {
+            "url": "./releases/elven-hues/emerald-laurel-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 189306
+          },
+          "download": {
+            "url": "./releases/elven-hues/emerald-laurel-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 424594
+          }
+        }
+      },
+      {
+        "id": 10024,
+        "slug": "amber-afternoon",
+        "title": "Amber Afternoon",
+        "alt": "A blonde elf with amber eyes smiles with both hands behind her head. She wears a gold lace-up corset, sheer white sleeves and amber drop earrings against orange.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "49% 33%",
+        "landscape": "49% 10%",
+        "tags": ["Amber", "Golden curls", "Corset", "Sheer sleeves"],
+        "palette": ["Gold"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#523718",
+        "variants": {
+          "thumb": {
+            "url": "./releases/elven-hues/amber-afternoon-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 23112
+          },
+          "preview": {
+            "url": "./releases/elven-hues/amber-afternoon-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 232538
+          },
+          "download": {
+            "url": "./releases/elven-hues/amber-afternoon-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 571078
+          }
+        }
+      },
+      {
+        "id": 10025,
+        "slug": "a-glance-in-ice-blue",
+        "title": "A Glance in Ice Blue",
+        "alt": "A silver-haired elf with violet eyes looks back over one shoulder. Her hair is gathered in a high bun, and a blue crystal earring hangs below a pointed ear.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "47% 34%",
+        "landscape": "46% 13%",
+        "tags": ["Ice blue", "Violet eyes", "Crystal", "Updo"],
+        "palette": ["Blue", "Silver", "Rose"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/elven-hues/a-glance-in-ice-blue-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 14928
+          },
+          "preview": {
+            "url": "./releases/elven-hues/a-glance-in-ice-blue-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 153164
+          },
+          "download": {
+            "url": "./releases/elven-hues/a-glance-in-ice-blue-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 366978
+          }
+        }
+      }
+    ]
   }
 ]
