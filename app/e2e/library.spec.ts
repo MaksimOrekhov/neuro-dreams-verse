@@ -1,6 +1,13 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { button, seed } from './helpers'
 
+const heart = (page: Page) => page.locator('[data-save="0"]')
+const section = (page: Page, name: string) =>
+  page.locator('.parts').getByRole('link', { name, exact: true })
+async function deleteFolder(page: Page) {
+  await button(page, 'Delete folder').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+}
 const folder = { id: 'f', name: 'Portraits', ids: [0] }
 for (const operation of ['unfile', 'delete']) {
   test(
@@ -10,14 +17,14 @@ for (const operation of ['unfile', 'delete']) {
       await page.goto('./#/favorites?view=f')
       const other = await context.newPage()
       await other.goto('./#/wallpapers')
-      const save = button(other, 'Save Moonveil')
+      const save = heart(other)
       await expect(save).toHaveAttribute('aria-pressed', 'true')
       if (operation === 'unfile') {
         await button(page, 'Select').click()
-        await button(page, 'Select Celestial Moonveil').click()
+        await button(page, 'Select Moonveil').click()
         await button(page, 'Unfile').click()
       } else {
-        await button(page, 'Delete folder and keep favorites').click()
+        await deleteFolder(page)
       }
       const undo = button(page, 'Undo')
       await expect(undo).toBeVisible()
@@ -45,8 +52,8 @@ for (const operation of ['unfile', 'delete']) {
 test('re-saving the same favorite in another tab invalidates Undo', async ({ page, context }) => {
   const other = await context.newPage()
   for (const tab of [page, other]) await tab.goto('./#/wallpapers')
-  const a = button(page, 'Save Moonveil')
-  const b = button(other, 'Save Moonveil')
+  const a = heart(page)
+  const b = heart(other)
   await a.click()
   await expect(b).toHaveAttribute('aria-pressed', 'true')
   await b.click()
@@ -65,14 +72,18 @@ test('bulk filing, removal, folder creation and Undo survive reload', async ({ p
   await button(page, 'Select').click()
   await button(page, 'Select all').click()
   await button(page, 'Add to folder').click()
-  await page.getByLabel('Folder name').fill('Portraits')
-  await button(page, 'Create').click()
+  await page.getByRole('dialog').getByRole('textbox').fill('Portraits')
+  await button(page, 'Save 2 artworks').click()
+  await expect(page.locator('.pick')).toHaveCount(0)
+  await section(page, 'Folders').click()
+  await page.locator('.folders a').filter({ hasText: 'Portraits' }).click()
   await expect(page).toHaveURL(/view=/)
   await page.reload()
   await expect(page.locator('.grid article')).toHaveCount(2)
-  await button(page, 'Delete folder and keep favorites').click()
+  await deleteFolder(page)
   await button(page, 'Undo').click()
   await expect(page.locator('.folders')).toContainText('Portraits')
+  await section(page, 'Favorites').click()
   await button(page, 'Select').click()
   await button(page, 'Select all').click()
   await button(page, 'Remove').click()
@@ -85,9 +96,9 @@ test('damaged storage recovers without clearing unrelated data @critical', async
   await seed(page, { saved: {}, folders: {}, dense: true, unrelated: 'intact' })
   await page.goto('./#/wallpapers')
   await expect(page.locator('.storage-note')).toContainText('repaired')
-  await button(page, 'Save Moonveil').click()
+  await heart(page).click()
   await page.reload()
-  await expect(button(page, 'Save Moonveil')).toHaveAttribute('aria-pressed', 'true')
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'true')
   expect(
     await page.evaluate(() => [
       localStorage['ndv.recovery.saved.0'],
@@ -106,10 +117,68 @@ test('storage denial keeps a usable in-memory library', async ({ page }) => {
     }),
   )
   await page.goto('./#/wallpapers')
-  const save = button(page, 'Save Moonveil')
+  const save = heart(page)
   await save.click()
   await expect(save).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'Undo').click()
   await expect(save).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('.storage-note')).toHaveCount(1)
+})
+
+test('Guest move, rename and grouped Undo work without randomUUID on LAN', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined }))
+  await seed(page, { saved: [0, 1], folders: [folder, { id: 'abc', name: 'Current', ids: [1] }] })
+  await page.goto('./#/favorites?view=f')
+  const modal = page.getByRole('dialog')
+  const field = modal.getByRole('textbox')
+  await button(page, 'Rename').click()
+  await field.fill('  current ')
+  await expect(modal.getByRole('alert')).toContainText('already in use')
+  await field.fill('Previous')
+  await modal.getByRole('button', { name: 'Rename', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Previous' })).toBeVisible()
+  await button(page, 'Select').click()
+  await button(page, 'Select all').click()
+  await button(page, 'Move').click()
+  await modal.getByRole('checkbox', { name: /Current/ }).check()
+  await field.fill('Shared')
+  await button(page, 'Move artwork').click()
+  await expect(page.locator('.empty')).toContainText('This folder is empty')
+  const savedFolders = () => page.evaluate(() => JSON.parse(localStorage['ndv.folders']))
+  expect(await savedFolders()).toEqual([
+    { id: 'f', name: 'Previous', ids: [] },
+    { id: 'abc', name: 'Current', ids: [1, 0] },
+    { id: expect.stringMatching(/^[0-9a-f]{32}$/), name: 'Shared', ids: [0] },
+  ])
+  await button(page, 'Undo').click()
+  await page.reload()
+  await expect(page.locator('.grid article')).toHaveCount(1)
+  expect(await savedFolders()).toEqual([
+    { ...folder, name: 'Previous' },
+    { id: 'abc', name: 'Current', ids: [1] },
+  ])
+  expect(await page.evaluate(() => localStorage['ndv.saved'])).toBe('[0,1]')
+})
+
+test('Saved tabs remain in view on a narrow phone and expose the active section', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await seed(page, { saved: [0], recent: [0] })
+  await page.goto('./#/saved?view=downloads')
+  const tab = section(page, 'Downloads')
+  await expect(tab).toHaveAttribute('aria-current', 'page')
+  await expect(tab).toBeInViewport({ ratio: 0.98 })
+  await tab.focus()
+  await page.keyboard.press('Home')
+  const first = section(page, 'Favorites')
+  await expect(first).toBeFocused()
+  await expect(first).toBeInViewport({ ratio: 0.98 })
+  await page.keyboard.press('Enter')
+  await expect(first).toHaveAttribute('aria-current', 'page')
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'true')
+  await page.goBack()
+  await expect(tab).toHaveAttribute('aria-current', 'page')
+  await expect(tab).toBeInViewport({ ratio: 0.98 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })

@@ -124,7 +124,7 @@ async function exercise(ctx) {
         assert.equal(await status('/health/ready'), 200)
         if (phase === 'source') {
           await page.goto(origin + '/#/collections')
-          await page.locator('.cover').first().waitFor()
+          await page.locator('.exhibit').first().waitFor()
           const first = await prepare(0)
           state.job = await approve(first)
           const concurrent = await prepare(1)
@@ -135,7 +135,7 @@ async function exercise(ctx) {
           await commit(stale, 409)
           state.release = first.draft.input.entry.release
           await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-          await page.locator('.cover strong').filter({ hasText: state.release.title }).waitFor()
+          await page.locator('.exhibit h2').filter({ hasText: state.release.title }).waitFor()
           state.catalog = (
             await expected(live, undefined, [
               { entry: first.draft.input.entry, objects: first.draft.objects },

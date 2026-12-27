@@ -8,15 +8,15 @@ import { publicEditions } from "../app/src/content/publicCatalog.ts";
 import history from "../app/src/content/published.json" with { type: "json" };
 import { receipt } from "../app/scripts/receipt.ts";
 
-const copies = new Set(["logo.svg", "notices.txt", "moonlit-valley.webp"]);
+const copies = new Set(["logo.svg", "notices.txt", "moonlit-valley.webp", "seal.svg", "devices.json",
+  ...["apple-touch-icon.png", "apple-touch-icon.svg", "compact.svg", "favicon.svg",
+    "horizontal.svg", "monochrome.svg", "symbol-mono.svg", "symbol.svg"].map(file=>"brand/"+file)]);
 for (const work of live.works)
   for (const variant of Object.values(work.variants))
     copies.add(variant.url.replace(/^\.\//, ""));
 const generated = new Set([
   "index.html",
   "sitemap.xml",
-  "audit/index.html",
-  "design-system/index.html",
   "revision.json",
   "assets/licenses.md",
 ]);
@@ -56,7 +56,7 @@ async function scan(dir = "") {
     if (entry.isDirectory()) {
       assert.match(
         file,
-        /^(assets|audit|design-system|media|social|(?:collections|wallpapers|releases)(?:\/[a-z0-9-]+)?)$/,
+        /^(assets|brand|media|social|(?:collections|wallpapers|releases)(?:\/[a-z0-9-]+)?)$/,
       );
       await scan(file + "/");
       continue;
@@ -70,7 +70,7 @@ async function scan(dir = "") {
     if (!generated.delete(file))
       assert.match(file, /^assets\/[\w.-]+-[\w-]{8}\.(css|js|woff2)$/);
     assert.ok(
-      !/\/api\/v1|ndv\.public|APPROVE-TEST-|Blue Finch|ndv_ci|PGPASSWORD|postgres(?:ql)?:\/\/|BEGIN [\w ]*PRIVATE KEY|github_pat_|ghp_[A-Za-z0-9]{36}|NDV_PRIVATE_CANARY/.test(
+      !/\/api\/v1|ndv\.public|APPROVE-TEST-|Review Studio|Motion Gallery|Blue Finch|ndv_ci|PGPASSWORD|postgres(?:ql)?:\/\/|BEGIN [\w ]*PRIVATE KEY|github_pat_|ghp_[A-Za-z0-9]{36}|NDV_PRIVATE_CANARY/.test(
         bytes.toString(),
       ),
       "Unexpected private or API marker in " + file,

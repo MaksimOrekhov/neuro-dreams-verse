@@ -75,7 +75,7 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
           assert.ok(res.ok() && page.url() === base + "#/home");
           assert.ok(await page.evaluate(() => isSecureContext));
           await page
-            .getByRole("button", { name: "Next wallpaper", exact: true })
+            .getByRole("button", { name: "Next artwork", exact: true })
             .click();
           await page.evaluate(() => document.fonts.ready.then(() => true));
           assert.ok(
@@ -87,8 +87,8 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
           for (const section of ["collections", "wallpapers"]) {
             await page.goto(base + "#/" + section);
             const heading = page
-              .locator("h1#heading")
-              .filter({ hasText: new RegExp(section, "i") });
+              .locator("main h1")
+              .filter({ hasText: new RegExp(section === "wallpapers" ? "Gallery" : section, "i") });
             await heading.waitFor();
             await page.reload();
             await heading.waitFor();
@@ -100,6 +100,9 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
                 origin: base,
               });
             await page.goto(base + plan.selected.path + "?q=private");
+            await page.locator("#app[data-hydrated=true]").waitFor();
+            const more = page.locator(".work [data-act=more]");
+            if (await more.isVisible()) await more.click();
             await page
               .getByRole("button", { name: "Copy link", exact: true })
               .click();

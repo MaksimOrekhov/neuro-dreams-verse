@@ -2,8 +2,6 @@ import { resolve } from 'node:path'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-import { createSSRApp } from 'vue'
-import { renderToString } from 'vue/server-renderer'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { live } from '../src/content/live.ts'
@@ -133,61 +131,55 @@ test('two Gothic releases retain independent routes, search, filters and storage
     members: [20],
   })
   data.home.collections = ['night-2', 'Gothic']
-  globalThis.location = { search: '' }
-  t.after(() => {
-    delete globalThis.location
-    delete globalThis.window
-    delete globalThis.document
-  })
   const { createGalleryRouter } = await server.ssrLoadModule('/src/router.ts')
-  const { provideGallery } = await server.ssrLoadModule('/src/composables/gallery.ts')
-  const { featuredVolumes } = await server.ssrLoadModule('/src/staticCatalog.ts')
+  const { sourceOrder, findCollections, collectionLink } = await server.ssrLoadModule(
+    '/src/moonlight/browse.ts',
+  )
+  const { collections, works, artOrder } = await server.ssrLoadModule('/src/moonlight/catalog.ts')
+  const { snapshot } = await server.ssrLoadModule('/src/snapshot.ts')
+  const { defineLibraryStore } = await server.ssrLoadModule('/src/stores/library.ts')
+  const { featuredVolumes } = snapshot.value
   assert.deepEqual(ids(featuredVolumes), ['night-2', 'Gothic'])
   const values = new Map([
     ['ndv.saved', '[0,1,6]'],
     ['ndv.folders', '[{"id":"old","name":"Old","ids":[1,6]}]'],
     ['ndv.collections', '["Gothic","night-2"]'],
   ])
-  globalThis.window = {
-    localStorage: {
-      getItem: (key) => values.get(key) ?? null,
-      setItem: (key, v) => values.set(key, v),
-    },
-    history: { replaceState() {} },
-    addEventListener() {},
-    scrollY: 0,
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, v) => values.set(key, v),
   }
-  globalThis.document = { activeElement: null }
-  const router = createGalleryRouter(createMemoryHistory())
-  let g
-  const app = createSSRApp({
-    setup() {
-      g = provideGallery()
-      return () => null
-    },
-  })
-    .use(createPinia())
-    .use(router)
-  await router.push('/collections/gothic?art=crimson-rose')
-  await renderToString(app)
-  assert.equal(g.selected.value.name, 'Royal Bloom')
-  assert.equal(g.volume.value.name, 'Crimson Court')
-  assert.deepEqual(ids(g.volume.value.works), [1, 6])
-  assert.deepEqual(ids(g.visible.value), [6, 1])
-  assert.deepEqual(g.library.saved, [0, 1, 6])
-  assert.deepEqual(g.library.folders[0].ids, [1, 6])
-  assert.deepEqual(g.library.bookmarks, ['Gothic', 'night-2'])
-  g.library.bookmark('night-2')
-  assert.deepEqual(g.library.bookmarks, ['Gothic'])
-  await g.navigate('Collections', 'night-2')
-  assert.equal(router.currentRoute.value.path, '/collections/gothic-ii')
-  assert.deepEqual(ids(g.visible.value), [20])
+  const library = defineLibraryStore(() => storage)(createPinia())
+  t.after(() => library.$dispose())
+  const history = createMemoryHistory()
+  history.replace('/collections/gothic?art=crimson-rose')
+  const router = createGalleryRouter(history)
+  const current = () => router.currentRoute.value
+  await router.push(history.location)
+  assert.equal(current().name, 'preview')
+  assert.equal(works.find((w) => w.slug === current().params.slug).name, 'Royal Bloom')
+  assert.deepEqual(artOrder.value, [6, 1])
+
+  await router.push('/collections/gothic')
+  const volume = collections.find((c) => c.slug === current().params.slug)
+  assert.equal(volume.title, 'Crimson Court')
+  assert.deepEqual(volume.members, [1, 6])
+  assert.deepEqual(sourceOrder(current()), [6, 1])
+  assert.deepEqual(library.saved, [0, 1, 6])
+  assert.deepEqual(library.folders[0].ids, [1, 6])
+  assert.deepEqual(library.bookmarks, ['Gothic', 'night-2'])
+  library.bookmark('night-2')
+  assert.deepEqual(library.bookmarks, ['Gothic'])
+
+  await router.push(collectionLink(collections.find((c) => c.id === 'night-2')))
+  assert.equal(current().path, '/collections/gothic-ii')
+  assert.deepEqual(sourceOrder(current()), [20])
   await router.push('/collections/gothic?q=midnight')
-  assert.deepEqual(ids(g.visible.value), [])
+  assert.deepEqual(sourceOrder(current()), [])
   await router.push('/collections?q=gothic+court')
-  assert.deepEqual(ids(g.matching.value), ['Gothic', 'night-2'])
+  assert.deepEqual(ids(findCollections(collections, current().query.q)), ['night-2', 'Gothic'])
   await router.push('/wallpapers?theme=gothic&hair=black&palette=red')
-  assert.deepEqual(ids(g.visible.value), [6, 20, 1])
+  assert.deepEqual(sourceOrder(current()), [6, 20, 1])
   await router.push('/wallpapers?theme=gothic&q=midnight')
-  assert.deepEqual(ids(g.visible.value), [20])
+  assert.deepEqual(sourceOrder(current()), [20])
 })

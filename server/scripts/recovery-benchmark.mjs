@@ -120,7 +120,7 @@ try {
         )
       if (mode === 'repair') {
         await page.reload()
-        await page.locator('.feature h1').waitFor()
+        await page.locator('.deck h1').waitFor()
         await page.waitForTimeout(150)
         continue
       }
@@ -136,9 +136,9 @@ try {
         await page.locator('.catalog-note').waitFor({ state: 'detached' })
       } else if (mode === 'cold') await page.goto(vite.resolvedUrls.local[0])
       else await page.reload()
-      await page.locator('.feature h1').waitFor({ timeout: 8000 })
+      await page.locator('.deck h1').waitFor({ timeout: 8000 })
       const elapsed = await page.evaluate(async () => {
-        await globalThis.document.querySelector('.feature img').decode()
+        await globalThis.document.querySelector('.deck [data-current=true] img').decode()
         return performance.now()
       })
       await page.waitForTimeout(150)

@@ -69,6 +69,34 @@ export async function verifyLive(expected, url, request = fetch, attempts = 6, p
 }
 
 // HTTP requests do not transmit the hash. Exercise Vue Router in a real browser too.
+async function expand(tiles, more, count) {
+  // R2 appends bounded batches. Verify every publication, including later pages.
+  if (count) await expect(tiles.first()).toBeVisible()
+  while ((await tiles.count()) < count) {
+    const before = await tiles.count()
+    await more.click()
+    await expect.poll(() => tiles.count()).toBeGreaterThan(before)
+  }
+  await expect(tiles).toHaveCount(count)
+  return tiles
+}
+
+export function expandGrid(page, selector, count) {
+  return expand(
+    page.locator(selector + ' > .grid > article[data-work]'),
+    page.locator(selector + ' > .more button'),
+    count,
+  )
+}
+export async function expandCollections(page, count) {
+  await expect(page.locator('h1')).toHaveText('Collections')
+  return expand(
+    page.locator('.exhibit a[href^="#/collections/"]'),
+    page.getByRole('button', { name: 'Show more collections' }),
+    count,
+  )
+}
+
 export async function verifyRoutes(browser, url, records = entries) {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -77,24 +105,23 @@ export async function verifyRoutes(browser, url, records = entries) {
   try {
     if (records === entries) {
       await page.goto(new URL('#/collections', url).href)
-      await expect(page.locator('.volumes a[href^="#/collections/"]')).toHaveCount(entries.length)
+      await expandCollections(page, entries.length)
       await page.goto(new URL('#/wallpapers', url).href)
-      await expect(page.locator('article.catalog .tile')).toHaveCount(
-        entries.flatMap((e) => e.works).length,
-      )
+      await expect(page.locator('h1')).toHaveText('Gallery')
+      await expandGrid(page, '.wrap', entries.flatMap((e) => e.works).length)
     }
     for (const { release, works } of records) {
       await page.goto(new URL('#/collections/' + release.slug, url).href)
       await expect(page.locator('h1')).toHaveText(release.title)
-      await expect(page.locator('article.catalog .tile')).toHaveCount(release.members.length)
+      await expandGrid(page, '.collection .within', release.members.length)
       for (const work of works) {
         await page.goto(new URL('#/wallpapers?art=' + work.slug, url).href)
-        await expect(page.locator('dialog h2')).toHaveText(work.title)
-        await expect(page.locator('dialog a[download]')).toHaveAttribute(
+        await expect(page.locator('.editor h1')).toHaveText(work.title)
+        await expect(page.locator('.editor a[download]')).toHaveAttribute(
           'href',
           work.variants.download.url,
         )
-        await expect(page.locator('dialog .primary')).toBeEnabled()
+        await expect(page.locator('.editor [data-act=jpg]')).toBeEnabled()
       }
     }
   } finally {

@@ -10,6 +10,7 @@ import { buildCatalog } from '../src/catalog.ts'
 import { publicCatalog, publicEditions } from '../src/content/publicCatalog.ts'
 import history from '../src/content/published.json' with { type: 'json' }
 import { defaults, results } from '../src/filters.ts'
+import { expandCollections, expandGrid } from './readback.mjs'
 import { site, collectionPath, wallpaperPath } from '../src/publicLinks.ts'
 
 const started = performance.now()
@@ -23,10 +24,12 @@ assert.ok(
   'Expected a new public edition',
 )
 const catalog = buildCatalog(publicCatalog(history))
+const newest = [...catalog.releases].sort(
+  (a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.number - a.number,
+)
 const members = (release) => release.members.map((id) => catalog.byId.get(id))
 const parents = new Map(catalog.artworks.map((w) => [w.id, []]))
-for (const r of catalog.releases)
-  for (const id of r.members) parents.get(id).push(collectionPath(r.slug))
+for (const r of newest) for (const id of r.members) parents.get(id).push(collectionPath(r.slug))
 
 // Parse source HTML before hydration. A client-side repair must not hide a
 // broken search result, share card, accessible image or no-JS download.
@@ -49,8 +52,8 @@ function inspect({ html, collection }) {
       throw Error('Invalid metadata field ' + key)
     tags[key] = node.content
   }
-  const hero = one(collection ? '.cover img' : 'article img.portrait')
-  const links = collection ? doc.querySelector('.landing .grid') : doc
+  const hero = one(collection ? '.collection .cover img' : '.work > .portrait img')
+  const links = collection ? doc.querySelector('.collection .within .grid') : doc
   return {
     path: one('#app').dataset.path,
     root: one('head base').getAttribute('href'),
@@ -58,14 +61,23 @@ function inspect({ html, collection }) {
     canonical: one('head link[rel="canonical"]').getAttribute('href'),
     tags,
     structured: JSON.parse(one('head script[type="application/ld+json"]').textContent),
-    heading: one('h1').textContent,
+    heading: one('h1').textContent.trim().replaceAll('\u00a0', ' '),
     preview: hero.getAttribute('src'),
     alt: hero.alt,
-    description: one(collection ? '.cover p' : '.details p').textContent,
-    links: Array.from(links.querySelectorAll(collection ? 'a' : 'a.eyebrow'), (a) => {
-      const link = a.getAttribute('href')
-      return collection ? [link, a.querySelector('img').getAttribute('src'), a.textContent] : link
-    }),
+    description: one(collection ? '.collection .series p' : '.work .wide-extras p').textContent,
+    links: Array.from(
+      links.querySelectorAll(collection ? 'a.target' : '.work .info a.series'),
+      (a) => {
+        const link = a.getAttribute('href')
+        return collection
+          ? [
+              link,
+              a.closest('article').querySelector('.picture img').getAttribute('src'),
+              a.textContent.trim().replaceAll('\u00a0', ' '),
+            ]
+          : link
+      },
+    ),
     original: collection ? null : one('a[download]').getAttribute('href'),
   }
 }
@@ -156,7 +168,7 @@ async function staticPages(page) {
         },
         heading: item.title,
         preview: cover.src,
-        alt: collection ? '' : item.alt,
+        alt: cover.alt,
         description,
         links: collection
           ? works.map((w) => [wallpaperPath(w.slug), w.variants.thumb.url, w.title])
@@ -200,35 +212,50 @@ async function gallery(page, url) {
   await page.goto(url + '#/wallpapers')
   await expect(page.locator('meta[name="ndv-revision"]')).toHaveAttribute('content', revision)
   async function tiles(works, order) {
-    const list = page.locator('article.catalog button.tile')
-    await expect(list).toHaveCount(works.length)
+    const list = await expandGrid(
+      page,
+      order === 'release' ? '.collection .within' : '.wrap',
+      works.length,
+    )
+    await expect(list.locator('img[src]')).toHaveCount(works.length)
+    const actualSources = await list.evaluateAll((nodes) =>
+      nodes.map((b) => b.querySelector('img').getAttribute('src')),
+    )
+    const expected = results(works, 'All', defaults(), order)
+    for (const [index, work] of expected.entries())
+      assert.ok(
+        Object.values(work.variants).some((v) => v.url === actualSources[index]),
+        'Wrong source for ' + work.slug,
+      )
     assert.deepEqual(
       await list.evaluateAll((nodes) =>
         nodes.map((b) => [
-          b.getAttribute('aria-label'),
-          b.querySelector('img').getAttribute('src'),
+          Number(b.dataset.work),
+          b.querySelector('.target').textContent.trim().replaceAll('\u00a0', ' '),
+          b.dataset.preview,
+          b.querySelector('img').getAttribute('alt'),
+          b.querySelector('a[id^="preview-"]').getAttribute('aria-label'),
         ]),
       ),
-      results(works, 'All', defaults(), order).map((w) => [
-        w.theme + ' ' + w.title,
-        w.variants.thumb.url,
-      ]),
+      expected.map((w) => [w.id, w.title, w.variants.preview.url, w.alt, 'Preview ' + w.title]),
     )
   }
   await tiles(catalog.artworks, 'catalog')
   await page.goto(url + '#/collections')
-  const links = page.locator('.volumes a[href^="#/collections/"]')
-  await expect(links).toHaveCount(catalog.releases.length)
+  const links = await expandCollections(page, catalog.releases.length)
   assert.deepEqual(
     await links.evaluateAll((nodes) => nodes.map((a) => a.getAttribute('href'))),
-    catalog.releases.map((r) => '#/collections/' + r.slug),
+    newest.map((r) => '#/collections/' + r.slug),
   )
   const { release, works } = target
-  await page.locator('.volumes a[href="#/collections/' + release.slug + '"]').click()
+  await page.locator('.exhibit a[href="#/collections/' + release.slug + '"]').click()
   await expect(page.locator('h1')).toHaveText(release.title)
-  await expect(page.locator('.cover.detail img')).toHaveAttribute(
-    'src',
-    catalog.byId.get(release.cover).src,
+  const cover = page.locator('.collection .cover img[src]')
+  await expect(cover).toBeVisible()
+  const coverUrl = await cover.getAttribute('src')
+  assert.ok(
+    Object.values(catalog.byId.get(release.cover).variants).some((v) => v.url === coverUrl),
+    'Wrong collection cover',
   )
   await tiles(members(release), 'release')
   // Keep the existing pre-deploy route checks for previous editions in
@@ -239,35 +266,40 @@ async function gallery(page, url) {
     await tiles(members(previous.release), 'release')
     for (const work of previous.works) {
       await page.goto(url + '#/wallpapers?art=' + work.slug)
-      const dialog = page.locator('dialog[open]')
-      await expect(dialog.locator('h2')).toHaveText(work.title)
-      await expect(dialog.locator('a[download]')).toHaveAttribute(
+      const editor = page.locator('.editor')
+      await expect(editor.locator('h1')).toHaveText(work.title)
+      await expect(editor.locator('a[download]')).toHaveAttribute(
         'href',
         work.variants.download.url,
       )
-      await expect(dialog.locator('.primary')).toBeEnabled()
+      await expect(editor.locator('[data-act=jpg]')).toBeEnabled()
     }
   }
   for (const work of works) {
     await page.goto(url + '#/wallpapers?art=' + work.slug)
-    const dialog = page.locator('dialog[open]')
-    await expect(dialog.locator('h2')).toHaveText(work.title)
-    const original = dialog.locator('a[download]')
+    const editor = page.locator('.editor')
+    await expect(editor.locator('h1')).toHaveText(work.title)
+    const original = editor.locator('a[download]')
     const { preview, download } = work.variants
     await expect(original).toHaveAttribute('href', download.url)
-    await expect(dialog.locator('.primary')).toBeEnabled()
-    const image = dialog.locator('.device img')
+    await expect(editor.locator('[data-act=jpg]')).toBeEnabled()
+    const image = editor.locator('.phone img.current')
     await expect(image).toHaveAttribute('src', preview.url)
     assert.deepEqual(await image.evaluate((img) => [img.naturalWidth, img.naturalHeight]), [
       preview.width,
       preview.height,
     ])
     assert.ok(
-      await dialog.locator('canvas').evaluate((canvas) => {
-        const pixel = canvas
-          .getContext('2d')
-          .getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1)
-        return canvas.width > 0 && canvas.height > 0 && pixel.data[3] === 255
+      await image.evaluate((img) => {
+        const frame = img.closest('.phone').getBoundingClientRect()
+        const rect = img.getBoundingClientRect()
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 1
+        const ctx = canvas.getContext('2d')
+        const x = ((frame.x + frame.width / 2 - rect.x) * img.naturalWidth) / rect.width
+        const y = ((frame.y + frame.height / 2 - rect.y) * img.naturalHeight) / rect.height
+        ctx.drawImage(img, x, y, 1, 1, 0, 0, 1, 1)
+        return frame.width > 0 && frame.height > 0 && ctx.getImageData(0, 0, 1, 1).data[3] === 255
       }),
       'Empty preview ' + work.slug,
     )

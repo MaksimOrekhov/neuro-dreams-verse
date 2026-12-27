@@ -36,6 +36,8 @@ for (const width of [390, 1366]) {
       'collections',
       'collections/gothic',
       'favorites',
+      'work/moonveil',
+      'missing-page',
       'wallpapers?art=moonveil',
     ]) {
       await page.goto('./#/' + path)
@@ -50,12 +52,12 @@ test('axe mobile filter panel, multi-select and folder dialog', async ({ page })
   await button(page, 'Filters').click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await scan(page, 'filters')
-  await button(page, 'Close').click()
+  await button(page, 'Close filters').click()
   await page.goto('./#/favorites')
   await button(page, 'Select').click()
   await button(page, 'Select all').click()
   await scan(page, 'selection')
   await button(page, 'Add to folder').click()
-  await expect(page.getByLabel('Folder name')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Folder name' })).toBeVisible()
   await scan(page, 'folder')
 })

@@ -85,7 +85,7 @@ function checkName(path, directory, required, missing, tokens) {
         name,
       ),
     );
-  return /\.(webp|jpg|woff2)$/.test(name);
+  return /\.(webp|jpg|woff2|png)$/.test(name);
 }
 
 // Strict reader for uncompressed BusyBox tar. No extraction or arbitrary links.

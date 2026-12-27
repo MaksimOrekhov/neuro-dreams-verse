@@ -48,7 +48,7 @@ async function exercise(engine, real) {
     }
     const note = p.locator('.catalog-note')
     const retry = note.locator('button')
-    const cover = p.locator('.cover strong')
+    const cover = p.locator('.exhibit h2')
     const work = real.catalog.works[0],
       release = real.catalog.releases[0]
     const path = '**/api/v1/catalog'
@@ -141,20 +141,23 @@ async function exercise(engine, real) {
     await recover()
     await heading.waitFor()
     await p.goto(origin + '/#/wallpapers?art=' + work.slug)
-    const dialog = p.locator('dialog')
-    await dialog.locator('.primary:enabled').waitFor()
+    const dialog = p.locator('.editor')
+    await dialog.locator('[data-act=jpg]:enabled').waitFor()
     mode = 503
     await focus()
     await failure('saved version')
-    await expect(dialog.locator('h2')).toHaveText(work.title)
+    await expect(dialog.locator('h1')).toHaveText(work.title)
     mode = 'ok'
     await focus()
     await expect(note).toHaveCount(0)
-    await expect(dialog.locator('h2')).toHaveText(work.title)
+    await expect(dialog.locator('h1')).toHaveText(work.title)
     await p.keyboard.press('Escape')
     await expect.poll(() => p.evaluate(() => localStorage['ndv.recent'])).toBeTruthy()
     const history = await p.evaluate(() => localStorage['ndv.recent'])
-    const broken = work.variants.thumb.url
+    await p.goto(origin + '/#/wallpapers?sort=oldest')
+    const card = p.locator('[data-work="' + work.id + '"] img')
+    await card.scrollIntoViewIfNeeded()
+    const broken = await card.evaluate((img) => new URL(img.currentSrc || img.src).pathname)
     await p.route('**' + broken, (r) => r.fulfill({ status: 503 }))
     await p.goto(origin + '/#/wallpapers?sort=oldest')
     await p.reload()

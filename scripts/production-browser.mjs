@@ -81,7 +81,7 @@ export async function checkWeb(
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.name));
     page.on("response", (r) => {
-      if (!r.ok() && r.status() >= 400) errors.push(r.status());
+      if (!r.ok() && r.status() >= 400) errors.push([r.status(), new URL(r.url()).pathname]);
     });
     if (prepare) await prepare(page);
     if (prepare) {
@@ -112,8 +112,12 @@ export async function checkWeb(
         sessionStorage.removeItem("shared");
         sessionStorage.removeItem("copied");
       });
-      await button("Share").click();
-      await button("Copy link").click();
+      for (const action of ["Share", "Copy link"]) {
+        const more = page.locator(".work [data-act=more]");
+        if (await more.isVisible()) await more.click();
+        await button(action).click();
+        await page.locator(".more[open]").waitFor({ state: "hidden" });
+      }
       assert.deepEqual(
         await page.evaluate(() => [
           sessionStorage.shared,
@@ -124,8 +128,9 @@ export async function checkWeb(
     }
     for (const { path, work, release } of pages) {
       await page.goto(base + path + "?q=private");
-      await button("Share").waitFor();
+      await page.locator("#app[data-hydrated=true]").waitFor();
       await page.reload();
+      await page.locator("#app[data-hydrated=true]").waitFor();
       await checkSharing(path);
       if (release) {
         await page.goto(base + "#/collections/" + release.slug);
@@ -153,19 +158,20 @@ export async function checkWeb(
             return bytes;
           }),
         );
+      await page.locator(".work [data-act=download]").click();
       const [file] = await Promise.all([
         Promise.race(downloads),
-        page.locator("button.download").click(),
+        page.locator("dialog[open] [data-act=webp]").click(),
       ]);
       assert.ok(file.equals(await original(work.variants.download, root)));
       // Firefox may still be tracking the external saved-file navigation.
       // Begin the keyboard preview from a fresh, fully hydrated page.
       if (firefox) await page.reload();
-      await button("Preview").press("Enter", { noWaitAfter: firefox });
-      await page.locator("dialog[open]").waitFor();
+      await page.locator("#app[data-hydrated=true] #work-preview").press("Enter", { noWaitAfter: firefox });
+      await page.locator(".editor").waitFor();
       const [jpg] = await Promise.all([
         page.waitForEvent("download"),
-        page.locator("dialog .primary").click(),
+        page.locator(".editor [data-act=jpg]").click(),
       ]);
       assert.match(jpg.suggestedFilename(), /\.jpg$/i);
       assert.equal((await readFile(await jpg.path())).readUInt16BE(), 0xffd8);

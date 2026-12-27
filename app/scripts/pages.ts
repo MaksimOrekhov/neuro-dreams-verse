@@ -2,7 +2,7 @@ import { build } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile, unlink } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { renderToString } from 'vue/server-renderer'
 import { card } from './social.ts'
@@ -108,7 +108,18 @@ export async function generate(dir: string, site: string) {
   const { createPages } = (await import(
     pathToFileURL(join(outDir, 'landingApp.js')).href + '?build=' + Date.now()
   )) as typeof import('../src/landingApp')
-  const template = await readFile(join(dir, 'landing.html'), 'utf8')
+  // Use Vite's content-hashed fonts, including in an isolated Studio build.
+  const fonts = (await readdir(join(dir, 'assets')))
+    .filter((file) => /^(dm-sans|cormorant-garamond)-latin-wght-[\w-]+\.woff2$/.test(file))
+    .map(
+      (file) =>
+        `<link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/${file}">`,
+    )
+    .join('\n')
+  const withFonts = async (name: string) =>
+    (await readFile(join(dir, name), 'utf8')).replace('<!--fonts-->', fonts)
+  await writeFile(join(dir, 'index.html'), await withFonts('index.html'))
+  const template = await withFonts('landing.html')
   await unlink(join(dir, 'landing.html'))
   await writePages(dir, site, template, createPages())
 }
@@ -148,7 +159,7 @@ export async function writePages(
       titles.has(key) ? ' · ' + entry.slug : '',
     )
     titles.add(key)
-    const body = await renderToString(landing(path))
+    const body = await renderToString(await landing(path))
     const page = template
       .replace('<!--metadata-->', () => head)
       .replace('<div id="app"></div>', () => `<div id="app" data-path="${path}">${body}</div>`)

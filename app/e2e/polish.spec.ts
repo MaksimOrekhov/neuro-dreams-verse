@@ -32,24 +32,25 @@ async function bounds(page: Page) {
       if (doc.scrollWidth > doc.clientWidth)
         issues.push('document ' + doc.scrollWidth + ' > ' + doc.clientWidth)
       for (const el of document.querySelectorAll(
-        '.posters a,.feature,.heading,.toolbar,.grid article,.cover,.tabs,.request-log button,dialog[open]',
+        '.deck,.heading,.filters,.grid article,.cover,.parts,.request-log article,dialog[open],.moon-popup,.exhibit,.editor,.editor .files',
       )) {
         const box = el.getBoundingClientRect()
         const parent = el.parentElement!.getBoundingClientRect()
         if (
           box.left < -0.5 ||
           box.right > doc.clientWidth + 0.5 ||
-          (el.matches('.posters a') &&
+          (el.matches('.grid article,.exhibit') &&
             (box.left < parent.left - 0.5 || box.right > parent.right + 0.5))
         )
           issues.push(el.className + ' ' + box.left + '..' + box.right)
       }
       for (const group of [
-        '.feature a,.feature button,.feature-title',
-        '.toolbar .trigger,.choice,.heading button',
-        '.grid.dense .favorite,.grid.dense a,.grid.dense button.tile',
-        '#sections a',
-        '.tabs button',
+        '.deck .pager button,.deck .actions a,.deck .actions button,.deck h1',
+        '.filters > button,.heading button',
+        '.grid.compact .tools > *,.grid.compact .caption button',
+        '.dock a,.mast .brand,.tools-top > *',
+        '.parts a',
+        '.editor .bar button,.editor .files > *,.editor .modes button',
       ]) {
         const rects = [...document.querySelectorAll(group)]
           .map((el) => el.getBoundingClientRect())
@@ -77,15 +78,15 @@ for (const [width, height] of sizes) {
     await page.goto('./#/home')
     await ready(page)
     await page.setViewportSize({ width, height })
-    await expect(page.locator('.posters a').nth(1)).toBeVisible()
+    await expect(page.locator('.further .grid .target').nth(1)).toBeVisible()
     await bounds(page)
-    await page.locator('#sections [href="#/wallpapers"]').click()
+    await page.locator('.dock [href="#/gallery"]').click()
     await expect(page.locator('.filters')).toBeVisible()
     await bounds(page)
     await button(page, 'Compact grid').click()
     await bounds(page)
-    await page.locator('#sections [href="#/collections"]').click()
-    await expect(page.locator('.volumes a').nth(1)).toBeVisible()
+    await page.locator('.dock [href="#/collections"]').click()
+    await expect(page.locator('.exhibit .copy a').nth(1)).toBeVisible()
     await bounds(page)
   })
 }
@@ -99,7 +100,7 @@ test.describe('public build', () => {
       await page.goto('./#/home')
       await bounds(page)
       const labels = await page
-        .locator('.releases .tile small')
+        .locator('.further section:first-child .work-title')
         .evaluateAll((elements) =>
           elements.map(
             (el) =>
@@ -107,37 +108,45 @@ test.describe('public build', () => {
           ),
         )
       expect(Math.max(...labels) - Math.min(...labels)).toBeLessThan(1)
-      if (width >= 1200) {
-        await button(page, 'Collapse sidebar').click()
-        await expect(page.locator('.rail')).toHaveClass(/compact/)
-        await bounds(page)
-        await button(page, 'Expand sidebar').click()
-        await bounds(page)
-      }
-      await page.locator('#sections [href="#/wallpapers"]').click()
-      await expect(page.locator('.toolbar')).toBeVisible()
+      expect(labels.length).toBeGreaterThan(0)
+      const mast = page.locator('.mast')
+      const nav = mast.getByRole('navigation', { name: 'Main' })
+      await expect(nav.getByRole('link')).toHaveCount(4)
+      // The top navigation replaces the old collapsible rail.
+      // Ensure both the compact and desktop layouts remain usable after scrolling.
+      await page.locator('.further .grid').first().scrollIntoViewIfNeeded()
+      if (width > 740) await nav.scrollIntoViewIfNeeded()
+      await expect(nav).toBeInViewport()
       await bounds(page)
-      if (width < 800) await button(page, 'Search').click()
+      await page.locator('.dock [href="#/gallery"]').click()
+      await expect(page.locator('.filters')).toBeVisible()
+      await bounds(page)
       await page.getByRole('searchbox').fill(works[0].title)
       await expect(page.locator('.grid article')).toHaveCount(1)
       await bounds(page)
       await button(page, 'Clear search').click()
-      if (width < 800) await button(page, 'Close search').click()
-      await expect(page.locator('.grid article')).toHaveCount(catalog.works.length)
+      const cards = page.locator('.grid article')
+      await expect(cards).toHaveCount(Math.min(48, catalog.works.length))
+      for (let shown = 48; shown < catalog.works.length; shown += 48) {
+        await button(page, 'Show more').click()
+        await expect(cards).toHaveCount(Math.min(shown + 48, catalog.works.length))
+      }
       await button(page, 'Compact grid').click()
-      await expect(page.locator('.dense')).toBeVisible()
+      await expect(page.locator('.grid.compact')).toBeVisible()
       await bounds(page)
       await button(page, 'Compact grid').click()
-      await button(page, 'Filters').click()
-      await expect(page.locator('.fields')).toBeVisible()
+      await page.locator(width < 800 ? '[data-act=filter]' : '[data-act=colors]').click()
+      const fields = page.getByRole('dialog', { name: width < 800 ? 'Filters' : 'Colors' })
+      await expect(fields).toBeVisible()
       const green = catalog.works.filter((w) => w.palette.includes('Green')).length
-      await expect(button(page, 'Green')).toHaveAccessibleDescription(
+      await expect(
+        fields.getByRole(width < 800 ? 'button' : 'option', { name: 'Green', exact: true }),
+      ).toHaveAccessibleDescription(
         green === 1 ? '1 matching wallpaper' : green + ' matching wallpapers',
       )
       await bounds(page)
-      if (width < 800) await page.keyboard.press('Escape')
-      else await button(page, 'Filters').click()
-      await expect(page.locator('.fields')).toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(fields).toBeHidden()
       await bounds(page)
       for (const path of [
         'collections',
@@ -151,11 +160,11 @@ test.describe('public build', () => {
       }
       for (const work of catalog.works) {
         await page.goto('./#/wallpapers?art=' + work.slug)
-        await expect(page.locator('dialog h2')).toHaveText(work.title)
-        await expect(page.locator('dialog .primary')).toBeEnabled()
+        await expect(page.locator('.editor h1')).toHaveText(work.title)
+        await expect(page.locator('[data-act=jpg]')).toBeEnabled()
         await bounds(page)
-        await button(page, 'Close preview').click()
-        await expect(page.locator('dialog')).toHaveCount(0)
+        await button(page, 'Back from preview').click()
+        await expect(page.locator('.editor')).toHaveCount(0)
       }
     })
   }
@@ -200,42 +209,57 @@ test.describe('public build', () => {
         .poll(() =>
           chip.evaluate((el) => {
             const r = el.getBoundingClientRect()
-            const area = el.closest('.options')!.getBoundingClientRect()
+            const area = el.closest('.body')!.getBoundingClientRect()
             return (
               r.y >= area.top - 0.5 &&
               r.bottom <= area.bottom + 0.5 &&
-              area.bottom <= document.querySelector('.bottom')!.getBoundingClientRect().top &&
+              area.bottom <= document.querySelector('.sheet .foot')!.getBoundingClientRect().top &&
               el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
             )
           }),
         )
         .toBe(true)
       await page.keyboard.press('Space')
+      if (await chip.getAttribute('aria-haspopup')) {
+        await expect(chip).toHaveAttribute('aria-expanded', 'true')
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Enter')
+        await expect(chip).toHaveAttribute('aria-expanded', 'false')
+        await expect(chip).toBeFocused()
+        await chip.click()
+        await page.keyboard.press('Home')
+        await page.keyboard.press('Enter')
+        await expect(chip).toBeFocused()
+        continue
+      }
       await expect(chip).toHaveAttribute('aria-pressed', 'true')
       await chip.click()
       await expect(chip).toHaveAttribute('aria-pressed', 'false')
     }
     await button(page, 'Reset').click()
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-    await page.getByRole('button', { name: /Show .* results?/ }).click()
+    await page.getByRole('button', { name: /Show .* artworks?/ }).click()
     await expect(button(page, 'Filters')).toBeFocused()
   })
 
   test('animated hero controls remain anchored @critical', async ({ page }) => {
+    test.setTimeout(90000)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('./#/home')
     await ready(page)
     for (const width of [320, 800, 1440]) {
       await page.setViewportSize({ width, height: 900 })
-      await button(page, 'Next wallpaper').focus()
+      await button(page, 'Next artwork').focus()
       await bounds(page)
-      // Check the breakpoint immediately, then isolate carousel motion from desktop rail expansion.
-      await page.locator('.rail').evaluate(async (el) => {
-        await Promise.all(el.getAnimations().map((a) => a.finished))
+      // Allow the responsive header to settle, then isolate motion of the deck.
+      await page.locator('.mast,.deck .turn').evaluateAll(async (controls) => {
+        await Promise.allSettled(
+          controls.flatMap((el) => el.getAnimations().map((a) => a.finished)),
+        )
       })
       await bounds(page)
       const positions = () =>
-        page.locator('.feature button,.feature .eyebrow').evaluateAll((els) =>
+        page.locator('.deck .pager button,.deck .actions > *').evaluateAll((els) =>
           els.map((el) => {
             const r = el.getBoundingClientRect()
             return [r.x, r.y]
@@ -243,10 +267,11 @@ test.describe('public build', () => {
         )
       const start = await positions()
       const tints = new Set()
-      const title = () => page.locator('.feature h1 span').last().innerText()
+      const title = () => page.locator('.deck h1').innerText()
       for (let i = 0; i < catalog.home.featured.length; i++) {
         const tint = () =>
-          page.locator('.stage').evaluate((el) => el.style.getPropertyValue('--ambient'))
+          page.locator('.world').evaluate((el) => el.style.getPropertyValue('--night'))
+        await expect(page.locator('.deck.running')).toHaveCount(0)
         const current = await tint()
         expect(current).toMatch(/^#[\da-f]{6}$/i)
         for (const channel of [1, 3, 5])
@@ -269,8 +294,8 @@ test.describe('public build', () => {
     test.setTimeout(60000)
     for (const work of works) {
       await page.goto('./#/wallpapers?art=' + work.slug)
-      const action = page.locator('dialog .primary')
-      await expect(page.locator('dialog h2')).toHaveText(work.title)
+      const action = page.locator('[data-act=jpg]')
+      await expect(page.locator('.editor h1')).toHaveText(work.title)
       await expect(action).toBeEnabled()
       const [file] = await Promise.all([page.waitForEvent('download'), action.click()])
       const jpeg = sharp(await file.path())
@@ -291,22 +316,25 @@ test.describe('public build', () => {
     }
     await seed(page, { requests, ...other })
     await page.goto('./#/favorites?view=downloads')
-    await expect(page.locator('.count')).toHaveText('2')
-    await expect(page.locator('.empty')).toContainText('2 unavailable requests')
+    await expect(page.locator('.request-log article')).toHaveCount(0)
+    await expect(page.locator('.missing')).toContainText('2 unavailable requests')
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-    await button(page, 'Clear history').click()
+    await button(page, 'Clear unavailable').click()
     await expect(page.locator('.empty')).toContainText('No downloads yet')
     await button(page, 'Undo').click()
     await page.reload()
-    await expect(page.locator('.empty')).toContainText('2 unavailable requests')
+    await expect(page.locator('.missing')).toContainText('2 unavailable requests')
     for (const [key, value] of Object.entries({ requests, ...other }))
       expect(await page.evaluate((k) => JSON.parse(localStorage['ndv.' + k]), key)).toEqual(value)
-    await button(page, 'Saved').click()
+    await page.locator('.parts [href="#/saved"]').click()
     await button(page, 'New folder').click()
-    await page.getByLabel('Folder name').fill('Light')
+    await page.getByRole('textbox', { name: 'Folder name' }).fill('Light')
     await button(page, 'Create').click()
+    const folders = page.locator('.folders a')
+    await folders.filter({ hasText: 'Light' }).click()
     await expect(page.locator('.empty')).toContainText('This folder is empty')
-    await page.getByRole('button', { name: /Portraits 1/ }).click()
-    await expect(page.locator('.grid .tile')).toHaveCount(1)
+    await page.locator('.parts [href="#/saved?view=folders"]').click()
+    await folders.filter({ hasText: 'Portraits' }).click()
+    await expect(page.locator('.grid article')).toHaveCount(1)
   })
 })

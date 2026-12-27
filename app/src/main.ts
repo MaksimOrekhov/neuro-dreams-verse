@@ -1,9 +1,13 @@
 import { createApp } from 'vue'
-import { createPinia } from 'pinia'
 import { createGalleryRouter } from './router'
-import App from './App.vue'
-import './theme.css'
-import editions from './content/published.json' with { type: 'json' }
+import './moonlight/global.css'
+import './moonlight/tokens.css'
+import './moonlight/app.css'
+import './moonlight/motion.css'
+import App from './moonlight/App.vue'
+import { pinia } from './moonlight/library'
+import { installMotion } from './moonlight/motion'
+import editions from './content/published.json'
 import type { Edition } from './content/live'
 import { publicCatalog } from './content/publicCatalog'
 
@@ -99,7 +103,6 @@ async function boot() {
     publication.value = prepare(publicCatalog(editions as Edition[]), 'static')
   }
   const timing = snapshot.value.timing
-  const pinia = createPinia()
   app.use(pinia)
   const store = useLibraryStore(pinia)
   if (
@@ -113,6 +116,7 @@ async function boot() {
   }
   const start = performance.now()
   const router = createGalleryRouter()
+  installMotion(router)
   app.use(router)
   await router.isReady()
   const routes = performance.now() - start
@@ -120,4 +124,15 @@ async function boot() {
   if (import.meta.env.DEV)
     performance.mark('gallery-mounted', { detail: { ...timing, routes, degraded: degraded.value } })
 }
-void boot()
+void boot().catch(() => {
+  const section = document.createElement('main')
+  section.className = 'boot'
+  section.setAttribute('role', 'alert')
+  const title = document.createElement('h1')
+  title.textContent = 'The gallery couldn’t load.'
+  const retry = document.createElement('button')
+  retry.textContent = 'Try again'
+  retry.onclick = () => location.reload()
+  section.append(title, retry)
+  document.getElementById('app')!.replaceChildren(section)
+})

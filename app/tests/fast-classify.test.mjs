@@ -147,6 +147,40 @@ test('PR #85 followed by PR #87, push merge and single-parent squash', async (t)
   assert.equal((await classify(root, push(merged, code))).reason, 'non-content')
 })
 
+test('a stale synchronize merge hint needs an exact non-content tree and never opts into fast', async (t) => {
+  const { root, git, commit, record, base } = await fixture(t)
+  const release = commit(base)
+  const priorMerge = commit(base, release)
+  function sync(head, tip) {
+    const event = pull(base, head, tip)
+    event.event.action = 'synchronize'
+    event.event.after = head
+    event.event.pull_request.head.ref = 'feature/ui'
+    event.event.pull_request.merge_commit_sha = priorMerge
+    return event
+  }
+  const content = sync(release, priorMerge)
+  content.event.pull_request.merge_commit_sha = base
+  await assert.rejects(verifyRelease(root, content), /pr-mismatch/)
+  git('read-tree', base)
+  const file = join(root, 'navigation.ts')
+  await writeFile(file, 'navigation')
+  git('add', 'app/navigation.ts')
+  const head = record(git('write-tree'), base)
+  const tip = record(git('write-tree'), base, head)
+  const context = sync(head, tip)
+  assert.deepEqual(await verifyRelease(root, context), { mode: 'full', reason: 'non-content' })
+  const bad = structuredClone(context)
+  bad.event.pull_request.head.ref = 'release/test'
+  await assert.rejects(verifyRelease(root, bad), /pr-mismatch/)
+  await assert.rejects(verifyRelease(root, { ...context, main: () => head }), /stale-main/)
+  const mismatched = structuredClone(context)
+  mismatched.event.after = priorMerge
+  await assert.rejects(verifyRelease(root, mismatched), /pr-mismatch/)
+  const divergent = record(git('rev-parse', base + '^{tree}'), base, head)
+  await assert.rejects(verifyRelease(root, sync(head, divergent)), /merge-tree/)
+})
+
 test('stale main, parallel PR, divergent merge, bad event or shallow history never opt in', async (t) => {
   const { root, checkout, git, commit, record, base } = await fixture(t)
   const head = commit(base)
