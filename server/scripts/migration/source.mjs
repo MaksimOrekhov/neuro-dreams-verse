@@ -28,17 +28,20 @@ export function exportHistory() {
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim()
   requireMatch(git('rev-parse', '--is-shallow-repository') === 'false', 'full_history_required')
-  const revision = git('rev-parse', 'HEAD')
+  const checkout = git('rev-parse', 'HEAD')
+  const paths = ['app/src/content', 'app/public/releases']
+  const revision = git('log', '-1', '--format=%H', checkout, '--', ...paths)
   const check = () => {
     requireMatch(
-      git('rev-parse', 'HEAD') === revision &&
-        !git('diff', '--name-only', revision, '--', 'app/src/content', 'app/public/releases'),
+      git('rev-parse', 'HEAD') === checkout &&
+        !git('diff', '--name-only', checkout, '--', ...paths) &&
+        !git('ls-files', '--others', '--', ...paths),
       'dirty_source',
     )
   }
   check()
   const bodies = {}
-  const commits = git('log', '--reverse', '--format=%H', '--diff-filter=AM', revision, '--', path)
+  const commits = git('log', '--reverse', '--format=%H', '--diff-filter=AM', checkout, '--', path)
   requireMatch(commits, 'missing_history')
   const history = commits.split(/\s+/).map((commit) => {
     const entries = JSON.parse(git('show', commit + ':' + path))
@@ -51,7 +54,7 @@ export function exportHistory() {
   })
   const archive = { revision, history, bodies, approved: current().map((e) => hash(e)) }
   check()
-  return { archive, check }
+  return { archive, check, checkout }
 }
 
 export function ledger(data, prior = []) {
@@ -129,7 +132,7 @@ export async function inspectSource({
   const summary = {
     revision: archive.revision,
     history: hash(archive),
-    editions: archive.history.length,
+    historyRevisions: archive.history.length,
     digest: source.digest,
     works: data.works.length,
     collections: data.releases.length,

@@ -55,10 +55,17 @@ async function run() {
   let report, client
   try {
     if (action === 'export') {
-      const { archive } = exportHistory()
-      await approved({ archive })
-      await save('history.json', JSON.stringify(archive))
-      report = { result: 'exported', revision: archive.revision, archiveDigest: hash(archive) }
+      const { archive, checkout, check } = exportHistory()
+      const source = await approved({ archive, check })
+      source.check()
+      const bundle = { archive, checkout, digest: source.digest }
+      await save('history.json', JSON.stringify(bundle))
+      report = {
+        result: 'exported',
+        checkout,
+        revision: archive.revision,
+        archiveDigest: hash(bundle),
+      }
     } else {
       const config = settings()
       const db = config.database
@@ -81,13 +88,15 @@ async function run() {
       await client.connect()
       const load = async () => {
         if (!config.production) return approved()
-        const archive = JSON.parse(await readFile('/review/history.json', 'utf8'))
+        const bundle = JSON.parse(await readFile('/review/history.json', 'utf8'))
         requireMatch(
-          hash(archive) === process.env.NDV_ARCHIVE_DIGEST &&
-            archive.revision === process.env.NDV_SOURCE_REVISION,
+          hash(bundle) === process.env.NDV_ARCHIVE_DIGEST &&
+            bundle.checkout === process.env.NDV_SOURCE_REVISION,
           'history_mismatch',
         )
-        return approved({ archive })
+        const source = await approved({ archive: bundle.archive })
+        requireMatch(source.digest === bundle.digest, 'source_checksum')
+        return source
       }
       const ctx = {
         client,

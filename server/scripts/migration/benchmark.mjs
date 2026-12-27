@@ -109,8 +109,7 @@ for (const [dataset, n] of [
     const load = data
       ? () => inspectSource({ data, root, archive: { revision: dataset, history: [] } })
       : constrained
-        ? async () =>
-            approved({ archive: JSON.parse(await readFile('/input/history.json', 'utf8')) })
+        ? async () => approved(JSON.parse(await readFile('/input/history.json', 'utf8')))
         : approved
     for (let trial = 1; trial <= 3; trial++)
       await lab(({ config, target, root: vault }) =>

@@ -16,6 +16,21 @@ on:
 permissions:
   contents: read
 jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+      - run: |
+          npm ci --prefix app --no-audit --ignore-scripts
+          npm ci --prefix server --no-audit --ignore-scripts
+          bash scripts/migration-compose.sh
   benchmark:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

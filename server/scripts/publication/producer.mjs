@@ -13,8 +13,14 @@ import { origin } from '../account-stack.mjs'
 export const enable = (context) => sandbox(context, 'synthetic-only')
 export async function produce(query, name, serial = 0) {
   const base = await receipt(query)
-  const releases = (await query('select slug,number from releases')).rows
-  const works = (await query('select slug,id from works')).rows.map((w) => ({
+  const releases = (
+    await query(
+      "select slug,release_number as number from catalog_identities where kind='releases'",
+    )
+  ).rows
+  const works = (
+    await query("select slug,public_id as id from catalog_identities where kind='works'")
+  ).rows.map((w) => ({
     ...w,
     id: Number(w.id),
   }))

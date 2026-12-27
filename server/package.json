@@ -11,6 +11,7 @@
     "migration:reconcile": "node --import tsx scripts/migration/cli.mjs reconcile",
     "migration:test": "node --import tsx --test --test-concurrency=1 scripts/migration/test.mjs",
     "migration:benchmark": "node --import tsx scripts/migration/benchmark.mjs",
+    "migration:browser": "node --import tsx scripts/migration/browser.mjs",
     "backup:create": "node --import tsx scripts/backup/cli.mjs create",
     "backup:list": "node --import tsx scripts/backup/cli.mjs list",
     "backup:verify": "node --import tsx scripts/backup/cli.mjs verify",
