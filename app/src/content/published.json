@@ -415,5 +415,185 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "silver-and-thorn",
+      "number": 8,
+      "title": "Silver and Thorn",
+      "description": "Silver hair catches the light beneath delicate flowers and a ruby crown. Sunlit ivory gives way to deep violet and the black velvet of a throne.",
+      "theme": "Myth",
+      "publishedAt": "2026-12-27",
+      "swatches": ["#a689ff", "#fa92b4", "#d5deef"],
+      "cover": 10012,
+      "id": "silver-and-thorn",
+      "members": [10010, 10011, 10012, 10013]
+    },
+    "works": [
+      {
+        "id": 10010,
+        "slug": "ivory-blossom",
+        "title": "Ivory Blossom",
+        "alt": "A silver-haired woman with pointed ears and turquoise eyes wears a white flower circlet, turquoise earrings and an ivory dress with gold trim.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "50% 29%",
+        "landscape": "50% 19%",
+        "tags": ["White flower", "Turquoise", "Sunlight", "Gold trim"],
+        "palette": ["Gold", "Silver", "Rose"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#4a3826",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silver-and-thorn/ivory-blossom-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 19696
+          },
+          "preview": {
+            "url": "./releases/silver-and-thorn/ivory-blossom-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 204284
+          },
+          "download": {
+            "url": "./releases/silver-and-thorn/ivory-blossom-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 478666
+          }
+        }
+      },
+      {
+        "id": 10011,
+        "slug": "a-pearl-at-dusk",
+        "title": "A Pearl at Dusk",
+        "alt": "A woman with braided silver hair turns toward the viewer against a dark background. A gold and black flower adorns her temple above a pointed ear.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "46% 31%",
+        "landscape": "47% 29%",
+        "tags": ["Gold lily", "Pearl", "Braids", "Lavender"],
+        "palette": ["Rose", "Silver", "Gold"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#4b2440",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silver-and-thorn/a-pearl-at-dusk-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 19578
+          },
+          "preview": {
+            "url": "./releases/silver-and-thorn/a-pearl-at-dusk-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 184274
+          },
+          "download": {
+            "url": "./releases/silver-and-thorn/a-pearl-at-dusk-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 441592
+          }
+        }
+      },
+      {
+        "id": 10012,
+        "slug": "violet-in-flight",
+        "title": "Violet in Flight",
+        "alt": "A woman with a high silver ponytail looks back over her shoulder. A violet lily rests above her pointed ear, and purple petals drift around her dark dress.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "46% 25%",
+        "landscape": "45% 22%",
+        "tags": ["Violet lily", "Ponytail", "Petals", "Black lace"],
+        "palette": ["Violet", "Rose", "Silver"],
+        "hair": "Silver",
+        "light": "Dark",
+        "tint": "#3f1f51",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silver-and-thorn/violet-in-flight-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 21684
+          },
+          "preview": {
+            "url": "./releases/silver-and-thorn/violet-in-flight-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 214500
+          },
+          "download": {
+            "url": "./releases/silver-and-thorn/violet-in-flight-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 496182
+          }
+        }
+      },
+      {
+        "id": 10013,
+        "slug": "the-ruby-throne",
+        "title": "The Ruby Throne",
+        "alt": "A silver-haired woman with pointed ears sits upright on a black tufted throne. She wears a dark jeweled crown, red drop earrings and a black and red gown.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "50% 25%",
+        "landscape": "50% 18%",
+        "tags": ["Ruby crown", "Throne", "Red jewels", "Corset"],
+        "palette": ["Rose", "Gold", "Red"],
+        "hair": "Silver",
+        "light": "Dark",
+        "tint": "#532332",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silver-and-thorn/the-ruby-throne-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 19734
+          },
+          "preview": {
+            "url": "./releases/silver-and-thorn/the-ruby-throne-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 201446
+          },
+          "download": {
+            "url": "./releases/silver-and-thorn/the-ruby-throne-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 473168
+          }
+        }
+      }
+    ]
   }
 ]
