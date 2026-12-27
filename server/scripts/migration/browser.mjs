@@ -11,7 +11,7 @@ import { createApplication } from '../../src/application.ts'
 import { fixture, review } from './fixture.mjs'
 import { migrate } from './engine.mjs'
 import { approved } from './source.mjs'
-import { atmosphere } from '../../../app/src/atmosphere.ts'
+import { grade } from '../../../app/src/moonlight/lighting.ts'
 import { planGallery } from '../../../scripts/production-catalog.mjs'
 import { checkWeb } from '../../../scripts/production-browser.mjs'
 import entries from '../../../app/src/content/published.json' with { type: 'json' }
@@ -133,8 +133,8 @@ async function match(engine, bases) {
             await p.goto(bases[index] + '?case=' + i + '#/' + route)
             await expect(p.locator('h1').first()).toBeVisible()
             if (route.includes('?art=')) {
-              await expect(p.locator('dialog .primary')).toBeEnabled()
-              await expect(p.locator('dialog a[download]')).toHaveAttribute(
+              await expect(p.locator('.editor [data-act=jpg]')).toBeEnabled()
+              await expect(p.locator('.editor a[download]')).toHaveAttribute(
                 'href',
                 index ? /^\/media\/v1\// : /^\.\/releases\//,
               )
@@ -187,7 +187,7 @@ async function interact(base) {
     const p = await browser.newPage()
     p.setDefaultTimeout(12000)
     const button = (name) => p.getByRole('button', { name, exact: true })
-    const dialog = p.locator('dialog')
+    const dialog = p.locator('.editor')
     const work = gallery.works[0]
     const release = gallery.releases.at(-1)
     await p.goto(
@@ -197,38 +197,53 @@ async function interact(base) {
         '&q=' +
         encodeURIComponent(work.title),
     )
-    await button(work.theme + ' ' + work.title).waitFor()
+    await p.locator('#open-' + work.id).waitFor()
     await button('Save ' + work.title).click()
     await p.goto(base + '#/favorites')
     for (const name of ['Select', 'Select all', 'Add to folder']) await button(name).click()
-    await p.getByLabel('Folder name').fill('Portraits')
-    await button('Create').click()
+    await p.getByRole('dialog').getByRole('textbox').fill('Portraits')
+    await button('Save artwork').click()
+    await p.locator('.parts [href$="view=folders"]').click()
+    await p.locator('.folders a').filter({ hasText: 'Portraits' }).click()
     await expect(p).toHaveURL(/view=/)
     await p.reload()
-    await button('Delete folder and keep favorites').click()
+    await button('Delete folder').click()
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
     await button('Undo').click()
     await expect(p.locator('.folders')).toContainText('Portraits')
     await p.goto(base + '#/collections/' + release.slug)
-    await button('Save collection').click()
+    await button('Save collection, ' + release.title).click()
     await button('Undo').click()
-    await expect(button('Save collection')).toHaveAttribute('aria-pressed', 'false')
-    await p.locator('article.catalog .tile').first().click()
+    await expect(button('Save collection, ' + release.title)).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    await p.locator('.within > .grid [id^="preview-"]').first().click()
     const tints = []
     for (const [i, id] of release.members.entries()) {
-      if (i) await button('Next wallpaper').click()
+      if (i) await button('Next artwork').click()
       const w = gallery.works.find((w) => w.id === id)
-      await expect(dialog.locator('h2')).toHaveText(w.title)
-      await expect(dialog.locator('.primary')).toBeEnabled()
+      await expect(dialog.locator('h1')).toHaveText(w.title)
+      await expect(dialog.locator('[data-act=jpg]')).toBeEnabled()
       tints.push(
-        (await dialog.evaluate((el) => getComputedStyle(el).getPropertyValue('--tint'))).trim(),
+        (
+          await p
+            .locator('.world')
+            .evaluate((el) => getComputedStyle(el).getPropertyValue('--light'))
+        ).trim(),
       )
-      for (const name of ['Clean', 'Home', 'Lock', '9:16'])
+      for (const name of ['Clean', 'Home', 'Lock'])
         await dialog.getByRole('button', { name, exact: true }).click()
-      await dialog.locator('canvas').press('=')
-      await dialog.locator('canvas').press('ArrowDown')
-      await expect(p.getByLabel('Zoom', { exact: true })).toHaveValue('1.1')
+      await dialog.locator('[data-act=device]').click()
+      await p.locator('[data-act=device-ratios]').click()
+      await p.locator('[role=option][data-value="ratio-16"]').click()
+      await expect(dialog).toHaveAttribute('data-device', 'ratio-16')
+      await expect(p.locator('.moon-popup')).toHaveCount(0)
+      await dialog.locator('[data-crop]').press('=')
+      await dialog.locator('[data-crop]').press('ArrowDown')
+      await expect(p.getByLabel('Zoom', { exact: true })).toHaveValue('110')
       for (const [locator, jpg] of [
-        [dialog.locator('.primary'), true],
+        [dialog.locator('[data-act=jpg]'), true],
         [dialog.locator('a[download]'), false],
       ]) {
         const [file] = await Promise.all([p.waitForEvent('download'), locator.click()])
@@ -239,7 +254,7 @@ async function interact(base) {
     }
     assert.deepEqual(
       tints,
-      release.members.map((id) => atmosphere(gallery.works.find((w) => w.id === id))),
+      release.members.map((id) => grade(gallery.works.find((w) => w.id === id))[1]),
     )
   } finally {
     await browser.close()

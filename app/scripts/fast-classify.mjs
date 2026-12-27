@@ -78,8 +78,7 @@ function range(root, { name, event, sha: tip }, base) {
         pr.head.sha !== base &&
         parents.length === 2 &&
         parents[0] === base &&
-        parents[1] === pr.head.sha &&
-        (pr.merge_commit_sha == null || pr.merge_commit_sha === tip),
+        parents[1] === pr.head.sha,
       'pr-mismatch',
     )
   } else {
@@ -203,7 +202,33 @@ export async function verifyRelease(root, context) {
   const changes = delta(root, base, tip)
   const paths = changes.map((item) => item.path)
   const pr = event.pull_request
-  if (!paths.some((p) => p === catalog || p.startsWith(releases) || p === releases.slice(0, -1))) {
+  const content = paths.some(
+    (p) => p === catalog || p.startsWith(releases) || p === releases.slice(0, -1),
+  )
+  if (name === 'pull_request' && pr.merge_commit_sha != null && pr.merge_commit_sha !== tip) {
+    // A synchronize payload can still name the previous test merge. Only a
+    // full, non-release build can prove the checkout independently. range()
+    // already verified HEAD and both ordered parents against this event.
+    requireProof(
+      !content &&
+        event.action === 'synchronize' &&
+        sha(pr.merge_commit_sha) &&
+        event.after === pr.head.sha &&
+        pr.base.repo?.full_name &&
+        pr.base.repo.full_name === pr.head.repo?.full_name &&
+        pr.head.ref &&
+        !pr.head.ref.startsWith('release/'),
+      'pr-mismatch',
+    )
+    checkMain(root, context, base)
+    git(root, 'merge-base', '--is-ancestor', base, pr.head.sha)
+    requireProof(
+      git(root, 'rev-parse', tip + '^{tree}').trim() ===
+        git(root, 'rev-parse', pr.head.sha + '^{tree}').trim(),
+      'merge-tree',
+    )
+  }
+  if (!content) {
     requireProof(!pr?.head?.ref?.startsWith('release/'), 'missing-release')
     return full('non-content')
   }

@@ -12,6 +12,8 @@ const types = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
 }
@@ -52,14 +54,21 @@ export async function previewFiles({ root, entries, result }) {
     `
  document.title='Private review · '+document.title
  document.addEventListener('click',e=>{
- if(e.target.closest('a[download],.viewer .actions button,[aria-label="Copy wallpaper link"]')){
+ if(e.target.closest('a[download],.viewer .actions button,[aria-label="Copy wallpaper link"],button.file,[data-act="download"],[data-act="webp"],[data-act="jpg"],[data-act="send"],[data-act="share"],[data-act="copy"]')){
  e.preventDefault()
  e.stopImmediatePropagation()
  }
  },true)
  `,
   )
-  for (const name of ['logo.svg', 'moonlit-valley.webp'])
+  for (const name of [
+    'logo.svg',
+    'moonlit-valley.webp',
+    'devices.json',
+    'seal.svg',
+    'brand/favicon.svg',
+    'brand/apple-touch-icon.png',
+  ])
     files.set(name, await readFile(join(root, 'public', name)))
   for (const work of catalog.works) {
     const location = result.entry.works.includes(work) ? result.stage : join(root, 'public')
@@ -71,7 +80,7 @@ export async function previewFiles({ root, entries, result }) {
 export async function serve(files, slug, ttl = 600000) {
   const prefix = '/' + randomBytes(24).toString('hex') + '/'
   const server = createServer((req, res) => {
-    const url = req.url
+    const url = req.url.replace(/\.webp\?retry=\d+$/, '.webp')
     const name = url.startsWith(prefix) ? url.slice(prefix.length) || 'index.html' : null
     if (
       req.headers.host !== '127.0.0.1:' + server.address().port ||

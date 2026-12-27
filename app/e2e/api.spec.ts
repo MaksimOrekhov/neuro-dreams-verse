@@ -65,14 +65,78 @@ async function mock(page: Page, extra = false) {
 }
 const refresh = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
 const note = (page: Page) => page.locator('.catalog-note')
+
+test('a 1,000-work gallery pages, restores the open card and selects across pages', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  const {
+    data: { catalog },
+  } = await mock(page)
+  const release = catalog.releases.find((item) => item.slug === 'winter-watch')!
+  const original = catalog.works.find((item) => item.id === release.cover)!
+  for (let id = polarId; catalog.works.length < 1000; id++) {
+    const work = { ...structuredClone(original), id, slug: 'winter-' + id, title: 'Winter ' + id }
+    for (const asset of Object.values(work.variants)) {
+      const path = files.get(asset.url)!
+      asset.url = asset.url.replace('/' + original.id + '-', '/' + id + '-')
+      files.set(asset.url, path)
+    }
+    catalog.works.push(work)
+    release.members.push(id)
+  }
+  await page.goto(base + '#/gallery')
+  const cards = page.locator('.grid .target')
+  await expect(page.locator('.summary')).toContainText('1000 artworks')
+  await expect(cards).toHaveCount(48)
+  await button(page, 'Show more').click()
+  await expect(cards).toHaveCount(96)
+  const next = cards.nth(48)
+  await expect(next).toBeFocused()
+  const title = await next.innerText()
+  await next.click()
+  await expect(page.locator('.work h1')).toHaveText(title)
+  await button(page, 'Back').click()
+  await expect(cards).toHaveCount(96)
+  await expect(next).toBeFocused()
+  await button(page, 'Select artworks').click()
+  await button(page, 'Select all').click()
+  await expect(page.locator('.selection [role=status]')).toHaveText('1000 selected')
+  await expect(page.locator('.grid .chosen')).toHaveCount(96)
+  await button(page, 'Save').click()
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage['ndv.saved']).length))
+    .toBe(1000)
+  await page.getByRole('searchbox').fill('Moonveil')
+  await expect(cards).toHaveCount(1)
+  await expect(cards.first()).toHaveText('Moonveil')
+})
 async function retry(page: Page) {
   await note(page).getByRole('button').click()
   await expect(note(page)).toHaveCount(0)
 }
+const preview = (page: Page, title: string) =>
+  page.getByRole('link', { name: 'Preview ' + title, exact: true })
+const recoveredImage = (page: Page, id: number) =>
+  page.locator('.grid article[data-work="' + id + '"] .picture:not(.failed):not(.loading) img')
+async function ratio(page: Page, value: number) {
+  await page.locator('[data-act=device]').click()
+  await page.locator('[data-act=device-ratios]').click()
+  await page.getByRole('option', { name: '9:' + value, exact: true }).click()
+  await expect(page.locator('.editor')).toHaveAttribute('data-device', 'ratio-' + value)
+  await expect(page.locator('.moon-popup')).toHaveCount(0)
+}
+async function fileSelected(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Save to folders' })
+  await dialog.getByRole('button', { name: /^Save (?:\d+ )?artworks?$/ }).click()
+  await expect(dialog).toHaveCount(0)
+}
 async function folder(page: Page, name: string) {
   for (const label of ['Select', 'Select all', 'Add to folder']) await button(page, label).click()
-  await page.getByLabel('Folder name').fill(name)
-  await button(page, 'Create').click()
+  await page.getByRole('textbox', { name: 'Folder name' }).fill(name)
+  await fileSelected(page)
+  await page.locator('.parts [href="#/saved?view=folders"]').click()
+  await page.locator('.folders a').filter({ hasText: name }).click()
   await expect(page).toHaveURL(/view=/)
 }
 test('mixed downloads survive withdrawal, filtering, clear, Undo and republication @critical', async ({
@@ -93,18 +157,19 @@ test('mixed downloads survive withdrawal, filtering, clear, Undo and republicati
   )
   const url = base + '#/favorites?view=downloads'
   await page.goto(url)
-  const rows = page.locator('.request-log button')
+  const rows = page.locator('.request-log article')
   await expect(rows).toHaveCount(3)
   state.data = { ...fixture(), revision: '3' }
   await refresh(page)
   await expect(rows).toHaveCount(1)
   await expect(page.locator('.missing')).toContainText('2 unavailable requests')
-  await expect(page.locator('.count')).toHaveText('3')
+  expect(await page.evaluate(() => JSON.parse(localStorage['ndv.requests']))).toHaveLength(3)
   await page.goto(url + '&q=polar')
-  await expect(page.locator('.empty')).toContainText('No matching requests')
-  await button(page, 'Show all').click()
+  await expect(page.locator('.empty')).toContainText('No matches')
+  await page.locator('.empty button').filter({ hasText: 'Clear search' }).click()
   await button(page, 'Clear history').click()
-  await expect(page.locator('.empty')).toContainText('2 unavailable requests')
+  await expect(rows).toHaveCount(0)
+  await expect(page.locator('.missing')).toContainText('2 unavailable requests')
   await button(page, 'Undo').click()
   await button(page, 'Clear unavailable').click()
   await expect(rows).toHaveCount(1)
@@ -135,7 +200,7 @@ test('production gallery never contacts backend @critical', async ({ page }) => 
     await page.goto('./#/' + path)
     await ready(page)
   }
-  await expect(page.locator('dialog .primary')).toBeEnabled()
+  await expect(page.locator('[data-act=jpg]')).toBeEnabled()
   expect(requests).toEqual([])
 })
 test('conditional cache, real refresh, malformed cache and API-only direct entry @critical', async ({
@@ -150,15 +215,15 @@ test('conditional cache, real refresh, malformed cache and API-only direct entry
   state.offline = false
   state.data = fixture(true)
   await retry(page)
-  await button(page, 'Myth Polar Light').click()
-  await expect(page.locator('dialog h2')).toHaveText('Polar Light')
+  await preview(page, 'Polar Light').click()
+  await expect(page.locator('.editor h1')).toHaveText('Polar Light')
   await page.reload()
-  await expect(page.locator('dialog h2')).toHaveText('Polar Light')
+  await expect(page.locator('.editor h1')).toHaveText('Polar Light')
   expect(state.requests.at(-1)).toBe('"v2"')
   await page.goBack()
-  await expect(page.locator('dialog')).toHaveCount(0)
+  await expect(page.locator('.editor')).toHaveCount(0)
   await page.goForward()
-  await expect(page.locator('dialog h2')).toHaveText('Polar Light')
+  await expect(page.locator('.editor h1')).toHaveText('Polar Light')
   await page.evaluate(
     () =>
       new Promise<void>((done, reject) => {
@@ -179,7 +244,7 @@ test('conditional cache, real refresh, malformed cache and API-only direct entry
       }),
   )
   await page.reload()
-  await expect(page.locator('dialog h2')).toHaveText('Polar Light')
+  await expect(page.locator('.editor h1')).toHaveText('Polar Light')
   expect(state.requests.at(-1)).toBeUndefined()
 })
 test('two tabs retain API-only folder, bookmark and downloads without an offline snapshot @critical', async ({
@@ -194,12 +259,12 @@ test('two tabs retain API-only folder, bookmark and downloads without an offline
   await other.goto(base + '#/wallpapers')
   await expect(note(other)).toBeVisible()
   await page.goto(base + '#/collections/polar')
-  await button(page, 'Save collection').click()
-  await button(page, 'Myth Polar Light').click()
-  await page.locator('dialog .favorite').click()
-  await Promise.all([page.waitForEvent('download'), page.locator('dialog .primary').click()])
-  await button(page, 'Close preview').click()
-  await expect(page.locator('dialog')).toHaveCount(0)
+  await button(page, 'Save collection, Polar').click()
+  await preview(page, 'Polar Light').click()
+  await page.locator('.editor .heart').click()
+  await Promise.all([page.waitForEvent('download'), page.locator('[data-act=jpg]').click()])
+  await button(page, 'Back from preview').click()
+  await expect(page.locator('.editor')).toHaveCount(0)
   await page.goto(base + '#/favorites')
   await folder(page, 'Polar')
   await button(other, 'Save Moonveil').click()
@@ -215,10 +280,11 @@ test('two tabs retain API-only folder, bookmark and downloads without an offline
   )
   a.offline = a.broken = true
   await page.goto(base + '#/collections/polar?art=polar-light')
+  await expect(page).toHaveURL(/preview\/polar-light/)
   await Promise.all([other.reload(), page.reload()])
   await expect(note(page)).toContainText('temporarily unavailable')
   await expect(note(other)).toBeVisible()
-  await expect(page).toHaveURL(/polar\?art=polar-light/)
+  await expect(page).toHaveURL(/preview\/polar-light/)
   const read = () =>
     other.evaluate(() =>
       ['saved', 'folders', 'collections', 'recent', 'requests'].map((k) =>
@@ -234,7 +300,7 @@ test('two tabs retain API-only folder, bookmark and downloads without an offline
   a.offline = a.broken = b.offline = b.broken = false
   await retry(page)
   await retry(other)
-  await expect(page.locator('dialog h2')).toHaveText('Polar Light')
+  await expect(page.locator('.editor h1')).toHaveText('Polar Light')
   expect(await read()).toEqual(before)
   await other.goto(base + '#/favorites?view=downloads')
   await expect(other.locator('.request-log')).toContainText('Polar Light')
@@ -244,27 +310,32 @@ test('API preview ratios, screens, failed export and original retry @critical', 
 }) => {
   const state = await mock(page)
   await page.goto(base + '#/wallpapers?art=holly-archer')
-  const dialog = page.locator('dialog')
-  const action = dialog.locator('.primary')
+  const editor = page.locator('.editor')
+  const action = editor.locator('[data-act=jpg]')
   await expect(action).toBeEnabled()
   expect(state.downloads).toBe(0)
   for (const name of ['Clean', 'Home', 'Lock'])
-    await dialog.getByRole('button', { name, exact: true }).click()
-  for (const [ratio, width] of [
+    await editor.getByRole('button', { name, exact: true }).click()
+  for (const [value, width] of [
     [20, 979],
     [16, 1224],
     [18, 1088],
     [19.5, 1004],
   ]) {
-    await button(page, '9:' + ratio).click()
+    await ratio(page, value)
     await expect(action).toContainText(width + ' × 2176')
   }
   state.broken = true
   await action.click()
-  await expect(dialog).toContainText('Could not create')
+  await expect(page.locator('.notice')).toContainText('Could not create')
   expect(await page.evaluate(() => localStorage.getItem('ndv.requests'))).toBeNull()
   state.broken = false
-  await verifyOriginal(page, 'Holly Archer', 'public/media/holly-archer-v1-download.webp')
+  await verifyOriginal(
+    page,
+    'Holly Archer',
+    'public/media/holly-archer-v1-download.webp',
+    editor.locator('[data-act=webp]'),
+  )
   await page.reload()
   await expect(action).toBeEnabled()
   await Promise.all([page.waitForEvent('download'), action.click()])
@@ -296,7 +367,7 @@ for (const width of [320, 390, 768, 1440])
       const capture = async (tab: Page, root: string) => {
         await tab.goto(root + '?scenario=' + routes.indexOf(path) + '#/' + path)
         await ready(tab)
-        if (path.includes('art=')) await expect(tab.locator('dialog .primary')).toBeEnabled()
+        if (path.includes('art=')) await expect(tab.locator('[data-act=jpg]')).toBeEnabled()
         expect(await tab.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         )
@@ -364,7 +435,7 @@ test('loading, fallback and Retry keep focus and URL without IndexedDB', async (
 test('fallback edits keep unavailable members through reload, Retry and Undo', async ({ page }) => {
   const state = await mock(page, true)
   await page.goto(base + '#/collections/polar')
-  await button(page, 'Save collection').click()
+  await button(page, 'Save collection, Polar').click()
   await button(page, 'Save Polar Light').click()
   await page.goto(base + '#/favorites')
   await folder(page, 'Polar')
@@ -376,20 +447,22 @@ test('fallback edits keep unavailable members through reload, Retry and Undo', a
   await button(page, 'Save Moonveil').click()
   await page.goto(base + '#/favorites')
   for (const name of ['Select', 'Select all', 'Add to folder']) await button(page, name).click()
-  await page.locator('.targets button').click()
+  await page.getByRole('checkbox', { name: /Polar/ }).check()
+  await fileSelected(page)
   await page.reload()
   await expect(note(page)).toBeVisible()
   await expect(page.locator('.grid article')).toHaveCount(1)
   const ids = () => page.evaluate(() => JSON.parse(localStorage['ndv.folders'])[0].ids)
   expect(await ids()).toEqual([polarId, 0])
-  await button(page, 'Save Moonveil').click()
+  await button(page, 'Remove from Saved: Moonveil').click()
   await expect(button(page, 'Undo')).toBeVisible()
   state.offline = state.broken = false
   await retry(page)
   await button(page, 'Undo').click()
   await expect(page.locator('.grid article')).toHaveCount(2)
   expect(await ids()).toEqual([polarId, 0])
-  await expect(page.locator('.pins')).toContainText('Polar')
+  await page.locator('.parts [href="#/saved?view=series"]').click()
+  await expect(page.locator('.exhibit')).toContainText('Polar')
 })
 test('unavailable image can retry the exact server URL', async ({ page }) => {
   const state = await mock(page)
@@ -398,9 +471,11 @@ test('unavailable image can retry the exact server URL', async ({ page }) => {
   await expect(note(page)).toBeVisible()
   state.broken = false
   await button(page, 'Retry Holly Archer').click()
-  await expect(button(page, 'Myth Holly Archer')).toBeEnabled()
+  await expect(recoveredImage(page, 10001)).toBeVisible()
+  await expect(preview(page, 'Holly Archer')).toBeEnabled()
   await retry(page)
-  await expect(button(page, 'Myth Holly Archer')).toBeEnabled()
+  await expect(recoveredImage(page, 10001)).toBeVisible()
+  await expect(preview(page, 'Holly Archer')).toBeEnabled()
 })
 async function stored(page: Page, patch?: Record<string, unknown>) {
   return page.evaluate(
@@ -459,11 +534,11 @@ test('NDV31 repairs inflated corrupt snapshot @critical', async ({ page }) => {
   const state = await seed(page)
   await stored(page, { revision: '999', body: '{' })
   await page.reload()
-  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+  await expect(preview(page, 'Polar Light')).toBeVisible()
   await expect.poll(() => stored(page)).toBe('2')
   state.offline = true
   await page.reload()
-  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+  await expect(preview(page, 'Polar Light')).toBeVisible()
   expect(state.requests.at(-1)).toBe('"v2"')
 })
 test('NDV31 partial outage @critical', async ({ page }) => {
@@ -495,7 +570,7 @@ test('NDV31 rollback @critical', async ({ page }) => {
   state.data = fixture(true)
   await retry(page)
   await page.goto(base + '#/favorites')
-  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+  await expect(preview(page, 'Polar Light')).toBeVisible()
 })
 test('NDV31 restore missing collection @critical', async ({ page }) => {
   const state = await seed(page, false)
@@ -541,11 +616,11 @@ for (const kind of [
       ...(kind === 'source' ? { source: 'elsewhere' } : {}),
     })
     await page.reload()
-    await expect(button(page, 'Myth Polar Light')).toBeVisible()
+    await expect(preview(page, 'Polar Light')).toBeVisible()
     expect(state.requests.at(-1)).toBeUndefined()
     expect(await stored(page)).toBe('2')
     await page.reload()
-    await expect(button(page, 'Myth Polar Light')).toBeVisible()
+    await expect(preview(page, 'Polar Light')).toBeVisible()
     expect(state.requests.at(-1)).toBe('"v2"')
   })
 }
@@ -573,7 +648,7 @@ test('NDV31 single failed first thumbnail keeps cached gallery', async ({ page }
   await page.route('**/media/v1/0-thumb-*', (r) => r.fulfill({ status: 503 }))
   await page.reload()
   await expect(button(page, 'Retry Moonveil')).toBeVisible()
-  await expect(button(page, 'Myth Polar Light')).toBeEnabled()
+  await expect(preview(page, 'Polar Light')).toBeEnabled()
 })
 for (const event of ['focus', 'online']) {
   test(
@@ -582,13 +657,14 @@ for (const event of ['focus', 'online']) {
       const state = await seed(page)
       state.offline = true
       await page.goto(base + '#/wallpapers?q=polar&art=missing')
+      await expect(page).toHaveURL(/preview\/missing/)
       await page.reload()
       await expect(note(page)).toBeVisible()
       const length = await page.evaluate(() => history.length)
       state.offline = false
       await page.evaluate((name) => window.dispatchEvent(new Event(name)), event)
       await expect(page).toHaveURL(/wallpapers\?q=polar$/)
-      await expect(button(page, 'Myth Polar Light')).toBeVisible()
+      await expect(preview(page, 'Polar Light')).toBeVisible()
       expect(await page.evaluate(() => history.length)).toBe(length)
     },
   )
@@ -607,7 +683,7 @@ test('NDV31 navigation during delayed Retry wins', async ({ page }) => {
   })
   await note(page).getByRole('button').click()
   await page.goto(base + '#/wallpapers?q=polar')
-  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+  await expect(preview(page, 'Polar Light')).toBeVisible()
   gate.resolve()
   await expect(note(page)).toHaveCount(0)
   await expect(page).toHaveURL(/wallpapers\?q=polar$/)
@@ -620,7 +696,7 @@ test('NDV31 quota failure leaves online gallery usable', async ({ page }) => {
   })
   await mock(page, true)
   await page.goto(base + '#/wallpapers')
-  await expect(button(page, 'Myth Polar Light')).toBeEnabled()
+  await expect(preview(page, 'Polar Light')).toBeEnabled()
   await expect(note(page)).toHaveCount(0)
 })
 for (const rollback of [true, false]) {
@@ -644,7 +720,7 @@ for (const rollback of [true, false]) {
       gate.resolve()
       await expect(note(page)).toBeVisible()
       expect(await stored(page)).toBe(next.data.revision)
-      await expect(button(page, 'Myth Polar Light')).toHaveCount(rollback ? 0 : 1)
+      await expect(preview(page, 'Polar Light')).toHaveCount(rollback ? 0 : 1)
     },
   )
 }
@@ -676,12 +752,12 @@ test('NDV31 corrupted cache, offline folder and history Undo survive two tabs an
   test.setTimeout(60000)
   const a = await mock(page, true)
   await page.goto(base + '#/collections/polar')
-  await button(page, 'Save collection').click()
-  await button(page, 'Myth Polar Light').click()
-  await page.locator('dialog .favorite').click()
-  await Promise.all([page.waitForEvent('download'), page.locator('dialog .primary').click()])
-  await button(page, 'Close preview').click()
-  await expect(page.locator('dialog')).toHaveCount(0)
+  await button(page, 'Save collection, Polar').click()
+  await preview(page, 'Polar Light').click()
+  await page.locator('.editor .heart').click()
+  await Promise.all([page.waitForEvent('download'), page.locator('[data-act=jpg]').click()])
+  await button(page, 'Back from preview').click()
+  await expect(page.locator('.editor')).toHaveCount(0)
   await page.goto(base + '#/favorites')
   await folder(page, 'Polar')
   const other = await context.newPage()
@@ -692,17 +768,13 @@ test('NDV31 corrupted cache, offline folder and history Undo survive two tabs an
   await expect(note(page)).toBeVisible()
   await expect(note(other)).toBeVisible()
   await button(other, 'Save Moonveil').click()
-  await other
-    .locator('.grid article')
-    .filter({ has: other.getByRole('button', { name: / Moonveil$/ }) })
-    .first()
-    .locator('.tile')
-    .click()
-  await button(other, 'Close preview').click()
-  await expect(other.locator('dialog')).toHaveCount(0)
+  await preview(other, 'Moonveil').click()
+  await button(other, 'Back from preview').click()
+  await expect(other.locator('.editor')).toHaveCount(0)
   await other.goto(base + '#/favorites')
   for (const name of ['Select', 'Select all', 'Add to folder']) await button(other, name).click()
-  await other.locator('.targets button').click()
+  await other.getByRole('checkbox', { name: /Polar/ }).check()
+  await fileSelected(other)
   await page.goto(base + '#/favorites?view=recent')
   const recent = () => page.evaluate(() => JSON.parse(localStorage['ndv.recent']))
   await expect.poll(recent).toEqual([0, polarId])
@@ -719,9 +791,9 @@ test('NDV31 corrupted cache, offline folder and history Undo survive two tabs an
   expect(await stored(other)).toBe('1')
   a.data = b.data = fixture(true)
   await refresh(other)
-  await expect(button(other, 'Myth Polar Light')).toBeVisible()
+  await expect(preview(other, 'Polar Light')).toBeVisible()
   await refresh(page)
-  await expect(button(page, 'Myth Polar Light')).toBeVisible()
+  await expect(preview(page, 'Polar Light')).toBeVisible()
   for (const tab of [page, other]) {
     const data = await tab.evaluate(() =>
       ['saved', 'folders', 'collections', 'recent', 'requests'].map((k) =>
@@ -740,9 +812,9 @@ test('NDV31 recovered preview keeps ratio through focus, 304 and identical media
   page,
 }) => {
   const state = await seed(page, false)
-  await button(page, 'Myth Holly Archer').click()
-  const action = page.locator('dialog .primary')
-  await button(page, '9:16').click()
+  await preview(page, 'Holly Archer').click()
+  const action = page.locator('[data-act=jpg]')
+  await ratio(page, 16)
   await expect(action).toContainText('1224 × 2176')
   state.offline = true
   await refresh(page)
@@ -795,14 +867,14 @@ test('NDV31 repeated global Retry repairs Moonveil after a failed retry @critica
   )
   await page.reload()
   await button(page, 'Save Moonveil').scrollIntoViewIfNeeded()
-  await expect(page.locator('.tile.failed')).toHaveCount(1)
+  await expect(page.locator('.picture.failed')).toHaveCount(1)
   await failedRetry(page)
   state.offline = false
   const request = page.waitForResponse('**/api/v1/catalog')
   await retry(page)
   expect((await request).status()).toBe(browserName === 'webkit' ? 200 : 304)
   await expect(page.locator('.catalog-announcement')).toHaveText('Gallery restored.')
-  await expect(page.locator('.tile.failed')).toHaveCount(0)
+  await expect(page.locator('.picture.failed')).toHaveCount(0)
   await expect(page.locator('img[src*="/0-thumb-"]')).toHaveJSProperty('complete', true)
 })
 
@@ -823,7 +895,27 @@ async function outage(page: Page, ids: number[], path = 'wallpapers') {
   })
   await page.reload()
   await expect(note(page)).toBeVisible()
-  await expect(page.locator('img[data-failed-src]')).toHaveCount(ids.length)
+  // Home defers the release grid until a user scrolls past the deck.
+  if (path === 'home') await page.locator('.further .grid').first().scrollIntoViewIfNeeded()
+  // Older releases may be beyond the native lazy-loading threshold.
+  if (path === 'collections')
+    for (const id of ids)
+      await page
+        .locator('.exhibit img[src*="/' + id + '-thumb-"]')
+        .first()
+        .scrollIntoViewIfNeeded()
+  // A work can appear both in New releases and on the collection cover.
+  // Count failed URLs, then verify every associated element after recovery.
+  const failed = page.locator('img[data-failed-src]')
+  await expect
+    .poll(() =>
+      failed.evaluateAll((elements) =>
+        [...new Set(elements.map((el) => el.getAttribute('data-failed-src')))].sort(),
+      ),
+    )
+    .toEqual(
+      ids.map((id) => state.data.catalog.works.find((w) => w.id === id)!.variants.thumb.url).sort(),
+    )
   await failedRetry(page)
   images.length = 0
   return { state, broken, images }
@@ -838,7 +930,8 @@ test('NDV31 repeated global Retry handles two failures and partial media recover
   state.offline = false
   broken.delete(0)
   await note(page).getByRole('button').click()
-  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+  await expect(recoveredImage(page, 0)).toBeVisible()
+  await expect(preview(page, 'Moonveil')).toBeEnabled()
   await expect(button(page, 'Retry Crimson Rose')).toBeVisible()
   await expect(note(page)).toBeVisible()
   await expect(page.locator('.catalog-announcement')).toBeEmpty()
@@ -846,7 +939,8 @@ test('NDV31 repeated global Retry handles two failures and partial media recover
   images.length = 0
   broken.clear()
   await retry(page)
-  await expect(button(page, 'Gothic Crimson Rose')).toBeEnabled()
+  await expect(recoveredImage(page, 1)).toBeVisible()
+  await expect(preview(page, 'Crimson Rose')).toBeEnabled()
   expect(images).toEqual([state.data.catalog.works[1].variants.thumb.url])
 })
 
@@ -859,22 +953,24 @@ for (const [path, id, event] of [
     const { state, broken, images } = await outage(page, [id], path)
     if (path === 'favorites') {
       await button(page, 'Select').click()
-      await button(page, 'Select Gothic Crimson Rose').click()
+      await button(page, 'Select Crimson Rose').click()
     }
     broken.clear()
     state.offline = false
     await page.evaluate((name) => window.dispatchEvent(new Event(name)), event)
     await expect(note(page)).toHaveCount(0)
     await expect(page.locator('.catalog-announcement')).toHaveText('Gallery restored.')
-    const img = page.locator('img[src*="/' + id + '-thumb-"]').first()
-    await expect(img).toBeVisible()
-    expect(await img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    const pictures = page.locator('img[src*="/' + id + '-thumb-"]')
+    await expect(page.locator('img[data-failed-src]')).toHaveCount(0)
+    await expect(pictures.first()).toBeVisible()
+    expect(
+      await pictures.evaluateAll((images) =>
+        images.every((el) => (el as HTMLImageElement).naturalWidth > 0),
+      ),
+    ).toBe(true)
     expect(images.filter((url) => url.includes('/' + id + '-thumb-'))).toHaveLength(1)
     if (path === 'favorites')
-      await expect(button(page, 'Select Gothic Crimson Rose')).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      )
+      await expect(button(page, 'Select Crimson Rose')).toHaveAttribute('aria-pressed', 'true')
   })
 }
 test('NDV31 repeated global Retry preserves filtered URL and scroll on same-body 200', async ({
@@ -889,7 +985,8 @@ test('NDV31 repeated global Retry preserves filtered URL and scroll on same-body
     r.fulfill({ json: state.data, headers: { etag: '"v1"' } }),
   )
   await retry(page)
-  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+  await expect(recoveredImage(page, 0)).toBeVisible()
+  await expect(preview(page, 'Moonveil')).toBeEnabled()
   await expect(page).toHaveURL(url)
   expect(await page.evaluate(() => scrollY)).toBe(320)
   expect(images).toEqual([state.data.catalog.works[0].variants.thumb.url])
@@ -898,7 +995,8 @@ test('NDV31 repeated global Retry skips locally repaired images', async ({ page 
   const { state, broken, images } = await outage(page, [0])
   broken.clear()
   await button(page, 'Retry Moonveil').click()
-  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+  await expect(recoveredImage(page, 0)).toBeVisible()
+  await expect(preview(page, 'Moonveil')).toBeEnabled()
   state.offline = false
   await retry(page)
   expect(images).toEqual([state.data.catalog.works[0].variants.thumb.url])
@@ -935,7 +1033,8 @@ test('NDV31 repeated global Retry uses only the new versioned URL on revision ch
     r.fulfill({ path: files.get(old)!, contentType: 'image/webp' }),
   )
   await retry(page)
-  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+  await expect(recoveredImage(page, 0)).toBeVisible()
+  await expect(preview(page, 'Moonveil')).toBeEnabled()
   await expect(page.locator('img[src*="/0-thumb-"]')).toHaveAttribute('src', thumb.url)
   expect(images).not.toContain(old)
 })
@@ -944,19 +1043,22 @@ test('NDV31 repeated global Retry retains preview crop and zoom while recovering
   page,
 }) => {
   const { state, broken } = await outage(page, [0])
-  await button(page, 'Myth Holly Archer').click()
-  const canvas = page.locator('dialog canvas')
-  await button(page, '9:16').click()
-  await expect(page.locator('dialog .primary')).toBeEnabled()
-  await expect(page.locator('dialog .primary')).toContainText('1224 × 2176')
-  await canvas.press('=')
-  await canvas.press('ArrowDown')
-  await expect(page.getByLabel('Zoom', { exact: true })).toHaveValue('1.1')
-  await expect(page.locator('dialog .primary')).toContainText('1113 × 1978')
+  await preview(page, 'Holly Archer').click()
+  const phone = page.locator('[data-crop]')
+  await ratio(page, 16)
+  await expect(page.locator('[data-act=jpg]')).toBeEnabled()
+  await expect(page.locator('[data-act=jpg]')).toContainText('1224 × 2176')
+  await phone.press('=')
+  await phone.press('ArrowDown')
+  await expect(page.getByLabel('Zoom', { exact: true })).toHaveValue('110')
+  await expect(page.locator('[data-act=jpg]')).toContainText('1113 × 1978')
   const crop = () =>
-    canvas.evaluate(async (el) => {
+    phone.locator('img.current').evaluate(async (el) => {
       await new Promise(requestAnimationFrame)
-      return (el as HTMLCanvasElement).toDataURL()
+      const image = el as HTMLImageElement
+      const { x, y, width, height } = image.getBoundingClientRect()
+      const frame = image.closest('[data-crop]')!.getBoundingClientRect()
+      return { x: x - frame.x, y: y - frame.y, width, height, source: image.currentSrc }
     })
   const before = await crop()
   const url = page.url()
@@ -965,11 +1067,12 @@ test('NDV31 repeated global Retry retains preview crop and zoom while recovering
   await refresh(page)
   await expect(note(page)).toHaveCount(0)
   await expect(page).toHaveURL(url)
-  await expect(page.locator('dialog .primary')).toContainText('1113 × 1978')
-  await expect(page.getByLabel('Zoom', { exact: true })).toHaveValue('1.1')
-  expect((await crop()) === before).toBe(true)
-  await button(page, 'Close preview').click()
-  await expect(button(page, 'Celestial Moonveil')).toBeEnabled()
+  await expect(page.locator('[data-act=jpg]')).toContainText('1113 × 1978')
+  await expect(page.getByLabel('Zoom', { exact: true })).toHaveValue('110')
+  expect(await crop()).toEqual(before)
+  await button(page, 'Back from preview').click()
+  await expect(recoveredImage(page, 0)).toBeVisible()
+  await expect(preview(page, 'Moonveil')).toBeEnabled()
 })
 
 test('NDV31 repeated global Retry releases pending images on navigation', async ({ page }) => {

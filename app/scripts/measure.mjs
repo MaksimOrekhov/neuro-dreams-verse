@@ -1,10 +1,13 @@
 import { chromium } from 'playwright'
-import { preview } from 'vite'
+import { preview, build } from 'vite'
 import { execFileSync } from 'node:child_process'
 import { performance } from 'node:perf_hooks'
 
 const hd = process.argv.includes('--hd')
+const fixture = { outDir: '.e2e-local/measure', emptyOutDir: true }
+if (hd) await build({ mode: 'regression', base: '/neuro-dreams-verse/', build: fixture })
 const server = await preview({
+  build: hd ? fixture : undefined,
   base: '/neuro-dreams-verse/',
   preview: { host: '127.0.0.1', port: 4192, strictPort: true },
 })
@@ -40,7 +43,7 @@ try {
       await page.goto(
         'http://127.0.0.1:4192/neuro-dreams-verse/' + (hd ? 'audit/?sample' : '#/home'),
       )
-      await page.locator(hd ? 'main h1' : '.feature h1').waitFor()
+      await page.locator(hd ? 'main h1' : '.deck h1').waitFor()
       await page.waitForLoadState('networkidle')
       const cold = await page.evaluate(() => {
         const entries = [
@@ -55,15 +58,13 @@ try {
       })
       const home = await memory()
       const start = performance.now()
-      await page.locator(hd ? 'main > .primary:first-of-type' : '.feature .primary').click()
-      await page.locator('dialog .primary:enabled').waitFor()
+      await page.locator(hd ? 'main > .primary:first-of-type' : '.deck .primary').click()
+      const jpg = page.locator(hd ? 'dialog .primary:enabled' : '.editor [data-act=jpg]:enabled')
+      await jpg.waitFor()
       const open = Math.round(performance.now() - start)
       const viewer = await memory()
       const t = performance.now()
-      const [file] = await Promise.all([
-        page.waitForEvent('download'),
-        page.locator('dialog .primary').click(),
-      ])
+      const [file] = await Promise.all([page.waitForEvent('download'), jpg.click()])
       await file.path()
       console.log(
         JSON.stringify({

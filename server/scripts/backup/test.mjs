@@ -328,9 +328,9 @@ async function browserCheck(viewer, reference, job) {
       assert.equal(works.find((w) => w.id === id).title, title)
     assert.equal(releases.find((r) => r.id === 'winter-watch').number, 5)
     await p.goto(origin + '/#/wallpapers?art=holly-archer')
-    await p.locator('dialog .primary:enabled').waitFor()
+    await p.locator('.editor [data-act=jpg]:enabled').waitFor()
     for (const [button, jpg] of [
-      [p.locator('dialog .primary'), true],
+      [p.locator('.editor [data-act=jpg]'), true],
       [p.getByText('Original WebP'), false],
     ]) {
       const done = p.waitForEvent('download')

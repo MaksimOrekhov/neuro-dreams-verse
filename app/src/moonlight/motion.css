@@ -1,0 +1,51 @@
+.motion-portrait {
+  position: fixed;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  contain: strict;
+  z-index: 99;
+}
+.motion-portrait img {
+  max-width: none;
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .world dialog.sheet[open] {
+    animation: slide-up var(--duration-panel) var(--ease);
+  }
+  .world dialog.sheet[open]::backdrop {
+    animation: veil-in 0.18s ease-out;
+  }
+  .filters .picker .palette {
+    animation: unfold 0.19s var(--ease);
+    transform-origin: 16% 0;
+  }
+  @keyframes slide-up {
+    from {
+      opacity: 0.48;
+      transform: translateY(36px);
+    }
+  }
+  @keyframes veil-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes unfold {
+    from {
+      opacity: 0.35;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world .grid article:has(.target:hover) .picture img {
+    transform: none;
+  }
+  /* Match the enabled state immediately when the preview finishes decoding. */
+  .on-preview button:is([data-act='jpg'], [data-act='send']) {
+    transition-property: color, background-color !important;
+  }
+}

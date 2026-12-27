@@ -4,7 +4,15 @@ import type { useLibraryStorage } from './storage'
 export type FolderEdit =
   | { kind: 'create'; folder: Folder }
   | { kind: 'delete'; id: string }
+  | { kind: 'rename'; id: string; name: string }
   | { kind: 'add' | 'remove'; id: string; ids: number[] }
+
+export type Filing = {
+  ids: number[]
+  to: string[]
+  from?: string
+  create?: Pick<Folder, 'id' | 'name'>
+}
 
 // Reinsert only missing items after their nearest surviving predecessor.
 // Keep the current order of everything else, including new items from another tab.
@@ -125,6 +133,21 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
 
     const folder = folders.value.find((item) => item.id === change.id)
     if (!folder) return
+    if (change.kind === 'rename') {
+      const previous = folder.name
+      const key = 'rename:' + folder.id
+      const current = mark([album(folder.id), key])
+      folder.name = change.name
+      return undo(() => {
+        const renamed = folders.value.find((f) => f.id === change.id)
+        if (!current(key) || renamed?.name !== change.name) return
+        const occupied = folders.value.some(
+          (f) =>
+            f.id !== change.id && f.name.trim().toLowerCase() === previous.trim().toLowerCase(),
+        )
+        if (!occupied) renamed.name = previous
+      })
+    }
     if (change.kind === 'delete') {
       const unchanged = sameSave(folder.ids)
       const current = mark([album(folder.id), ...folder.ids.map((id) => member(folder.id, id))])
@@ -168,6 +191,56 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
     })
   }
 
+  // A single edit can save new favorites, file them to several albums and
+  // move others. One token batch and one load for Undo avoid overwriting
+  // preceding inverse operations with a stale snapshot from storage.
+  function file({ ids, to, from, create }: Filing) {
+    const favorites = new Set(saved.value)
+    const added = ids.filter((id) => !favorites.has(id))
+    const source = folders.value.find((f) => f.id === from)
+    const before = source?.ids
+    const changes = folders.value
+      .filter((f) => to.includes(f.id))
+      .map((folder) => {
+        const existing = new Set(folder.ids)
+        return { folder, added: ids.filter((id) => !existing.has(id)) }
+      })
+      .filter((change) => change.added.length)
+    if (!added.length && !source && !create && !changes.length) return
+    const keys = (id: string, values: number[]) => [album(id), ...values.map((n) => member(id, n))]
+    const current = mark([
+      ...added.map(favorite),
+      ...changes.flatMap((c) => keys(c.folder.id, c.added)),
+      ...(source ? keys(source.id, ids) : []),
+      ...(create ? keys(create.id, ids) : []),
+    ])
+    if (added.length) saved.value = assign(saved.value, added)
+    const unchanged = sameSave(ids)
+    if (source) source.ids = without(source.ids, ids)
+    for (const change of changes) change.folder.ids = assign(change.folder.ids, change.added)
+    if (create) folders.value.push({ ...create, ids: [...ids] })
+    return undo(() => {
+      if (create && current(album(create.id))) {
+        folders.value = folders.value.filter((f) => f.id !== create.id)
+      }
+      for (const change of changes) {
+        const folder = folders.value.find((f) => f.id === change.folder.id)
+        if (folder) {
+          const touched = change.added.filter((id) => current(member(folder.id, id)))
+          folder.ids = without(folder.ids, touched)
+        }
+      }
+      const original = folders.value.find((f) => f.id === from)
+      if (original && before) {
+        const recover = ids.filter((id) => unchanged(id) && current(member(original.id, id)))
+        original.ids = restoreOrder(original.ids, before, recover)
+      }
+      const filed = new Set(folders.value.flatMap((f) => f.ids))
+      const removable = added.filter((id) => current(favorite(id)) && !filed.has(id))
+      if (removable.length) saved.value = without(saved.value, removable)
+    })
+  }
+
   function clearHistory(
     scope: 'recent' | 'downloads',
     available: (id: number) => boolean = () => true,
@@ -177,7 +250,17 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
       const retained = prior.filter((id) => !available(id))
       recent.value = retained
       return undo(() => {
-        const newer = recent.value.filter((id) => !retained.includes(id))
+        // A visit in another tab can move an existing ID back to the front.
+        // Only the longest tail still in its original order can be interleaved.
+        let start = recent.value.length
+        let limit = retained.length
+        while (start) {
+          const index = retained.indexOf(recent.value[start - 1])
+          if (index < 0 || index >= limit) break
+          limit = index
+          start--
+        }
+        const newer = recent.value.slice(0, start)
         recent.value = assign(
           newer,
           prior.filter((id) => !retained.includes(id) || recent.value.includes(id)),
@@ -200,5 +283,5 @@ export function useLibraryActions(library: ReturnType<typeof useLibraryStorage>)
     })
   }
 
-  return { save, remove, bookmark, edit, clearHistory }
+  return { save, remove, bookmark, edit, file, clearHistory }
 }

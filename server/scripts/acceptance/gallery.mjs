@@ -8,17 +8,17 @@ const sharp = fromApp('sharp')
 
 export async function gallery(page, work) {
   await page.goto(origin + '/#/')
-  await page.locator('.feature').first().waitFor()
+  await page.locator('.deck').first().waitFor()
   await page.goto(origin + '/#/wallpapers?theme=nature&sort=oldest&q=finch')
-  const item = page.getByRole('button', { name: 'Nature ' + work.title, exact: true })
+  const item = page.getByRole('link', { name: 'Preview ' + work.title, exact: true })
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 860 })
     await item.waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
   await item.click()
-  const dialog = page.locator('dialog')
-  await dialog.locator('.primary:enabled').waitFor()
+  const dialog = page.locator('.editor')
+  await dialog.locator('[data-act=jpg]:enabled').waitFor()
   const button = (name) => dialog.getByRole('button', { name, exact: true })
   for (const name of ['Clean', 'Lock', 'Home', 'Clean']) await button(name).click()
   async function download(control) {
@@ -27,8 +27,10 @@ export async function gallery(page, work) {
     return readFile(await (await event).path())
   }
   for (const ratio of [20, 16, 18, 19.5]) {
-    await button('9:' + ratio).click()
-    const image = await sharp(await download(dialog.locator('.primary'))).metadata()
+    await dialog.locator('[data-act=device]').click()
+    await page.locator('[data-act=device-ratios]').click()
+    await page.locator('[role=option][data-value="ratio-' + ratio + '"]').click()
+    const image = await sharp(await download(dialog.locator('[data-act=jpg]'))).metadata()
     assert.equal(image.format, 'jpeg')
     assert.equal(image.width, Math.round((image.height * 9) / ratio))
   }
@@ -38,17 +40,17 @@ export async function gallery(page, work) {
       createHash('sha256').update(original).digest('hex') + '.webp',
     ),
   )
-  await button('Close preview').click()
+  await button('Back from preview').click()
   await page.goto(origin + '/#/wallpapers?art=' + work.slug)
-  await button('Next wallpaper').click()
-  await expect(page).not.toHaveURL(new RegExp('art=' + work.slug))
-  await button('Close preview').click()
+  await button('Next artwork').click()
+  await expect(page).not.toHaveURL(new RegExp('preview/' + work.slug + '$'))
+  await button('Back from preview').click()
   console.log('Gallery, four JPEG ratios and original checksum passed')
 }
 
 export async function corrupt(page, title) {
   await page.goto(origin + '/#/collections')
-  const cover = page.locator('.cover strong').filter({ hasText: title })
+  const cover = page.locator('.exhibit h2').filter({ hasText: title })
   await cover.waitFor()
   await expect
     .poll(() =>

@@ -35,7 +35,7 @@ async function exercise(engine, query, role) {
     }
     const gallery = await context.newPage()
     await gallery.goto(origin)
-    await gallery.locator('.feature h1').waitFor()
+    await gallery.locator('.deck h1').waitFor()
     await gallery.evaluate(() => localStorage.setItem('guest-probe', 'kept'))
     await page.goto(pageUrl)
     await peer.goto(pageUrl)

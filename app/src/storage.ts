@@ -1,6 +1,14 @@
 import { reactive, ref, toRefs, watch } from 'vue'
 import type { Folder, RequestEntry } from './library'
 
+// randomUUID requires HTTPS. Plain HTTP previews on a trusted LAN can still
+// generate unique local folder IDs and Undo tokens with getRandomValues.
+export function guestId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 const versionKey = 'ndv.version'
 const version = '1'
 const validId = (id: unknown): id is number =>
@@ -93,7 +101,10 @@ function quarantine(storage: StorageAccess, field: string, raw: string) {
   }
 }
 
-export function useLibraryStorage(access: () => StorageAccess = () => window.localStorage) {
+export function useLibraryStorage(
+  access: () => StorageAccess = () => window.localStorage,
+  defer = false,
+) {
   const state = reactive(validate({}))
   const temporary = ref(false)
   const recovered = ref(false)
@@ -131,7 +142,7 @@ export function useLibraryStorage(access: () => StorageAccess = () => window.loc
   // Keep the last operation per affected identity, including removals. A delayed
   // storage event cannot hide a remove/re-add cycle when Undo calls load().
   function mark(keys: string[]) {
-    const token = crypto.randomUUID()
+    const token = guestId()
     if (!temporary.value) {
       try {
         if (checkVersion() === version) edits = readEdits()
@@ -202,7 +213,7 @@ export function useLibraryStorage(access: () => StorageAccess = () => window.loc
     }
   }
 
-  load()
+  if (!defer) load()
   watch(state, () => {
     if (temporary.value) return
     try {

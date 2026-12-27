@@ -38,7 +38,7 @@ export default defineConfig({
   },
   server: process.env.NDV_DEV_API
     ? {
-        watch: { usePolling: true, interval: 400 },
+        watch: { usePolling: true, interval: 400, ignored: ['**/.e2e-local/**'] },
         proxy: {
           '^/media/v1/': process.env.NDV_DEV_API,
           '/health': process.env.NDV_DEV_API,
@@ -52,13 +52,13 @@ export default defineConfig({
       // snapshot's regression fallback normally pulls the entire demo manifest into JS.
       // Keep build-time validation on the full history, ship only current editions.
       name: 'origin-catalog',
-      apply: (_, env) => env.command === 'build' && env.mode === 'origin',
+      apply: (_, env) => env.command === 'build' && env.mode !== 'regression',
       enforce: 'pre',
       load(id) {
         if (id.endsWith('/src/content/published.json'))
           return JSON.stringify(publicEditions(editions as Edition[]))
         if (id.endsWith('/src/content/live.ts'))
-          return `import entries from './published.json' with { type: 'json' }
+          return `import entries from './published.json'
             import { publicCatalog } from './publicCatalog.ts'
             export const live = publicCatalog(entries)`
       },
@@ -66,11 +66,8 @@ export default defineConfig({
     {
       name: 'public-pages',
       apply: (_, env) => env.command === 'build' && env.mode !== 'regression',
-      config(config, env) {
-        config.build!.rollupOptions!.input =
-          env.mode === 'origin'
-            ? ['index.html', 'landing.html']
-            : ['index.html', 'design-system/index.html', 'audit/index.html', 'landing.html']
+      config(config) {
+        config.build!.rollupOptions!.input = ['index.html', 'landing.html']
       },
       configResolved(config) {
         publicSite = config.env.VITE_PUBLIC_SITE || site

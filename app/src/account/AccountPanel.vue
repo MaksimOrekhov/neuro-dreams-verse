@@ -1,69 +1,59 @@
 <script setup lang="ts">
-import { affected } from './journal'
-import { refusals } from './outcome'
-import { syncTime } from './time'
-import { computed, ref, watch, nextTick } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useEventListener } from '@vueuse/core'
 import {
   UserRound,
   CloudCheck,
   CloudOff,
-  ChevronRight,
-  Settings2,
   LogOut,
   Eye,
   EyeOff,
   RefreshCw,
   CloudAlert,
-  Layers3,
-  ShieldCheck,
+  FolderHeart,
+  ArrowUpRight,
   ArrowLeft,
+  Settings2,
 } from '@lucide/vue'
-import MoonOverlay from '../ui/MoonOverlay.vue'
-import { snapshot } from '../snapshot'
-import { describe, explanation, reserved } from './model'
-import type { Account } from './session'
-const props = defineProps<{ account: Account; compact: boolean }>()
-const a = props.account
-const sheet = useMediaQuery('(max-width:799px)')
-const screens = {
-  login: ['Sign in', 'Access your favorites and folders on this local gallery.'],
-  register: ['Create account', 'Use a unique password. There’s no password recovery here.'],
-  menu: ['Your account', 'Manage your library and signed-in devices.'],
-  settings: ['Account settings', 'This account is available only on your local server.'],
-  merge: ['Your library', 'Compare both libraries before sharing anything.'],
-  conflict: ['Review changes', 'Sync is paused until you decide.'],
-  logout: ['Sign out?', 'Your guest library will be available again.'],
-  all: ['Sign out everywhere?', 'This ends every session for this account, including this device.'],
-  check: ['Checking session', 'Private changes wait until we can confirm your account.'],
-}
-type Screen = keyof typeof screens
-const screen = ref<Screen>('login'),
-  open = ref(false)
+import { back } from '../moonlight/actions'
+import { library } from '../moonlight/library'
+import { syncTime } from './time'
+import SyncReview from './SyncReview.vue'
+
+// This route is installed only for the existing loopback session.
+const a = library.viewer!
+const route = useRoute()
+const router = useRouter()
+const view = computed(() => route.query.view)
+const sync = computed(() => a.sync)
+const online = computed(() => a.status === 'Synced')
+const registering = computed(() => view.value === 'create')
+const pending = computed(() => sync.value?.queue.length ?? 0)
+const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's')
+const counts = computed(() => [
+  { title: 'On this device', data: a.guest },
+  { title: 'In your account', data: sync.value?.base },
+])
+const canReview = computed(
+  () =>
+    !!(a.guest.saved.length + a.guest.folders.length + a.guest.bookmarks.length) &&
+    !pending.value &&
+    sync.value?.ready,
+)
 const username = ref(''),
   password = ref(''),
   confirm = ref(''),
   visible = ref(false),
   validation = ref('')
-const sync = computed(() => a.sync),
-  name = computed(() => a.session.viewer?.username)
-const initial = computed(() => name.value?.slice(0, 2).toUpperCase())
-const label = computed(() =>
-  sync.value ? 'Account · ' + name.value : a.guestMode ? 'Sign in' : a.status,
-)
-const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's')
-const pending = computed(() => sync.value?.queue.length ?? 0)
-const head = computed(() => sync.value?.queue[0])
-const reasons = { ...explanation, ...refusals }
-const rejected = computed(
-  () => !!sync.value?.blocked && Object.hasOwn(refusals, sync.value.blocked),
-)
-const dependencies = computed(() => affected(sync.value?.journal.queue ?? []).slice(1))
-const correction = ref('')
+const signOut = ref<HTMLDialogElement>()
+const everywhere = ref(false)
+const reviewing = ref(false)
+const content = ref<HTMLElement>()
 const now = ref(Date.now())
 const time = computed(() => syncTime(sync.value?.journal.last, now.value))
 watch(
-  () => open.value && ['menu', 'settings'].includes(screen.value) && sync.value?.journal.last,
+  () => sync.value?.journal.last,
   (last, _, cleanup) => {
     if (!last) return
     let timer = 0
@@ -81,52 +71,7 @@ watch(
       document.removeEventListener('visibilitychange', update)
     })
   },
-)
-watch(
-  () => head.value?.operationId,
-  () => {
-    if (screen.value === 'conflict') home()
-  },
-)
-function edit() {
-  void sync.value?.resolve(true, correction.value.trim())
-  home()
-}
-const folderName = (id: string) =>
-  sync.value?.base.folders.find((f) => f.id === id)?.name ?? 'Unavailable folder'
-const details = computed(() => {
-  const c = head.value?.command
-  if (!c) return ''
-  if ('ids' in c && c.ids?.length) {
-    const saved = new Set(sync.value?.base.saved)
-    return (
-      c.ids
-        .slice(0, 3)
-        .map(
-          (id) =>
-            (snapshot.value.byId.get(id)?.name ?? 'Unavailable wallpaper') +
-            (saved.has(id) ? ' · Saved' : ' · Not saved'),
-        )
-        .join(', ') + (c.ids.length > 3 ? ' and ' + (c.ids.length - 3) + ' more' : '')
-    )
-  }
-  if ('releaseId' in c)
-    return sync.value?.base.bookmarks.includes(c.releaseId)
-      ? 'Collection currently saved'
-      : 'Collection currently not saved'
-  return ''
-})
-const online = computed(() => a.status === 'Synced')
-const registering = computed(() => screen.value === 'register')
-const counts = computed(() => [
-  { title: 'On this device', data: a.guest },
-  { title: 'In your account', data: sync.value?.base },
-])
-const canReview = computed(
-  () =>
-    !!(a.guest.saved.length + a.guest.folders.length + a.guest.bookmarks.length) &&
-    !pending.value &&
-    sync.value?.ready,
+  { immediate: true },
 )
 function reset() {
   password.value = ''
@@ -134,67 +79,70 @@ function reset() {
   visible.value = false
   validation.value = ''
 }
-function show(view: Screen) {
-  reset()
+function go(next?: 'create' | 'sign-in' | 'import' | 'settings') {
+  if (route.name === 'account') void router.replace({ path: '/account', query: { view: next } })
+}
+function show(next?: 'create' | 'sign-in' | 'settings') {
   a.error = ''
-  correction.value = ''
-  screen.value = view
-  open.value = true
+  if (a.offer) a.cancel()
+  go(next)
 }
-watch(screen, async () => {
-  if (!open.value) return
-  await nextTick()
-  const panel = document
-    .querySelector<HTMLElement>('.account')
-    ?.closest<HTMLElement>('[role=dialog]')
-  if (panel) {
-    panel.scrollTop = 0
-    const target = panel.querySelector<HTMLElement>('input') ?? panel
-    target.focus({ preventScroll: true })
-  }
+watch(view, () => {
+  reset()
+  reviewing.value = false
 })
-function home() {
-  show(a.offer ? 'merge' : sync.value ? 'menu' : a.guestMode ? 'login' : 'check')
-}
 watch(
   () => a.offer,
-  (v) => {
-    if (v) {
-      screen.value = 'merge'
-      open.value = true
-    }
+  (offer) => {
+    if (offer) go('import')
+    else if (view.value === 'import') go()
   },
   { immediate: true },
 )
 watch(
   () => sync.value?.owner,
   () => {
-    if (open.value && !a.working) {
-      open.value = false
-      reset()
-    }
+    reset()
+    username.value = ''
+    reviewing.value = false
+    signOut.value?.close()
   },
 )
-watch(open, (v) => {
-  if (!v) {
-    reset()
-    a.cancel()
-    a.error = ''
+watch(
+  () => sync.value?.blocked,
+  (reason) => {
+    if (!reason) reviewing.value = false
+  },
+)
+watch([view, reviewing], async () => {
+  await nextTick()
+  const target = content.value?.querySelector<HTMLElement>('input') ?? content.value
+  target?.focus({ preventScroll: true })
+  target?.scrollIntoView({ block: 'nearest' })
+})
+useEventListener('keydown', (event) => {
+  if (
+    event.key === 'Escape' &&
+    !event.defaultPrevented &&
+    !document.querySelector('dialog[open]')
+  ) {
+    if (reviewing.value) reviewing.value = false
+    else back('/saved')
   }
 })
-watch(
-  () => a.status,
-  () => {
-    if (open.value && screen.value === 'check' && a.guestMode) screen.value = 'login'
-  },
-)
+onBeforeUnmount(() => {
+  reset()
+  if (a.offer) a.cancel()
+  a.error = ''
+})
 watch(validation, async (value) => {
   if (!value) return
   await nextTick()
-  document.querySelector('.account form .primary')?.scrollIntoView({ block: 'nearest' })
+  content.value?.querySelector('form .primary')?.scrollIntoView({ block: 'nearest' })
 })
 async function submit() {
   if (a.working) return
+  a.error = ''
   if (!/^[a-zA-Z0-9_]{3,32}$/.test(username.value)) {
     validation.value = 'Use 3–32 letters (A–Z), digits or underscores.'
     return
@@ -211,586 +159,393 @@ async function submit() {
   reset()
   if (registering.value) {
     await a.change({ action: 'register', body })
-    if (a.error.startsWith('Request accepted')) screen.value = 'login'
+    if (a.error.startsWith('Request accepted')) go('sign-in')
     return
   }
   await a.change({ action: 'login', body })
-  if (!a.error) {
-    username.value = ''
-    open.value = false
-  }
+  if (!a.error && a.sync) go(a.offer ? 'import' : undefined)
 }
-async function decide(merge: boolean) {
-  await a.decide(merge)
-  if (!a.offer) open.value = false
+function logout(all = false) {
+  a.error = ''
+  everywhere.value = all
+  signOut.value?.showModal()
 }
-async function logout() {
-  await a.change({ action: screen.value === 'all' ? 'logoutAll' : 'logout' })
-  if (!a.sync) open.value = false
+function browseAsGuest() {
+  a.guestMode = true
+  show()
+}
+function syncFirst() {
+  signOut.value?.close()
+  a.retry()
+}
+async function confirmLogout() {
+  await a.change({ action: everywhere.value ? 'logoutAll' : 'logout' })
+  if (!a.sync) go()
 }
 </script>
 <template>
-  <MoonOverlay
-    v-model="open"
-    :title="screens[screen][0]"
-    :description="screens[screen][1]"
-    :sheet="sheet"
-    branded
-  >
-    <template #trigger>
-      <button
-        class="viewer"
-        :class="{ small: compact || sheet }"
-        :title="label + ' · ' + a.status"
-        :aria-label="label"
-        @click="screen = a.offer ? 'merge' : sync ? 'menu' : a.guestMode ? 'login' : 'check'"
-      >
-        <span class="avatar"
-          ><template v-if="name && sync">{{ initial }}</template
-          ><UserRound v-else :size="19" /><i
-            v-if="sync || a.expired"
-            :class="{ online, working: a.status === 'Syncing…' }"
-        /></span>
-        <span v-if="!compact && !sheet" class="who"
-          ><b>{{ sync ? name : label }}</b
-          ><small>{{ a.guestMode && !a.expired ? 'Sync your library' : a.status }}</small></span
+  <section class="wrap profile">
+    <div class="identity">
+      <UserRound />
+      <h1>{{ sync ? 'Your account' : a.expired ? 'Session expired' : 'Account' }}</h1>
+      <p v-if="a.expired">
+        Sign in again to sync your library. Your changes are still on this device.
+      </p>
+      <p v-else-if="sync">
+        {{ sync.confirmed ? '' : 'Last seen · ' }}{{ a.session.viewer?.username }} · Local account
+      </p>
+      <p v-else>Your guest library stays in this browser.</p>
+      <RouterLink class="plain" to="/saved">Open library <ArrowUpRight /></RouterLink>
+    </div>
+    <div ref="content" class="stack account" tabindex="-1" :aria-busy="a.working">
+      <template v-if="!sync && !a.guestMode">
+        <h2 :aria-label="a.status">
+          <span role="status">{{ a.status }}</span>
+        </h2>
+        <p>Private changes wait until we can confirm your account.</p>
+        <div class="actions">
+          <button class="button primary" :disabled="a.working" @click="a.retry">Retry</button>
+          <button class="plain" :disabled="a.working" @click="browseAsGuest">
+            Browse as guest
+          </button>
+        </div>
+      </template>
+      <template v-else-if="!sync">
+        <form
+          v-if="view === 'sign-in' || registering || a.expired"
+          class="stack"
+          novalidate
+          @submit.prevent="submit"
         >
-        <ChevronRight v-if="!compact && !sheet" :size="16" />
-      </button>
-    </template>
-    <div :key="screen" class="account" :aria-busy="a.working">
-      <form v-if="screen === 'login' || registering" novalidate @submit.prevent="submit">
-        <label
-          >Username<input
-            v-model="username"
-            autocomplete="username"
-            autocapitalize="off"
-            spellcheck="false"
-            maxlength="32"
-            required
-        /></label>
-        <small v-if="registering">3–32 letters (A–Z), digits or underscores</small>
-        <label
-          >Password<span class="secret"
-            ><input
-              v-model="password"
-              :autocomplete="registering ? 'new-password' : 'current-password'"
-              :type="visible ? 'text' : 'password'"
-              maxlength="128"
-              required />
-            <button
-              type="button"
-              class="icon"
-              :aria-label="visible ? 'Hide password' : 'Show password'"
-              @click="visible = !visible"
-            >
-              <EyeOff v-if="visible" /><Eye v-else /></button></span
-        ></label>
-        <template v-if="registering">
-          <small>15–128 characters, up to 256 bytes</small>
-          <label
-            >Confirm password<input
-              v-model="confirm"
-              autocomplete="new-password"
-              maxlength="128"
-              :type="visible ? 'text' : 'password'"
+          <h2>{{ registering ? 'Create account' : 'Sign in' }}</h2>
+          <p v-if="registering">Use a unique password. There’s no password recovery here.</p>
+          <p v-else>Access your favorites, folders and collections on this local server.</p>
+          <label class="stack"
+            >Username<input
+              v-model="username"
+              name="username"
+              autocomplete="username"
+              autocapitalize="off"
+              spellcheck="false"
+              maxlength="32"
+              :aria-describedby="registering ? 'username-help' : undefined"
               required
           /></label>
-        </template>
-        <p v-if="validation" role="alert">{{ validation }}</p>
-        <button class="primary" :disabled="a.working">
-          {{ a.working ? 'Please wait…' : screens[screen][0] }}
-        </button>
-        <button
-          type="button"
-          class="text"
-          :disabled="a.working"
-          @click="show(registering ? 'login' : 'register')"
-        >
-          {{ registering ? 'Back to sign in' : 'Create account' }}
-        </button>
-      </form>
-      <template v-else-if="screen === 'check'">
-        <p role="status">{{ a.status }}</p>
-        <button class="primary" @click="a.retry">Retry</button>
-        <button
-          class="text"
-          @click="
-            () => {
-              a.guestMode = true
-              open = false
-            }
-          "
-        >
-          Browse as guest
-        </button>
-      </template>
-      <template v-else-if="sync">
-        <template v-if="screen === 'merge' && a.preview">
-          <div class="compare">
-            <div v-for="group in counts" :key="group.title">
-              <strong>{{ group.title }}</strong>
-              <span>{{ group.data?.saved.length }} saved</span>
-              <span>{{ count(group.data?.folders.length ?? 0, 'folder') }}</span>
-              <span>{{ count(group.data?.bookmarks.length ?? 0, 'collection') }}</span>
+          <small v-if="registering" id="username-help"
+            >3–32 letters (A–Z), digits or underscores</small
+          >
+          <div class="stack field">
+            <label for="account-password">Password</label>
+            <div class="line">
+              <input
+                id="account-password"
+                v-model="password"
+                name="password"
+                :autocomplete="registering ? 'new-password' : 'current-password'"
+                :type="visible ? 'text' : 'password'"
+                maxlength="128"
+                :aria-describedby="registering ? 'password-help' : undefined"
+                required
+              />
+              <button
+                type="button"
+                class="round"
+                :aria-label="visible ? 'Hide password' : 'Show password'"
+                @click="visible = !visible"
+              >
+                <EyeOff v-if="visible" /><Eye v-else />
+              </button>
             </div>
           </div>
-          <p>
-            Add {{ count(a.preview.saved.length, 'wallpaper') }},
-            {{ count(a.preview.folders.length, 'folder') }} and
-            {{ count(a.preview.bookmarks.length, 'collection') }}. Already saved ·
-            {{ a.preview.duplicate }}.
-          </p>
-          <p
-            v-for="folder in a.preview.folders.filter((f) => f.original !== f.name)"
-            :key="folder.original"
-          >
-            Import as a separate folder · {{ folder.original }} → {{ folder.name }}
-          </p>
-          <small
-            >Unavailable items kept here · {{ a.preview.unavailable }}. Your device copy, history
-            and preferences remain local.</small
-          >
+          <template v-if="registering">
+            <small id="password-help">15–128 characters, up to 256 bytes</small>
+            <label class="stack"
+              >Confirm password<input
+                v-model="confirm"
+                autocomplete="new-password"
+                maxlength="128"
+                :type="visible ? 'text' : 'password'"
+                required
+            /></label>
+          </template>
+          <p v-if="validation" role="alert">{{ validation }}</p>
+          <p v-if="a.error" role="status">{{ a.error }}</p>
+          <div class="actions">
+            <button class="button primary" :disabled="a.working">
+              {{ a.working ? 'Please wait…' : registering ? 'Create account' : 'Sign in' }}
+            </button>
+            <button
+              type="button"
+              class="plain"
+              :disabled="a.working"
+              @click="a.expired ? back('/saved') : show()"
+            >
+              Continue as guest
+            </button>
+          </div>
           <button
-            class="primary"
+            type="button"
+            class="plain"
+            :disabled="a.working"
+            @click="show(registering ? 'sign-in' : 'create')"
+          >
+            {{ registering ? 'Sign in instead' : 'Create account' }}
+          </button>
+        </form>
+        <template v-else>
+          <h2>Guest library</h2>
+          <p>
+            {{ a.guest.saved.length }} saved · {{ count(a.guest.folders.length, 'folder') }} ·
+            {{ count(a.guest.bookmarks.length, 'collection') }}
+          </p>
+          <div class="actions">
+            <button class="button primary" @click="show('sign-in')">Sign in</button>
+            <button class="button" @click="show('create')">Create account</button>
+          </div>
+          <p>Sign in to sync favorites, folders and collections across devices.</p>
+        </template>
+      </template>
+      <template v-else-if="a.offer && a.preview">
+        <h2>Import guest library</h2>
+        <div>
+          <p v-for="group in counts" :key="group.title">
+            {{ group.title }} · {{ group.data?.saved.length }} saved,
+            {{ count(group.data?.folders.length ?? 0, 'folder') }},
+            {{ count(group.data?.bookmarks.length ?? 0, 'collection') }}
+          </p>
+        </div>
+        <p>
+          Add {{ count(a.preview.saved.length, 'wallpaper') }},
+          {{ count(a.preview.folders.length, 'folder') }} and
+          {{ count(a.preview.bookmarks.length, 'collection') }}. Already saved ·
+          {{ a.preview.duplicate }}. Unavailable · {{ a.preview.unavailable }}.
+        </p>
+        <p
+          v-for="folder in a.preview.folders.filter((f) => f.original !== f.name)"
+          :key="folder.original"
+        >
+          Import as a separate folder · {{ folder.original }} → {{ folder.name }}
+        </p>
+        <p>Your device copy, history and preferences remain local.</p>
+        <div class="actions">
+          <button
+            class="button primary"
             :disabled="a.working || !sync.confirmed || !!pending"
-            @click="decide(true)"
+            @click="a.decide(true)"
           >
             Merge libraries
           </button>
-          <button class="row" :disabled="a.working || !sync.confirmed" @click="decide(false)">
-            Keep separate <small>No upload</small>
-          </button>
-          <button class="text" @click="open = false">Cancel · Decide later</button>
-        </template>
-        <template v-else-if="screen === 'logout' || screen === 'all'">
-          <p v-if="pending">Pending changes kept here · {{ pending }}. Sign back in to resume.</p>
-          <p v-else>
-            Private data stays in this browser profile. Use a separate profile on shared devices.
-          </p>
           <button
-            v-if="pending"
-            class="row"
-            @click="
-              () => {
-                a.retry()
-                home()
-              }
-            "
+            class="plain"
+            :disabled="a.working || !sync.confirmed || !!pending"
+            @click="a.decide(false)"
           >
+            Keep separate
+          </button>
+          <button class="plain" :disabled="a.working" @click="show()">Decide later</button>
+        </div>
+      </template>
+      <template v-else>
+        <h2 class="inline" :aria-label="a.status">
+          <CloudCheck v-if="online" /><RefreshCw v-else-if="sync.busy" />
+          <CloudOff v-else-if="a.status === 'Offline'" /><CloudAlert v-else />
+          <span role="status">{{ a.status }}</span>
+        </h2>
+        <div class="summary">
+          <span>{{ count(pending, 'pending change') }}</span>
+          <details v-if="time">
+            <summary>
+              {{ online ? 'Last synced' : 'Last complete sync' }} · {{ time.label }}
+            </summary>
+            <time :datetime="time.iso">{{ time.full }}</time>
+          </details>
+        </div>
+        <p v-if="sync.problem" role="status">{{ sync.problem }}</p>
+        <p v-else-if="a.status === 'Offline'">Your changes will sync when you reconnect.</p>
+        <p v-if="sync.message" role="status">{{ sync.message }}</p>
+        <SyncReview v-if="reviewing && sync.blocked" :sync="sync" @close="reviewing = false" />
+        <template v-else>
+          <p v-if="sync.blocked">Sync is paused until you review a pending change.</p>
+          <div class="actions">
+            <button v-if="sync.blocked" class="button primary" @click="reviewing = true">
+              Review changes
+            </button>
+            <button
+              v-if="online || sync.busy"
+              class="button primary"
+              :disabled="sync.busy"
+              @click="a.retry"
+            >
+              <RefreshCw />Sync now
+            </button>
+            <button
+              v-else-if="!sync.blocked || !sync.confirmed || sync.problem"
+              class="button primary"
+              @click="a.retry"
+            >
+              <RefreshCw />Retry
+            </button>
+            <button
+              v-if="canReview"
+              class="button"
+              :disabled="!sync.confirmed"
+              @click="a.review(true)"
+            >
+              <FolderHeart />Review guest library
+            </button>
+          </div>
+          <template v-if="view === 'settings'">
+            <h2>Account settings</h2>
+            <p>
+              Favorites, folders and collections sync across devices. Recent views and downloads
+              stay in this browser.
+            </p>
+          </template>
+          <div class="actions">
+            <button class="plain" @click="logout()"><LogOut />Sign out</button>
+            <button class="plain" @click="logout(true)">Sign out everywhere</button>
+            <button v-if="view === 'settings'" class="plain" @click="show()">
+              <ArrowLeft />Back
+            </button>
+            <button v-else class="plain" @click="show('settings')">
+              <Settings2 />Account settings
+            </button>
+          </div>
+        </template>
+      </template>
+      <p v-if="a.error && !signOut?.open && (sync || !a.guestMode)" role="status">{{ a.error }}</p>
+    </div>
+    <dialog ref="signOut" aria-labelledby="out-title">
+      <div class="stack">
+        <h2 id="out-title">{{ everywhere ? 'Sign out everywhere?' : 'Sign out?' }}</h2>
+        <p v-if="everywhere">This ends every session for this account, including this device.</p>
+        <p v-if="pending">Pending changes kept here · {{ pending }}. Sign back in to resume.</p>
+        <p v-else>
+          You’ll return to the guest library. Private data stays in this browser profile. Use a
+          separate profile on shared devices.
+        </p>
+        <p v-if="a.error" role="status">{{ a.error }}</p>
+        <div class="actions">
+          <button class="button" autofocus :disabled="a.working" @click="signOut?.close()">
+            Cancel
+          </button>
+          <button v-if="pending" class="button" :disabled="a.working" @click="syncFirst">
             Sync first
           </button>
-          <button class="primary" :disabled="a.working" @click="logout">
+          <button class="button primary" :disabled="a.working" @click="confirmLogout">
             {{
-              screen === 'all'
+              everywhere
                 ? 'Sign out everywhere'
                 : pending
                   ? 'Sign out and keep changes'
                   : 'Sign out'
             }}
           </button>
-          <button class="text" @click="home">Cancel</button>
-        </template>
-        <template v-else-if="screen === 'conflict' && sync.blocked && head">
-          <strong
-            >{{ describe[head.command.type] }} · {{ count(pending, 'pending change') }}</strong
-          >
-          <p v-if="head.command.type === 'move'">
-            {{ folderName(head.command.from) }} → {{ folderName(head.command.to) }}
-          </p>
-          <p v-if="details">{{ details }}</p>
-          <p v-if="'name' in head.command">Proposed name · {{ head.command.name }}</p>
-          <p v-if="'folderId' in head.command && head.command.type !== 'createFolder'">
-            Account folder ·
-            {{
-              sync.base.folders.find(
-                (f) => f.id === ('folderId' in head!.command ? head!.command.folderId : ' '),
-              )?.name ?? 'Unavailable'
-            }}
-          </p>
-          <p role="status">{{ reasons[sync.blocked] }}</p>
-          <template v-if="dependencies.length">
-            <strong
-              >Discarding this also removes
-              {{ count(dependencies.length, 'dependent change') }}</strong
-            >
-            <ul>
-              <li v-for="e in dependencies" :key="e.operationId">
-                {{ describe[e.command.type] }} {{ 'name' in e.command ? e.command.name : '' }}
-                {{
-                  'ids' in e.command
-                    ? e.command.ids
-                        ?.slice(0, 3)
-                        .map((id) => snapshot.byId.get(id)?.name ?? 'Unavailable wallpaper')
-                        .join(', ')
-                    : ''
-                }}
-              </li>
-            </ul>
-          </template>
-          <form
-            v-if="'name' in head.command && ['NAME_TAKEN', 'INVALID'].includes(sync.blocked)"
-            @submit.prevent="edit"
-          >
-            <label>New folder name<input v-model="correction" maxlength="32" required /></label>
-            <button
-              class="row"
-              :disabled="
-                !sync.confirmed ||
-                !correction.trim() ||
-                reserved(correction) ||
-                correction.trim() === head.command.name
-              "
-            >
-              Edit and retry
-            </button>
-          </form>
-          <button
-            class="primary"
-            :disabled="!sync.confirmed"
-            @click="
-              () => {
-                sync?.resolve(false)
-                home()
-              }
-            "
-          >
-            {{
-              dependencies.length
-                ? 'Discard ' + (dependencies.length + 1) + ' changes'
-                : rejected
-                  ? 'Discard change'
-                  : 'Keep account version'
-            }}
-          </button>
-          <button
-            v-if="sync.blocked === 'STALE_REVISION'"
-            class="row"
-            :disabled="!sync.confirmed"
-            @click="
-              () => {
-                sync?.resolve(true)
-                home()
-              }
-            "
-          >
-            Apply my change
-          </button>
-          <button class="text" @click="home">Decide later</button>
-        </template>
-        <template v-else>
-          <div class="identity">
-            <span class="avatar">{{ initial }}</span><b
-              >{{ sync.confirmed ? '' : 'Last seen · ' }}{{ name }}</b
-            >
-          </div>
-          <div class="summary">
-            <strong :key="a.status" role="status"
-              ><CloudCheck v-if="online" /><RefreshCw v-else-if="sync.busy" /><CloudOff
-                v-else-if="a.status === 'Offline'"
-              /><CloudAlert v-else />{{ a.status }}</strong
-            >
-            <span>{{ count(pending, 'pending change') }}</span>
-            <details v-if="time">
-              <summary>
-                {{ online ? 'Last synced' : 'Last complete sync' }} · {{ time.label }}
-              </summary>
-              <time :datetime="time.iso">{{ time.full }}</time>
-            </details>
-            <p v-if="sync.blocked && head">
-              {{ describe[head.command.type] }} · {{ reasons[sync.blocked] }}
-            </p>
-            <p v-if="sync.problem">{{ sync.problem }}</p>
-            <button v-if="sync.blocked" class="primary" @click="show('conflict')">
-              Review changes
-            </button>
-            <button
-              v-if="!online && !sync.busy && (!sync.blocked || !sync.confirmed || sync.problem)"
-              class="text"
-              @click="a.retry"
-            >
-              Retry
-            </button>
-          </div>
-          <template v-if="screen === 'settings'">
-            <p>
-              Favorites, folders and collections sync across devices. Recent views and downloads
-              stay in this browser.
-            </p>
-            <button v-if="canReview" class="row" @click="a.review(true)">
-              <Layers3 />Review device library
-            </button>
-            <button class="row danger" @click="show('all')">
-              <ShieldCheck />Sign out everywhere
-            </button>
-            <button class="text" @click="home"><ArrowLeft />Back</button>
-          </template>
-          <template v-else>
-            <button class="row" @click="show('settings')">
-              <Settings2 />Account settings<ChevronRight />
-            </button>
-            <button v-if="online || sync.busy" class="row" :disabled="sync.busy" @click="a.retry">
-              <RefreshCw />Sync now
-            </button>
-            <button class="row danger" @click="show('logout')"><LogOut />Sign out</button>
-          </template>
-        </template>
-      </template>
-      <p v-if="a.error" role="status">{{ a.error }}</p>
-    </div>
-  </MoonOverlay>
+        </div>
+      </div>
+    </dialog>
+  </section>
 </template>
 <style scoped>
-.viewer,
-.identity,
-.row,
-.text,
-.summary strong {
-  display: flex;
+.profile {
+  max-width: 1250px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8vw;
+  min-height: 60svh;
   align-items: center;
-  gap: 12px;
 }
-.viewer {
-  position: absolute;
-  bottom: 18px;
-  left: 14px;
-  right: 14px;
-  padding: 12px;
-  border-radius: 20px;
-  background: #191626eb;
-  backdrop-filter: blur(16px);
-  border: 1px solid #e4dcff30;
-  text-align: left;
-  transition: background var(--motion);
-}
-.viewer:hover,
-.row:hover {
-  background: #332b49;
-}
-.viewer.small {
-  padding: 3px;
-  left: 18px;
-  right: auto;
-  border-radius: 50%;
-}
-.avatar {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #514365, #302445);
-  color: #f3eaff;
-  font-weight: 650;
-  font-size: 13px;
-  border: 1px solid #cfb8ff40;
-}
-i {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--surface);
-  background: var(--warning);
-  border-radius: 50%;
-}
-.online {
-  background: var(--success);
-}
-.working {
-  background: var(--accent);
-}
-.who {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-  font-size: 14px;
-}
-.who b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-small,
-.summary span {
-  color: var(--muted);
-  font-size: 13px;
-}
-.account,
-.account form,
-.account label,
-.summary,
-.compare > div {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
+.identity,
 .account {
-  font-size: 14px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.account label {
-  gap: 7px;
-  font-weight: 600;
+.identity > svg {
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  margin-bottom: 20px;
+  stroke-width: 1.25;
 }
-input,
-.row,
-.summary,
-.compare > div {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--raised);
-  padding: 14px;
-  min-width: 0;
+.identity p {
+  margin-block: 16px;
 }
-input {
-  width: 100%;
-  height: 48px;
-  font-size: 16px;
-  font-weight: 400;
+.identity a,
+.inline {
+  color: var(--ink);
 }
-input:focus-visible {
-  outline: 2px solid var(--accent);
+.account {
+  padding-block: 32px;
+  border-block: 1px solid var(--line);
+  gap: 22px;
 }
-.secret {
+.account .actions,
+.account .inline {
+  justify-content: flex-start;
+}
+.account h2 {
+  font-size: clamp(34px, 4vw, 48px);
+}
+.field,
+label.stack {
+  gap: 4px;
+}
+.line {
   display: flex;
-  position: relative;
+  align-items: center;
+  gap: 10px;
 }
-.secret input {
-  padding-right: 46px;
+.line input {
+  flex: 1;
 }
-.secret button {
-  position: absolute;
-  right: 3px;
-  top: 3px;
+.line button {
+  min-height: 48px;
+  min-width: 48px;
 }
-.account p {
-  margin: 0;
-  color: var(--muted);
-}
-.account .danger,
 .account [role='alert'] {
-  color: var(--danger);
+  color: var(--error);
 }
-.row,
-.text {
-  min-height: 44px;
-  font-weight: 600;
+small {
+  margin-top: -10px;
+  color: var(--faint);
 }
-.row {
-  text-align: left;
-}
-.row > :last-child:not(:first-child) {
-  margin-left: auto;
-}
-.row svg,
-.text svg,
-.summary svg {
-  width: 18px;
-  height: 18px;
-}
-.text,
-.summary strong,
-.compare strong {
-  color: var(--accent);
-}
-.text {
-  justify-content: center;
-}
-.account .primary {
-  margin-top: 5px;
-  height: auto;
-  min-height: 46px;
-  padding: 10px 14px;
-}
-.summary,
-.compare > div {
-  gap: 6px;
-}
-.compare {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  font-size: 13px;
-}
-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-@media (max-width: 799px) {
-  .viewer.small {
-    top: 12px;
-    bottom: auto;
-    left: auto;
-    right: var(--gutter);
-  }
-}
-@media (max-width: 360px) {
-  .compare > div {
-    padding: 10px;
-  }
-}
-details {
-  font-size: 13px;
-  color: var(--muted);
+.summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
 }
 summary {
   cursor: pointer;
-  padding: 6px 0;
-  color: var(--accent);
+  padding-block: 10px;
 }
-ul {
-  padding-left: 20px;
-  margin: 0;
+summary:focus-visible {
+  outline: var(--focus-width) solid var(--ink);
+  outline-offset: var(--focus-offset);
 }
-.account,
-.account [role='alert'],
-.summary strong,
-.secret svg {
-  animation: appear var(--fast) var(--ease);
-}
-@keyframes appear {
-  from {
-    opacity: 0.35;
+@media (max-width: 780px) {
+  .profile {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    align-content: start;
+  }
+  .identity > svg {
+    display: none;
+  }
+  .identity p {
+    margin-block: 10px 0;
+  }
+  .account {
+    padding-block: 20px;
+    gap: 15px;
   }
 }
-.account .primary {
-  transition: opacity var(--fast);
-}
-.secret button {
-  height: 44px;
-  width: 44px;
-  top: 50%;
-  transform: translateY(-50%);
-}
-.account input {
-  scroll-margin-block: 50px 90px;
-}
-.account form small {
-  margin-top: -7px;
-}
-@media (max-height: 700px), (max-width: 375px) {
-  .account,
-  .account form {
-    gap: 8px;
-  }
-  .account label {
-    gap: 3px;
-  }
-  .account input {
-    height: 44px;
-  }
-  .account form small {
-    margin-top: -4px;
-    line-height: 1.25;
-  }
-  .account .primary {
-    margin-top: 0;
+@media (min-width: 781px) and (max-height: 500px) {
+  .identity {
+    align-self: start;
+    padding-top: 24px;
   }
 }
 </style>

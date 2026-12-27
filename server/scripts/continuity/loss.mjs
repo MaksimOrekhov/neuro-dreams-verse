@@ -130,20 +130,22 @@ async function browserChecks(work) {
       new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
     )
     await page.goto(origin + '/#/collections/steel-flame-and-sunlight')
-    await expect(page.getByText('Steel, Flame and Sunlight', { exact: true }).first()).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Steel, Flame and Sunlight', exact: true }),
+    ).toBeVisible()
     await page.waitForLoadState('networkidle')
     await page.screenshot({ path: join(evidence, 'collection.png'), animations: 'disabled' })
     await page.goto(origin + '/#/wallpapers?art=' + work.slug)
-    const button = page.locator('dialog .primary')
+    const button = page.locator('.editor [data-act=jpg]')
     await expect(button).toBeEnabled()
-    await expect(page.locator('dialog a[download]')).toHaveAttribute(
+    await expect(page.locator('.editor a[download]')).toHaveAttribute(
       'href',
       work.variants.download.url,
     )
     await page.screenshot({ path: join(evidence, 'preview.png'), animations: 'disabled' })
     const [webp] = await Promise.all([
       page.waitForEvent('download'),
-      page.locator('dialog a[download]').click(),
+      page.locator('.editor a[download]').click(),
     ])
     assert.ok(
       work.variants.download.url.endsWith(digest(await readFile(await webp.path())) + '.webp'),
@@ -153,7 +155,7 @@ async function browserChecks(work) {
     assert.equal((await readFile(await jpg.path())).readUInt16BE(), 0xffd8)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(origin + '/#/wallpapers')
-    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await expect(page.locator('.editor')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
     await page.screenshot({ path: join(evidence, 'gallery.png'), animations: 'disabled' })
   } finally {

@@ -176,7 +176,7 @@ try {
     await page.evaluate(() => {
       window.ndvProbe = true
     })
-    replace('app/src/App.vue', '<template>', '<template>\n  <div id="ndv-probe">Vue reload</div>')
+    replace('app/src/moonlight/App.vue', '<template>', '<template>\n  <div id="ndv-probe">Vue reload</div>')
     await page.locator('#ndv-probe').waitFor()
     assert.equal(
       await page.evaluate(() => window.ndvProbe),

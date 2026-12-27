@@ -6,11 +6,15 @@ Node into ignored build scratch space. Vue renders each document sequentially.
 Only the browser bundle, HTML, sitemap and JPEGs go to the static host alongside
 the existing gallery. No server runtime or SPA rewrite is required.
 
-The browser hydrates the rendered tree with createSSRApp. The first render
-defers local bookmark state until mount. Ordinary links change documents, so
-each navigation replaces the entire head. Preview uses the existing dialog,
-Pinia library, cropper and JPG export. A history entry tracks the open dialog,
-and cycling replaces that entry. Shared links never serialize the history state.
+The browser hydrates the rendered Moonlight shell and its artwork or collection
+view with createSSRApp. The server includes the portrait, editorial links and
+an original WebP link. After hydration, Pinia reads the local library and the
+Download button offers the original or a JPG. Ordinary links change documents,
+so each navigation replaces the entire head. Preview uses the same full-screen
+editor, cropper and export as the gallery. Vue Router keeps Preview and panels
+in browser history at the document URL. Cycling replaces the Preview entry
+and preserves the older `history.state.preview` key. Shared links never serialize
+the history state or incoming query strings.
 The original hash router still serves the gallery, filters and personal views.
 Regression fixtures and Studio's isolated preview build keep their own inputs.
 

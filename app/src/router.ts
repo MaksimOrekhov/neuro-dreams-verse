@@ -1,63 +1,233 @@
-import { createRouter, createWebHashHistory, type RouterHistory } from 'vue-router'
-import { snapshot, degraded } from './snapshot'
-import { restoreFocus } from './composables/position'
-import Home from './pages/Home.vue'
+import {
+  createRouter,
+  createWebHashHistory,
+  type Router,
+  type RouterHistory,
+  type RouteLocationNormalized,
+} from 'vue-router'
+import { nextTick, ref } from 'vue'
+import { works, collections, deck, artOrder, byId } from './moonlight/catalog'
+import { choices, sourceOrder, filterLibrary, readFilters } from './moonlight/browse'
+import { libraryIds, known } from './moonlight/library'
+import { bindRouter, cancelOriginal } from './moonlight/actions'
+import { picked, exposure, visit } from './moonlight/state'
+import Home from './moonlight/Home.vue'
+import Missing from './moonlight/Missing.vue'
+
+const find = (slug: unknown) => works.find((w) => w.slug === slug)
+const collection = (slug: unknown) => collections.find((c) => c.slug === String(slug).toLowerCase())
+export function unavailable(to: RouteLocationNormalized) {
+  if (to.name === 'collection') return !collection(to.params.slug)
+  return (to.name === 'work' || to.name === 'preview') && !find(to.params.slug)
+}
+
+export const interrupted = ref('')
+export function resumePage(router: Router) {
+  if (!interrupted.value) return
+  // The public document keeps Preview in history.state and preserves its URL.
+  router.options.history.push(interrupted.value)
+  location.reload()
+}
 
 export function createGalleryRouter(history: RouterHistory = createWebHashHistory()) {
+  const focus = new Map<string, string>()
+  let clicked = ''
+  if (typeof document !== 'undefined') {
+    window.addEventListener('beforeunload', () => {
+      const point = { left: window.scrollX, top: window.scrollY }
+      window.history.replaceState({ ...window.history.state, scroll: point, ndvY: point.top }, '')
+    })
+    document.addEventListener(
+      'click',
+      (event) => {
+        clicked =
+          event.target instanceof Element
+            ? event.target.closest('a,button,input,[tabindex]')?.id || ''
+            : ''
+      },
+      true,
+    )
+  }
   const router = createRouter({
     history,
     routes: [
-      { path: '/home', alias: '/', name: 'Home', component: Home },
+      ...(import.meta.env.DEV &&
+      import.meta.env.NDV_ACCOUNT_SYNC &&
+      typeof location !== 'undefined' &&
+      location.hostname === '127.0.0.1'
+        ? [
+            {
+              path: '/account',
+              name: 'account',
+              component: () => import('./account/views').then((m) => m.AccountPanel),
+            },
+          ]
+        : []),
+      { path: '/home', alias: '/', component: Home, name: 'home' },
       {
-        path: '/wallpapers',
-        name: 'Wallpapers',
-        component: () => import('./pages/Wallpapers.vue'),
+        path: '/gallery',
+        alias: '/wallpapers',
+        name: 'gallery',
+        component: () => import('./moonlight/Gallery.vue'),
       },
       {
         path: '/collections',
-        name: 'Collections',
-        component: () => import('./pages/Collections.vue'),
+        name: 'collections',
+        component: () => import('./moonlight/Collections.vue'),
       },
       {
-        path: '/collections/:collection',
-        name: 'CollectionDetails',
-        component: () => import('./pages/CollectionDetails.vue'),
+        path: '/collections/:slug',
+        name: 'collection',
+        component: () => import('./moonlight/Collection.vue'),
+        props: (r) => ({ collection: collection(r.params.slug) }),
       },
-
-      { path: '/favorites', name: 'Favorites', component: () => import('./pages/Favorites.vue') },
-      { path: '/:unknown(.*)*', redirect: '/home' },
+      {
+        path: '/work/:slug',
+        alias: '/wallpapers/:slug',
+        name: 'work',
+        component: () => import('./moonlight/Work.vue'),
+        props: (r) => ({ work: find(r.params.slug) }),
+      },
+      {
+        path: '/preview/:slug',
+        name: 'preview',
+        component: () => import('./moonlight/Preview.vue'),
+        props: (r) => ({ work: find(r.params.slug) }),
+      },
+      {
+        path: '/saved',
+        alias: '/favorites',
+        name: 'saved',
+        component: () => import('./moonlight/Saved.vue'),
+      },
+      { path: '/:pathMatch(.*)*', name: 'missing', component: Missing },
     ],
     async scrollBehavior(to, from, saved) {
-      // Wait for the first mount and for lazy route components to lay out.
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      if (from.path === to.path && from.fullPath !== to.fullPath) return false
+      await nextTick()
       if (router.currentRoute.value !== to) return false
-      if (!to.query.art && (saved || from.query.art)) {
-        const previous = snapshot.value.artworks.find((item) => item.slug === from.query.art)
-        restoreFocus(previous)
+      let target: HTMLElement | null = null
+      const previous = focus.get(to.fullPath)
+      if (saved && previous) target = document.getElementById(previous)
+      if (!target && from.name && to.name === 'home' && saved)
+        target = document.querySelector('[data-current=true]')
+      if (
+        !(to.name === 'preview' && from.name === 'preview') &&
+        !document.querySelector('dialog[open]')
+      ) {
+        const node =
+          (to.name === 'gallery' &&
+            to.hash === '#search' &&
+            document.querySelector<HTMLElement>('[data-act=search]')) ||
+          target ||
+          (to.name === 'preview' &&
+            document.querySelector<HTMLElement>('.editor [data-act="back"]')) ||
+          document.getElementById('content')
+        node?.focus({ preventScroll: true })
       }
-      return saved ?? { top: Number(window.history.state?.ndvY) || 0 }
+      if (saved && target?.closest('.further article') && target.matches(':focus-visible')) {
+        const box = target.getBoundingClientRect()
+        const dock = document.querySelector<HTMLElement>('.mast .dock')
+        const bottom = dock && getComputedStyle(dock).position === 'fixed' ? dock.offsetHeight : 0
+        const available = innerHeight - bottom
+        const y = window.scrollY + box.top
+        const top = saved.top ?? 0
+        if (y < top + 8 || y + box.height > top + available - 8)
+          return { left: 0, top: Math.max(0, y - available * 0.62) }
+      }
+      return saved ?? { top: Number(history.state?.ndvY) || 0 }
     },
   })
-
-  router.beforeEach((to) => {
-    if (
-      to.name === 'CollectionDetails' &&
-      !degraded.value &&
-      !snapshot.value.releases.some((r) => r.slug === String(to.params.collection).toLowerCase())
-    )
-      return '/collections'
-  })
-  // Give an external preview link a parent entry exactly once, even on refresh.
-  if (history.location && !history.state.ndvModal) {
-    const route = router.resolve(history.location)
-    if (
-      (degraded.value && typeof route.query.art === 'string') ||
-      snapshot.value.artworks.some((item) => item.slug === route.query.art)
-    ) {
-      const parent = router.resolve({ path: route.path, query: { ...route.query, art: undefined } })
-      history.replace(parent.fullPath)
-      history.push(route.fullPath, { ndvModal: true })
+  function restoreOrder(url: string, slug: string) {
+    const parent = router.resolve(url)
+    if (parent.name !== 'saved') {
+      artOrder.value = sourceOrder(parent, slug)
+      return
+    }
+    const query = parent.query
+    const view = String(query.folder ?? query.view ?? '')
+    const pool = [...new Set(libraryIds(view))].filter((id) => known.has(id)).map(byId)
+    artOrder.value = filterLibrary(
+      pool,
+      String(query.q ?? ''),
+      readFilters(view === 'downloads' ? {} : query, choices(pool)),
+    ).map((w) => w.id)
+  }
+  function previewEntry(path: string, slug: string) {
+    history.replace(path)
+    history.push('/preview/' + encodeURIComponent(slug))
+  }
+  // Old shared URLs provide a filtered parent for Back, including on first visit.
+  if (history.location) {
+    const start = router.resolve(history.location)
+    const art = start.query.art
+    if (typeof art === 'string' && art) {
+      const parent = router.resolve({
+        path: start.path,
+        query: { ...start.query, art: undefined },
+      }).fullPath
+      previewEntry(parent, art)
+      restoreOrder(parent, art)
     }
   }
+  router.onError((_error, to) => {
+    interrupted.value = to.fullPath
+  })
+  let linked: { parent: string; slug: string } | undefined
+  router.beforeEach((to, from) => {
+    interrupted.value = ''
+    const el = typeof document !== 'undefined' ? document.activeElement : null
+    if (from.path !== to.path && (clicked || (el?.id && el.id !== 'content')))
+      focus.set(from.fullPath, clicked || el!.id)
+    clicked = ''
+    if (focus.size > 100) focus.delete(focus.keys().next().value!)
+    const query = to.query
+    if (
+      to.name === 'home' &&
+      ['q', 'theme', 'palette', 'light', 'hair', 'sort'].some((k) => query[k])
+    )
+      return { path: '/gallery', query }
+    if (typeof query.art === 'string' && query.art) {
+      const parent = router.resolve({ path: to.path, query: { ...query, art: undefined } }).fullPath
+      linked = { parent, slug: query.art }
+      return { path: to.path, query: { ...query, art: undefined }, replace: true, force: true }
+    }
+  })
+  router.afterEach((to, from, failure) => {
+    if (failure) return
+    if (from.path !== to.path) cancelOriginal()
+    if (linked?.parent === to.fullPath) {
+      const { parent, slug } = linked
+      linked = undefined
+      restoreOrder(parent, slug)
+      void nextTick(() => router.push('/preview/' + encodeURIComponent(slug)))
+    }
+    const w = to.name === 'work' || to.name === 'preview' ? find(to.params.slug) : undefined
+    const c = to.name === 'collection' ? collection(to.params.slug) : undefined
+    if (w) {
+      const stored = history.state?.moonOrder
+      if (Array.isArray(stored))
+        artOrder.value = [
+          ...new Set<number>(
+            stored.filter((id): id is number => typeof id === 'number' && known.has(id)),
+          ),
+        ]
+      else if (!from.name && typeof history.state?.back === 'string')
+        restoreOrder(history.state.back, w.slug)
+      visit(w.id)
+      if (!artOrder.value.includes(w.id)) artOrder.value = works.map((x) => x.id)
+      history.replace(to.fullPath, { moonOrder: [...artOrder.value] })
+      if (artOrder.value.length === deck.length && artOrder.value[0] === deck[0].id) {
+        const i = deck.indexOf(w)
+        if (i >= 0) picked.value = exposure.value = i
+      }
+    }
+    if (to.name === 'home') exposure.value = picked.value
+    const name = String(to.name)
+    if (typeof document !== 'undefined')
+      document.title =
+        (w?.title || c?.title || name[0].toUpperCase() + name.slice(1)) + ' · NeuroDreamsVerse'
+  })
+  bindRouter(router)
   return router
 }

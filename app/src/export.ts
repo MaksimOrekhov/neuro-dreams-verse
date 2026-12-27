@@ -15,6 +15,7 @@ export function drawCrop(
   if (canvas.height !== target.height) canvas.height = target.height
   const ctx = canvas.getContext('2d')
   if (!ctx || ctx.isContextLost?.()) throw Error('Canvas unavailable')
+  ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, target.width, target.height)
 }
 
@@ -93,15 +94,24 @@ export function encodeJpeg(canvas: HTMLCanvasElement) {
   })
 }
 
-export async function renderJpeg(image: HTMLImageElement, crop: Frame, signal?: AbortSignal) {
+export async function renderJpeg(
+  image: HTMLImageElement,
+  crop: Frame,
+  signal?: AbortSignal,
+  output: Size = crop,
+) {
   signal?.throwIfAborted()
   const { naturalWidth: width, naturalHeight: height } = image
   if (
-    cropViolation(crop) ||
+    cropViolation(output) ||
+    ![output.width, output.height].every((n) => Number.isSafeInteger(n) && n > 0) ||
+    ![crop.x, crop.y, crop.width, crop.height].every(Number.isFinite) ||
+    crop.width < output.width ||
+    crop.height < output.height ||
     crop.x < 0 ||
     crop.y < 0 ||
-    crop.x + crop.width > width ||
-    crop.y + crop.height > height
+    crop.x + crop.width > width + 1e-6 ||
+    crop.y + crop.height > height + 1e-6
   )
     throw Error('Unsupported crop')
   const canvas = document.createElement('canvas')
@@ -110,7 +120,7 @@ export async function renderJpeg(image: HTMLImageElement, crop: Frame, signal?: 
   }
   signal?.addEventListener('abort', release)
   try {
-    drawCrop(canvas, image, crop, { width, height }, crop)
+    drawCrop(canvas, image, crop, { width, height }, output)
     const blob = await encodeJpeg(canvas)
     signal?.throwIfAborted()
     return blob
@@ -120,11 +130,16 @@ export async function renderJpeg(image: HTMLImageElement, crop: Frame, signal?: 
   }
 }
 
-export async function exportJpeg(file: Variant, crop: Frame, signal: AbortSignal) {
+export async function exportJpeg(
+  file: Variant,
+  crop: Frame,
+  signal: AbortSignal,
+  output: Size = crop,
+) {
   checkDownload(file, file.url)
   const image = await loadVariant(file, signal)
   try {
-    return await renderJpeg(image, crop, signal)
+    return await renderJpeg(image, crop, signal, output)
   } finally {
     image.removeAttribute('src')
   }
