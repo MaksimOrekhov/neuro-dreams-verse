@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'app/scripts/fast-*.mjs'
+      - 'scripts/fast-policy.test.mjs'
       - '.github/workflows/content-benchmark.yml'
   workflow_dispatch:
 permissions:

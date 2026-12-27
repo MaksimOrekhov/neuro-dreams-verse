@@ -1,14 +1,6 @@
 name: Backup and monitoring
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'server/**'
-      - 'production/continuity/**'
-      - '.github/workflows/continuity.yml'
-      - 'app/src/content/**'
-      - 'app/public/releases/**'
-      - 'scripts/deploy*.mjs'
+  workflow_call:
   push:
     branches: [feature/ndv-045-backup-monitoring]
     paths:

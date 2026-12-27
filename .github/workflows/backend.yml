@@ -58,6 +58,14 @@ jobs:
             echo "PostgreSQL and infrastructure regression suites skipped." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  # Recovery has no standalone main push. Only a verified release can omit it.
+  full-continuity:
+    needs: backend
+    if: >-
+      !cancelled() && (needs.backend.result != 'success' ||
+      needs.backend.outputs.mode != 'fast' || github.event_name == 'workflow_dispatch')
+    uses: ./.github/workflows/continuity.yml
+
   full-acceptance:
     needs: backend
     if: >-

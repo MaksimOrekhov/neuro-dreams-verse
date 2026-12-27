@@ -246,8 +246,16 @@ test('Git modes, mixed workflow and source edits, replacement, deletion and rena
     git('read-tree', tree)
   }
   await mkdir(join(checkout, '.github/workflows'), { recursive: true })
-  for (const name of ['app/src/main.ts', '.github/workflows/quality.yml', 'server.mjs']) {
+  for (const name of [
+    'app/src/main.ts',
+    '.github/workflows/quality.yml',
+    'server.mjs',
+    '.github/workflows/continuity.yml',
+    'production/deploy-host.sh',
+    'server/scripts/continuity/cycle.mjs',
+  ]) {
     const extra = join(checkout, name)
+    await mkdir(join(extra, '..'), { recursive: true })
     await writeFile(extra, 'changed')
     await reject()
     await rm(extra)
