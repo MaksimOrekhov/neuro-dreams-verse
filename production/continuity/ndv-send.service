@@ -1,0 +1,29 @@
+[Unit]
+Description=NDV Deliver queued snapshots and escrow verified pins
+After=network-online.target ndv-cycle.service ndv-weekly.service
+Wants=network-online.target
+RequiresMountsFor=/mnt/ndv-receipts
+AssertPathIsMountPoint=/mnt/ndv-receipts
+
+[Service]
+Type=oneshot
+User=ndv-backup
+WorkingDirectory=/opt/ndv/continuity/server
+EnvironmentFile=/etc/ndv/continuity/send.env
+Environment=NDV_PIN_ROOT=/mnt/ndv-receipts
+ExecStart=/usr/bin/node --import tsx scripts/continuity/cli.mjs send --json
+TimeoutStartSec=25min
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/ndv-continuity /mnt/ndv-receipts
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+Nice=10
+CPUQuota=50%
+MemoryMax=640M
+TasksMax=80
+LogRateLimitIntervalSec=60s
+LogRateLimitBurst=10

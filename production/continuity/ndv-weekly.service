@@ -1,7 +1,8 @@
 [Unit]
 Description=NDV Drill the verified generation on dedicated PostgreSQL
-After=network-online.target
-Wants=network-online.target
+After=ndv-cycle.service
+StartLimitIntervalSec=3h
+StartLimitBurst=4
 
 [Service]
 Type=oneshot
@@ -10,6 +11,8 @@ WorkingDirectory=/opt/ndv/continuity/server
 EnvironmentFile=/etc/ndv/continuity/weekly.env
 ExecStart=/usr/bin/node --import tsx scripts/continuity/cli.mjs weekly --json
 TimeoutStartSec=90min
+Restart=on-failure
+RestartSec=10min
 
 UMask=0077
 NoNewPrivileges=yes

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { claim, reclaim } from '../backup/work.mjs'
 import { dirname, join, isAbsolute } from 'node:path'
 import { readFile, mkdir, mkdtemp, rename, rm, readdir, open } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -206,8 +207,8 @@ export async function history(root, storage) {
   }
   return result.sort((a, b) => b.created.localeCompare(a.created))
 }
-async function room(dir, n) {
-  requireSafe(Number.isSafeInteger(n) && (await free(dir)) > n + 64 * 1024 ** 2, 'space')
+export async function room(dir, n, available = free) {
+  requireSafe(Number.isSafeInteger(n) && (await available(dir)) > n + 512 * 1024 ** 2, 'space')
 }
 // Ordered payloads. The remote has no SQL names, plaintext hashes or user identifiers.
 function files(m, dir) {
@@ -233,7 +234,10 @@ export async function seal(root, id, recipient, dir, storage) {
   const previous = records.find((r) => r.recipient === fingerprint)
   await room(
     dir,
-    2 * size(m) + 2 * Buffer.byteLength(JSON.stringify(m)) + 2048 * (m.objects.length + 40),
+    Math.ceil(2.02 * size(m)) +
+      3 * Buffer.byteLength(JSON.stringify(m)) +
+      16384 * (m.objects.length + 40) +
+      cap,
   )
   const upload = join(dir, 'out')
   await mkdir(upload)
@@ -269,7 +273,7 @@ export async function seal(root, id, recipient, dir, storage) {
   return { draft, upload, sent, manifest: digest(JSON.stringify(m)) }
 }
 async function readBlobs(remote, dir, items) {
-  await room(dir, bytes(items))
+  await room(dir, bytes(items) + 2 * 1024 ** 2 + items.length * 4096)
   await remote.download(dir, items)
   for (const item of items) {
     const value = await checksum(join(dir, file(item)))
@@ -278,6 +282,7 @@ async function readBlobs(remote, dir, items) {
 }
 async function readIndex(remote, dir, id, expected) {
   hash.parse(expected)
+  await room(dir, cap + 2 * 1024 ** 2)
   await remote.read(dir, id)
   const raw = await bounded(join(dir, marker(id)))
   requireSafe(digest(raw) === expected, 'receipt_mismatch')
@@ -322,15 +327,13 @@ async function openIntent(root, remote, id, recipient, storage) {
   return journal
 }
 
-async function finish(root, id) {
+async function finish(root, id, trash) {
   const dir = pendingPath(root, id)
   if (!(await exists(dir))) return
   // Only release the retention barrier after the receipt is durable. A crash
   // during removal can leave unused bytes but never a half-readable intent.
-  await scratch(root, async (trash) => {
-    await rename(dir, join(trash, 'completed'))
-    await flush(root)
-  })
+  await rename(dir, join(trash, 'completed'))
+  await flush(root)
 }
 
 async function publish(root, remote, dir, journal) {
@@ -372,7 +375,7 @@ async function publish(root, remote, dir, journal) {
   }
   const r = receipt.parse({ ...draft, verified: new Date().toISOString() })
   await atomic(join(root, id + '.receipt'), { record: r, seal: digest(JSON.stringify(r)) })
-  await finish(root, id)
+  await finish(root, id, dir)
   return {
     id,
     pin: pin(r),
@@ -411,13 +414,17 @@ export async function ship(root, remote, dir, { draft, upload, sent, manifest })
   return publish(root, remote, dir, journal)
 }
 
+export const reclaimDelivery = (root) => reclaim(root, 'delivery')
+
 export async function sync(root, remote, id, recipient, storage) {
+  await reclaimDelivery(root)
   return scratch(root, async (dir) => {
+    await claim(root, 'delivery', dir)
     const pending = await exists(pendingPath(root, id))
     const current = (await history(root, storage)).find((r) => r.index.id === id)
     if (current) {
       const result = await validateRemote(remote, dir, current)
-      if (pending) await finish(root, id)
+      if (pending) await finish(root, id, dir)
       return { ...result, created: current.created, total: result.bytes, sent: 0 }
     }
     if (pending) {
@@ -451,6 +458,7 @@ export async function retrieve(root, remote, id, expected, identity, storage) {
     const raw = await bounded(manifest, 64 * 1024 ** 2)
     const m = format.parse(JSON.parse(raw))
     requireSafe(m.id === id && m.storage === storage, 'binding')
+    await room(dir, size(m) + 16384 * m.objects.length + 2 * 1024 ** 2)
     const paths = files(m, target)
     requireSafe(paths.length === stored.blobs.length, 'inventory')
     await mkdir(join(target, 'media', 'staging'), { recursive: true })

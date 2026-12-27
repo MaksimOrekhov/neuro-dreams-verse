@@ -53,14 +53,25 @@ export async function retire(root, remote, storage, confirmation) {
     )
   await check()
   let drilled
-  for (const record of records) {
-    const path = join(root, record.index.id + '.proof')
-    if (await exists(path)) {
-      requireSafe((await bounded(path, 128)) === pin(record), 'drill_binding')
-      drilled = record.index.id
-      break
+  const latest = join(root, 'latest-drill.json')
+  if (await exists(latest)) {
+    const proof = JSON.parse(await bounded(latest, 1024))
+    const record = records.find((r) => r.index.id === proof.id)
+    requireSafe(record && proof.storage === storage && proof.pin === pin(record), 'drill_binding')
+    requireSafe(
+      (await bounded(join(root, proof.id + '.proof'), 128)) === proof.pin,
+      'drill_binding',
+    )
+    drilled = proof.id
+  } else
+    for (const record of records) {
+      const path = join(root, record.index.id + '.proof')
+      if (await exists(path)) {
+        requireSafe((await bounded(path, 128)) === pin(record), 'drill_binding')
+        drilled = record.index.id
+        break
+      }
     }
-  }
   const result = plan(records, drilled)
   if (confirmation === undefined) return result
   requireSafe(drilled && result.token === confirmation, 'confirmation')

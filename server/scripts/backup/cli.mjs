@@ -15,6 +15,7 @@ import {
   size,
   distinct,
 } from './vault.mjs'
+import { reserveBytes } from './space.mjs'
 import { tables, capture } from './snapshot.mjs'
 import { recover, check } from './restore.mjs'
 import { prune, diagnostics, log } from './operations.mjs'
@@ -63,7 +64,10 @@ async function run() {
     try {
       switch (operation) {
         case 'create': {
-          const { m, lockMs } = await capture(settings(), root)
+          const { m, lockMs } = await capture(settings(), root, {
+            dbVolume: env.NDV_DB_VOLUME,
+            reserveBytes,
+          })
           return {
             id: m.id,
             created: m.created,
