@@ -235,5 +235,185 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "in-the-round",
+      "number": 7,
+      "title": "In the Round",
+      "description": "A gold band glints above piano keys. Circles of orange, violet and turquoise frame short curls, long earrings and satin folds.",
+      "theme": "Celestial",
+      "publishedAt": "2026-12-27",
+      "swatches": ["#7cb7ff", "#d5deef"],
+      "cover": 10009,
+      "id": "in-the-round",
+      "members": [10006, 10007, 10008, 10009]
+    },
+    "works": [
+      {
+        "id": 10006,
+        "slug": "midnight-at-the-piano",
+        "title": "Midnight at the Piano",
+        "alt": "A woman in a burgundy velvet suit and a wide black hat with a gold band rests her chin near her hand beside a grand piano.",
+        "theme": "Celestial",
+        "publishedAt": "2026-12-27",
+        "portrait": "55% 39%",
+        "landscape": "55% 27%",
+        "tags": ["Piano", "Velvet", "Gold", "Black hat"],
+        "palette": ["Gold", "Red"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#53301b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/in-the-round/midnight-at-the-piano-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 23316
+          },
+          "preview": {
+            "url": "./releases/in-the-round/midnight-at-the-piano-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 211704
+          },
+          "download": {
+            "url": "./releases/in-the-round/midnight-at-the-piano-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 497212
+          }
+        }
+      },
+      {
+        "id": 10007,
+        "slug": "tangerine-sun",
+        "title": "Tangerine Sun",
+        "alt": "A woman in a turquoise halter jumpsuit and strappy sandals stands with arms outstretched against a mint wall with an orange disc and sharp shadows.",
+        "theme": "Celestial",
+        "publishedAt": "2026-12-27",
+        "portrait": "50% 36%",
+        "landscape": "49% 0%",
+        "tags": ["Turquoise", "Sunlight", "Shadows", "Jumpsuit"],
+        "palette": ["Green", "Gold", "Blue"],
+        "hair": "Black",
+        "light": "Bright",
+        "tint": "#233d2f",
+        "variants": {
+          "thumb": {
+            "url": "./releases/in-the-round/tangerine-sun-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 15490
+          },
+          "preview": {
+            "url": "./releases/in-the-round/tangerine-sun-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 141086
+          },
+          "download": {
+            "url": "./releases/in-the-round/tangerine-sun-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 332198
+          }
+        }
+      },
+      {
+        "id": 10008,
+        "slug": "violet-afterglow",
+        "title": "Violet Afterglow",
+        "alt": "A woman with a silver undercut and long gold earrings looks over her shoulder in a glossy magenta jacket. A violet disc glows behind her.",
+        "theme": "Celestial",
+        "publishedAt": "2026-12-27",
+        "portrait": "54% 36%",
+        "landscape": "51% 6%",
+        "tags": ["Violet", "Undercut", "Magenta", "Neon"],
+        "palette": ["Rose", "Violet", "Blue"],
+        "hair": "Silver",
+        "light": "Dark",
+        "tint": "#4c1d42",
+        "variants": {
+          "thumb": {
+            "url": "./releases/in-the-round/violet-afterglow-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 19296
+          },
+          "preview": {
+            "url": "./releases/in-the-round/violet-afterglow-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 195846
+          },
+          "download": {
+            "url": "./releases/in-the-round/violet-afterglow-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 482078
+          }
+        }
+      },
+      {
+        "id": 10009,
+        "slug": "pearl-orbit",
+        "title": "Pearl Orbit",
+        "alt": "A woman with short silver curls wears a pale satin gown and dangling earrings. A ridged turquoise disc frames her head, and lavender fabric fans out at her waist.",
+        "theme": "Celestial",
+        "publishedAt": "2026-12-27",
+        "portrait": "47% 36%",
+        "landscape": "50% 6%",
+        "tags": ["Satin", "Silver curls", "Aqua", "Lavender"],
+        "palette": ["Blue", "Silver"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/in-the-round/pearl-orbit-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 25966
+          },
+          "preview": {
+            "url": "./releases/in-the-round/pearl-orbit-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 243404
+          },
+          "download": {
+            "url": "./releases/in-the-round/pearl-orbit-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 574308
+          }
+        }
+      }
+    ]
   }
 ]
