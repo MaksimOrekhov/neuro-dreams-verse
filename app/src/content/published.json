@@ -955,5 +955,185 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "elven-hues",
+      "number": 11,
+      "title": "Elven Hues",
+      "description": "Petal pink, deep emerald, warm gold and icy blue frame four pointed-ear portraits. Fine lace and dangling jewels catch the light.",
+      "theme": "Myth",
+      "publishedAt": "2026-12-27",
+      "swatches": ["#ffcc76"],
+      "cover": 10024,
+      "id": "elven-hues",
+      "members": [10022, 10023, 10024, 10025]
+    },
+    "works": [
+      {
+        "id": 10022,
+        "slug": "cherry-blossom-heart",
+        "title": "Cherry Blossom Heart",
+        "alt": "A blue-eyed elf with long pale pink hair and flowers above her pointed ears wears white floral lace and a heart pendant against a pink wall.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "50% 35%",
+        "landscape": "49% 14%",
+        "tags": ["Pink", "Blossoms", "Lace", "Blue eyes"],
+        "palette": ["Rose"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#531c3b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/elven-hues/cherry-blossom-heart-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 20204
+          },
+          "preview": {
+            "url": "./releases/elven-hues/cherry-blossom-heart-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 188872
+          },
+          "download": {
+            "url": "./releases/elven-hues/cherry-blossom-heart-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 465458
+          }
+        }
+      },
+      {
+        "id": 10023,
+        "slug": "emerald-laurel",
+        "title": "Emerald Laurel",
+        "alt": "A black-haired elf poses with one hand on her hip against a teal background. Gold leaves decorate her green outfit, and green jewels hang from her ears.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "45% 30%",
+        "landscape": "46% 0%",
+        "tags": ["Emerald", "Gold leaves", "Teal", "Black hair"],
+        "palette": ["Green", "Gold"],
+        "hair": "Black",
+        "light": "Bright",
+        "tint": "#233d2f",
+        "variants": {
+          "thumb": {
+            "url": "./releases/elven-hues/emerald-laurel-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 19838
+          },
+          "preview": {
+            "url": "./releases/elven-hues/emerald-laurel-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 189306
+          },
+          "download": {
+            "url": "./releases/elven-hues/emerald-laurel-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 424594
+          }
+        }
+      },
+      {
+        "id": 10024,
+        "slug": "amber-afternoon",
+        "title": "Amber Afternoon",
+        "alt": "A blonde elf with amber eyes smiles with both hands behind her head. She wears a gold lace-up corset, sheer white sleeves and amber drop earrings against orange.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "49% 33%",
+        "landscape": "49% 10%",
+        "tags": ["Amber", "Golden curls", "Corset", "Sheer sleeves"],
+        "palette": ["Gold"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#523718",
+        "variants": {
+          "thumb": {
+            "url": "./releases/elven-hues/amber-afternoon-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 23112
+          },
+          "preview": {
+            "url": "./releases/elven-hues/amber-afternoon-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 232538
+          },
+          "download": {
+            "url": "./releases/elven-hues/amber-afternoon-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 571078
+          }
+        }
+      },
+      {
+        "id": 10025,
+        "slug": "a-glance-in-ice-blue",
+        "title": "A Glance in Ice Blue",
+        "alt": "A silver-haired elf with violet eyes looks back over one shoulder. Her hair is gathered in a high bun, and a blue crystal earring hangs below a pointed ear.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "47% 34%",
+        "landscape": "46% 13%",
+        "tags": ["Ice blue", "Violet eyes", "Crystal", "Updo"],
+        "palette": ["Blue", "Silver", "Rose"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/elven-hues/a-glance-in-ice-blue-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 14928
+          },
+          "preview": {
+            "url": "./releases/elven-hues/a-glance-in-ice-blue-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 153164
+          },
+          "download": {
+            "url": "./releases/elven-hues/a-glance-in-ice-blue-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 366978
+          }
+        }
+      }
+    ]
   }
 ]
