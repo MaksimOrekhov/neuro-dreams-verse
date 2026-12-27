@@ -59,7 +59,7 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
             {
               path: '/account',
               name: 'account',
-              component: () => import('./account/AccountPanel.vue'),
+              component: () => import('./account/views').then((m) => m.AccountPanel),
             },
           ]
         : []),

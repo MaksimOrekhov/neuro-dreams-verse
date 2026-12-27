@@ -28,7 +28,7 @@ import Sky from './Sky.vue'
 import FolderPicker from './FolderPicker.vue'
 const AccountKey =
   import.meta.env.DEV && import.meta.env.NDV_ACCOUNT_SYNC
-    ? defineAsyncComponent(() => import('../account/AccountKey.vue'))
+    ? defineAsyncComponent(() => import('../account/views').then((m) => m.AccountKey))
     : undefined
 const offline = ref(typeof navigator !== 'undefined' && !navigator.onLine)
 function connection() {
