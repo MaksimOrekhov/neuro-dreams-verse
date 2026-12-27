@@ -1,14 +1,6 @@
 name: Catalog migration
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'app/src/content/**'
-      - 'app/public/releases/**'
-      - 'server/**'
-      - 'production.Dockerfile*'
-      - 'scripts/migration*'
-      - '.github/workflows/catalog-migration.yml'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read

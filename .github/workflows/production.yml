@@ -1,9 +1,11 @@
 name: Production Compose
 on:
-  pull_request:
-    branches: [main]
+  workflow_call:
   push:
     branches: [main]
+    paths-ignore:
+      - 'app/src/content/published.json'
+      - 'app/public/releases/**'
   workflow_dispatch:
 permissions:
   contents: read

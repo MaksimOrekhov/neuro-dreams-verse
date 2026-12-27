@@ -18,18 +18,38 @@ export function git(root, ...args) {
   return execFileSync('git', args, {
     cwd: root,
     encoding: 'utf8',
+    maxBuffer: 64 * 1024 ** 2,
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
 }
 // Read removed editions from the checked-out history, including manual withdrawals.
-export function history(root, ref = 'HEAD') {
+export function history(root, ref = 'HEAD', { identitiesOnly = false } = {}) {
   if (git(root, 'rev-parse', '--is-shallow-repository') !== 'false')
     reject('FULL_HISTORY_REQUIRED', 'checkout', null, false, 'Use a full clone.')
   const path = 'app/src/content/published.json'
   const commits = git(root, 'log', '--format=%H', '--diff-filter=AM', ref, '--', ':/' + path)
-  return commits
-    ? commits.split(/\s+/).flatMap((sha) => JSON.parse(git(root, 'show', sha + ':' + path)))
-    : []
+  if (!commits) return []
+  const past = []
+  const seen = new Set()
+  for (const sha of commits.split(/\s+/)) {
+    for (const entry of JSON.parse(git(root, 'show', sha + ':' + path))) {
+      if (!identitiesOnly) {
+        past.push(entry)
+        continue
+      }
+      // The gate needs every historical assignment, but not another copy of
+      // all the WebP metadata each time an unchanged edition appears in Git.
+      const { id, number, slug } = entry.release
+      const identity = {
+        release: { id, number, slug },
+        works: entry.works.map(({ id, slug }) => ({ id, slug })),
+      }
+      const key = JSON.stringify(identity)
+      if (!seen.has(key)) past.push(identity)
+      seen.add(key)
+    }
+  }
+  return past
 }
 function slug(title) {
   safeText(title)

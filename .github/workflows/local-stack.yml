@@ -1,19 +1,11 @@
 name: Local Docker stack
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'server/**'
-      - 'compose*.yaml'
-      - 'Dockerfile'
-      - '.dockerignore'
-      - '.env.example'
-      - 'scripts/**'
-      - 'app/vite.config.ts'
-      - 'app/package*.json'
-      - '.github/workflows/local-stack.yml'
+  workflow_call:
   push:
     branches: [main]
+    paths-ignore:
+      - 'app/src/content/published.json'
+      - 'app/public/releases/**'
   workflow_dispatch:
 
 permissions:
