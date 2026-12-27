@@ -237,6 +237,8 @@ async function interact(base) {
       await dialog.locator('[data-act=device]').click()
       await p.locator('[data-act=device-ratios]').click()
       await p.locator('[role=option][data-value="ratio-16"]').click()
+      await expect(dialog).toHaveAttribute('data-device', 'ratio-16')
+      await expect(p.locator('.moon-popup')).toHaveCount(0)
       await dialog.locator('[data-crop]').press('=')
       await dialog.locator('[data-crop]').press('ArrowDown')
       await expect(p.getByLabel('Zoom', { exact: true })).toHaveValue('110')

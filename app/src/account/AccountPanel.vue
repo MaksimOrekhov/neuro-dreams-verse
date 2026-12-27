@@ -199,7 +199,7 @@ async function confirmLogout() {
     </div>
     <div ref="content" class="stack account" tabindex="-1" :aria-busy="a.working">
       <template v-if="!sync && !a.guestMode">
-        <h2>
+        <h2 :aria-label="a.status">
           <span role="status">{{ a.status }}</span>
         </h2>
         <p>Private changes wait until we can confirm your account.</p>
@@ -346,7 +346,7 @@ async function confirmLogout() {
         </div>
       </template>
       <template v-else>
-        <h2 class="inline">
+        <h2 class="inline" :aria-label="a.status">
           <CloudCheck v-if="online" /><RefreshCw v-else-if="sync.busy" />
           <CloudOff v-else-if="a.status === 'Offline'" /><CloudAlert v-else />
           <span role="status">{{ a.status }}</span>

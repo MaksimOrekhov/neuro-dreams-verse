@@ -14,18 +14,24 @@ async function accountUI(browser) {
   async function measure(button, target) {
     await button.evaluate((element, selector) => {
       performance.clearMeasures('account-ui')
-      element.addEventListener('click', () => {
-        const start = performance.now()
-        function frame() {
-          if (window.document.querySelector(selector))
-            performance.measure('account-ui', { start })
-          else window.requestAnimationFrame(frame)
-        }
-        window.requestAnimationFrame(frame)
-      }, { once: true })
+      element.addEventListener(
+        'click',
+        () => {
+          const start = performance.now()
+          function frame() {
+            if (window.document.querySelector(selector))
+              performance.measure('account-ui', { start })
+            else window.requestAnimationFrame(frame)
+          }
+          window.requestAnimationFrame(frame)
+        },
+        { once: true },
+      )
     }, target)
     await button.click()
-    const result = await page.waitForFunction(() => performance.getEntriesByName('account-ui')[0]?.duration)
+    const result = await page.waitForFunction(
+      () => performance.getEntriesByName('account-ui')[0]?.duration,
+    )
     return Number((await result.jsonValue()).toFixed(2))
   }
   try {

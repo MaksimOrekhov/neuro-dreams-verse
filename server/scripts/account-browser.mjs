@@ -28,9 +28,18 @@ const status = (p, name) =>
     timeout: 15000,
   })
 const check = async (p) => {
-  const result = await new AxeBuilder({ page: p }).include('.profile').analyze()
+  const scope = (await p.getByRole('dialog').count()) ? 'dialog[open]' : '.profile'
+  // Scan the visible state after the dialog and button transitions finish.
+  await p.locator(scope).evaluate(async (panel) => {
+    await document.fonts.ready
+    await new Promise((resolve) => window.requestAnimationFrame(resolve))
+    await Promise.allSettled(
+      panel.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    )
+  })
+  const result = await new AxeBuilder({ page: p }).include(scope).analyze()
   assert.deepEqual(
-    result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    result.violations.map((v) => [v.id, v.nodes.map((n) => [n.target, n.failureSummary])]),
     [],
   )
 }
@@ -98,7 +107,11 @@ const refresh = (p) => p.evaluate(() => window.dispatchEvent(new Event('focus'))
 const go = async (p, path) => {
   await p.goto(origin + '/#/' + path)
   // Hash navigation can complete before the lazy route replaces the old page.
-  const page = path.startsWith('favorites') ? 'saved' : path.startsWith('collections/') ? 'collection' : 'gallery'
+  const page = path.startsWith('favorites')
+    ? 'saved'
+    : path.startsWith('collections/')
+      ? 'collection'
+      : 'gallery'
   await p.locator('.world.on-' + page).waitFor()
 }
 const sync = async (p) => {
@@ -121,11 +134,16 @@ async function exercise(engine, { start, stop }) {
   // transition event that cannot occur when the initial state is offline.
   let isolated = false
   async function setOffline(value) {
-    if (value)
+    // Returning from Account remounts the gallery. Let the current card
+    // finish loading before interrupting transport for journal edits.
+    if (value) {
+      await heart(p).scrollIntoViewIfNeeded()
+      await p.locator('[data-work="0"] .picture:not(.loading, .failed) img').waitFor()
       isolated =
         engine === webkit &&
         !!process.env.NDV_ACCEPTANCE &&
         !(await p.evaluate(() => window.navigator.onLine))
+    }
     await context.setOffline(value)
     if (!isolated) return
     const reachable = await p.evaluate(async () => {
@@ -201,6 +219,11 @@ async function exercise(engine, { start, stop }) {
     await expect(p.getByRole('button', { name: 'Merge libraries' })).toHaveCount(0)
     assert.deepEqual((await read(p)).saved, [])
     await click(p, 'Review guest library')
+    await click(p, 'Keep separate')
+    await expect(p.getByRole('button', { name: 'Merge libraries' })).toHaveCount(0)
+    await p.reload()
+    await status(p, 'Synced')
+    await click(p, 'Review guest library')
     await p.getByText('Merge libraries').waitFor()
     assert.deepEqual((await read(p)).saved, [])
     const lost = Promise.withResolvers()
@@ -245,6 +268,7 @@ async function exercise(engine, { start, stop }) {
     await click(p, 'Back')
     await click(p, 'Sign out')
     await shot('logout')
+    await check(p)
     await p.keyboard.press('Escape')
     await expect(p.getByRole('dialog')).toHaveCount(0)
     await leaveAccount(p)
@@ -315,11 +339,18 @@ async function exercise(engine, { start, stop }) {
     await keepAccount(p)
     await status(p, 'Synced')
     await leaveAccount(p)
-    // Undo an unsent change without an HTTP write.
+    // Wait for both journal transactions before restoring connectivity.
+    // The optimistic heart can flip before IndexedDB has committed the Undo.
+    await p.evaluate(async () => {
+      window.viewer = (await import('/src/stores/library.ts')).useLibraryStore().viewer
+    })
+    await expect(heart(p)).toHaveAttribute('aria-pressed', 'false')
     await setOffline(true)
     await status(p, 'Offline')
     await heart(p).click()
+    await p.waitForFunction(() => window.viewer.sync.journal.queue[0]?.state === 'queued')
     await click(p, 'Undo')
+    await p.waitForFunction(() => !window.viewer.sync.queue.length)
     await expect(heart(p)).toHaveAttribute('aria-pressed', 'false')
     await setOffline(false)
     await sync(p)
@@ -396,7 +427,13 @@ async function isolation() {
     p = await context.newPage()
     await go(p, 'wallpapers')
     await status(p, 'Synced')
+    // A returning user must be able to open the status page for the first time offline.
+    await context.setOffline(true)
+    await status(p, 'Offline')
     await openAccount(p)
+    await expect(p.getByRole('heading', { name: 'Offline' })).toBeVisible()
+    await context.setOffline(false)
+    await status(p, 'Synced')
     await click(p, 'Sign out')
     await click(p.getByRole('dialog'), 'Sign out')
     await status(p, 'Guest')
