@@ -293,9 +293,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const root = process.cwd()
   const fast = process.argv.includes('--require-fast')
-  if (fast || process.argv.includes('--gate')) {
+  const requireFull = process.argv.includes('--require-full')
+  if (fast || requireFull || process.argv.includes('--gate')) {
     const result = await verifyRelease(root, context)
     requireProof(!fast || result.mode === 'fast', 'fast-verification-mismatch')
+    requireProof(!requireFull || result.mode === 'full', 'full-verification-mismatch')
     console.log(JSON.stringify(result))
   } else {
     const result = await classify(root, context)

@@ -27,7 +27,7 @@ test("recovery follows only backend classification, with independent lab and man
   );
   assert.match(
     backend,
-    /mode: \$\{\{ steps\.classify\.outputs\.mode \}\}[\s\S]*id: classify\s+working-directory: app\s+run: node --experimental-strip-types scripts\/fast-classify.mjs/,
+    /mode: \$\{\{ steps\.classify\.outputs\.mode \}\}[\s\S]*id: classify\s+working-directory: app\s+run: node --experimental-strip-types \.\.\/scripts\/ci-route\.mjs/,
   );
   assert.doesNotMatch(recovery, /pull_request|paths-ignore|fast-classify/);
   assert.match(recovery, /workflow_call:[\s\S]*workflow_dispatch:/);
@@ -186,7 +186,7 @@ test("a failed build or deploy blocks downstream steps using Actions success dep
   );
   assert.match(
     readback,
-    /needs: deploy\n +if: needs.deploy.outputs.url != ''[\s\S]*scripts\/readback.mjs/,
+    /needs: deploy\n +if: "!cancelled\(\) && needs.deploy.result == 'success'"[\s\S]*if: needs.deploy.outputs.url == ''\s+run: exit 1[\s\S]*scripts\/readback.mjs/,
   );
   assert.doesNotMatch(
     verify.slice(verify.indexOf("Package verified site")) + deploy + readback,

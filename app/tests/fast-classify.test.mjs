@@ -45,7 +45,7 @@ const push = (before, sha) => ({
 
 // Build the real #85 and #87 deltas in a disposable repository. This exercises
 // raw Git records and historical lookups even on a shallow CI checkout.
-async function fixture(t) {
+async function fixture(t, pendingRelease = true) {
   const dir = await mkdtemp(join(tmpdir(), 'ndv-fast-'))
   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }))
   const checkout = join(dir, 'checkout')
@@ -80,8 +80,10 @@ async function fixture(t) {
   }
   const base = commit()
   git('update-ref', 'refs/remotes/origin/main', base)
-  await save(round)
-  await assets(round)
+  if (pendingRelease) {
+    await save(round)
+    await assets(round)
+  }
   return { dir, checkout, root, pub, git, commit, record, save, assets, index, base }
 }
 
@@ -94,34 +96,43 @@ test('PR #85 followed by PR #87, push merge and single-parent squash', async (t)
   const eventPath = join(dir, 'event.json')
   const output = join(dir, 'output')
   await writeFile(eventPath, JSON.stringify(pr.event))
-  const cli = (...args) =>
-    execFileSync(
-      process.execPath,
-      ['--experimental-strip-types', resolve('scripts/fast-classify.mjs'), ...args],
-      {
-        cwd: root,
-        encoding: 'utf8',
-        stdio: 'pipe',
-        env: {
-          ...env,
-          GITHUB_EVENT_NAME: pr.name,
-          GITHUB_SHA: merge,
-          GITHUB_EVENT_PATH: eventPath,
-          GITHUB_OUTPUT: output,
-        },
+  const run = (script, ...args) =>
+    execFileSync(process.execPath, ['--experimental-strip-types', resolve(script), ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: {
+        ...env,
+        GITHUB_EVENT_NAME: pr.name,
+        GITHUB_SHA: merge,
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_OUTPUT: output,
       },
-    )
+    })
+  const cli = (...args) => run('scripts/fast-classify.mjs', ...args)
   assert.equal(JSON.parse(cli()).mode, 'fast')
   assert.equal(
     await readFile(output, 'utf8'),
     'mode=fast\nreason=verified-release\nbase=' + base + '\n',
   )
   assert.equal(JSON.parse(cli('--gate', '--require-fast')).mode, 'fast')
+  assert.throws(() => cli('--gate', '--require-full'), /full-verification-mismatch/)
+  const route = () => run('../scripts/ci-route.mjs')
+  assert.equal(JSON.parse(route()).mode, 'fast')
+  assert.match(
+    await readFile(output, 'utf8'),
+    /mode=fast\nroute_error=false\nreason=verified-release\n$/,
+  )
   pr.event.pull_request.head.repo = { full_name: 'fork/gallery' }
   await writeFile(eventPath, JSON.stringify(pr.event))
   assert.equal(JSON.parse(cli('--gate')).mode, 'full')
   assert.throws(() => cli('--gate', '--require-fast'), /fast-verification-mismatch/)
   await writeFile(eventPath, '{')
+  assert.equal(JSON.parse(route()).mode, 'full')
+  assert.match(
+    await readFile(output, 'utf8'),
+    /mode=full\nroute_error=true\nreason=invalid-decision\n$/,
+  )
   assert.equal(JSON.parse(cli()).mode, 'full')
   assert.throws(() => cli('--gate'))
   assert.equal((await classify(root, push(base, merge))).mode, 'fast')
@@ -226,6 +237,35 @@ test('stale main, parallel PR, divergent merge, bad event or shallow history nev
   assert.equal((await classify(root, pull(other, head, parallel))).mode, 'full')
   await writeFile(join(checkout, '.git/shallow'), other + '\n')
   assert.equal((await classify(root, push(other, parallel))).mode, 'full')
+})
+
+test('ordinary PRs stay Full even when CI uses the fast release classifier', async (t) => {
+  const { checkout, root, base, commit } = await fixture(t, false)
+  // Start without a pending collection. Use sibling branches off the same main.
+  const frontend = 'app/src/main.ts'
+  const backend = 'server/src/http.ts'
+  for (const files of [
+    [frontend],
+    [backend],
+    [frontend, backend],
+    ['docs/guide.md'],
+    ['production/deploy-host.sh'],
+    ['.github/actions/gallery-project/action.yml'],
+    ['server/scripts/continuity/cycle.mjs'],
+  ]) {
+    for (const path of files) {
+      await mkdir(join(checkout, path, '..'), { recursive: true })
+      await writeFile(join(checkout, path), 'changed')
+    }
+    const head = commit(base)
+    const merged = commit(base, head)
+    const pr = pull(base, head, merged)
+    pr.event.pull_request.head.ref = 'feature/test'
+    for (const context of [pr, push(base, merged)]) {
+      assert.deepEqual(await classify(root, context), { mode: 'full', reason: 'non-content', base })
+    }
+    for (const path of files) await rm(join(checkout, path))
+  }
 })
 
 test('Git modes, mixed workflow and source edits, replacement, deletion and rename force full', async (t) => {

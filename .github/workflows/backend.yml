@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Supersede work on the same PR only. Each push and manual drill is independent.
+concurrency:
+  group: backend-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Never dispatch quality.yml directly. Studio reads its latest run on main.
   manual-gallery:
@@ -43,11 +48,14 @@ jobs:
       - run: npm ci --prefix app --ignore-scripts --no-fund --no-audit
       - id: classify
         working-directory: app
-        run: node --experimental-strip-types scripts/fast-classify.mjs
+        run: node --experimental-strip-types ../scripts/ci-route.mjs
       - run: npm ci --prefix server --ignore-scripts --no-fund --no-audit
       - name: Validate backend import and production projection
         working-directory: server
         run: node --import tsx scripts/fast-contract.mjs
+      - name: Reject a broken routing decision even if the contract passed
+        if: steps.classify.outputs.route_error != 'false'
+        run: exit 1
       - name: Report executed checks
         env:
           MODE: ${{ steps.classify.outputs.mode }}
@@ -208,7 +216,7 @@ jobs:
     if: "!cancelled() && needs.backend.outputs.mode != 'fast'"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
+    services: &test-database
       postgres:
         image: postgres:17-bookworm
         env:
@@ -224,17 +232,21 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v7
+      - &server-checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - &server-node
+        uses: actions/setup-node@v7
         with:
           node-version: '22.22.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - run: npm ci --ignore-scripts --no-fund
-      - name: Install existing public asset validators without install scripts
+      - &server-install
+        run: npm ci --ignore-scripts --no-fund
+      - &validator-install
+        name: Install existing public asset validators without install scripts
         run: npm ci --prefix ../app --ignore-scripts --no-fund
       - name: Static checks and unit tests
         run: |
@@ -244,13 +256,11 @@ jobs:
           npm test
       - name: Build and verify generated public contract without database credentials
         run: npm run contract:check
-      - name: Install browsers for real cookie checks
+      - name: Install Chromium for restore verification
         working-directory: app
-        run: npx playwright install --with-deps chromium firefox webkit
-      - name: Check private review in Chromium, Firefox and WebKit
-        run: npm run publication:review
+        run: npx playwright install --only-shell chromium
       - name: Bootstrap disposable storage and run HTTP integration tests
-        env:
+        env: &disposable-env
           PGHOST: 127.0.0.1
           PGPORT: '55432'
           PGDATABASE: ndv_test
@@ -263,9 +273,40 @@ jobs:
           mkdir -p "$NDV_MEDIA_ROOT"
           npm run migrate
           npm run test:integration
+          npm run backup:test
+          npm run migration:test
+
+  # The private review fixtures and browser flows get their own empty cluster.
+  # A browser failure cannot rerun the integration, backup and migration suites.
+  postgres-browser:
+    needs: backend
+    if: "!cancelled() && needs.backend.outputs.mode != 'fast'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services: *test-database
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - *server-checkout
+      - *server-node
+      - *server-install
+      - *validator-install
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-backend-${{ hashFiles('app/package-lock.json') }}
+      - name: Install browsers for real cookie checks
+        working-directory: app
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Check private review in Chromium, Firefox and WebKit
+        run: npm run publication:review
+      - name: Exercise browser sessions and publication on PostgreSQL 17
+        env: *disposable-env
+        run: |
+          mkdir -p "$NDV_MEDIA_ROOT"
+          npm run migrate
           npm run identity:browser
           npm run account:browser
           npm run publication:test
           npm run publication:browser
-          npm run backup:test
-          npm run migration:test

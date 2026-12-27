@@ -21,13 +21,17 @@ export async function fingerprint(root, sha) {
         await visit(path + "/");
       } else {
         assert.ok(entry.isFile() && entry.nlink === 1, path);
-        const digest = createHash("sha256").update(await readFile(file)).digest("hex");
+        const digest = createHash("sha256")
+          .update(await readFile(file))
+          .digest("hex");
         hash.update(JSON.stringify([path, digest]));
       }
     }
   }
   await visit("");
-  const revision = JSON.parse(await readFile(join(root, "revision.json"), "utf8"));
+  const revision = JSON.parse(
+    await readFile(join(root, "revision.json"), "utf8"),
+  );
   assert.equal(revision.revision, sha, "Wrong build revision");
   return hash.digest("hex");
 }
@@ -42,18 +46,26 @@ export function requireBuild(id, digest) {
 export function requireChecks(needs) {
   const { route } = needs;
   assert.equal(route.result, "success");
+  assert.equal(route.outputs.route_error, "false", "Routing failed");
   const { mode, artifact, digest } = route.outputs;
   assert.ok(mode === "full" || mode === "fast", "Unknown route");
   const full = mode === "full";
-  if (full) requireBuild(artifact, digest);
+  requireBuild(artifact, digest);
   for (const name of ["static", "chromium", "firefox", "webkit", "visual"]) {
     assert.equal(needs[name].result, full ? "success" : "skipped", name);
     if (full && name !== "static")
-      assert.equal(needs[name].outputs.checked, digest, name + " checked a different build");
+      assert.equal(
+        needs[name].outputs.checked,
+        digest,
+        name + " checked a different build",
+      );
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   const env = process.env;
   const mode = process.argv[2];
   if (mode === "gate") {
