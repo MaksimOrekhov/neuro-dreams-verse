@@ -9,9 +9,6 @@ on:
       - 'production.Dockerfile*'
       - 'scripts/migration*'
       - '.github/workflows/catalog-migration.yml'
-  push:
-    branches: [feature/ndv-043-catalog-migration]
-    paths: ['server/scripts/migration/**', '.github/workflows/catalog-migration.yml']
   workflow_dispatch:
 permissions:
   contents: read

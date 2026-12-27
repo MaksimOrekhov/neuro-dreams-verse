@@ -113,7 +113,7 @@ if migration unavailable status; then
   echo "Unexpected success without PostgreSQL" >&2
   exit 1
 fi
-sudo jq -e '.result=="blocked"' "$lab/output/unavailable/report.json"
+sudo jq -e '.result=="blocked" and .conflicts==["postgres_unavailable"]' "$lab/output/unavailable/report.json"
 stack up -d --wait --wait-timeout 120 --no-deps db
 stack restart api web caddy
 stack up -d --wait --wait-timeout 120 --no-deps api web caddy

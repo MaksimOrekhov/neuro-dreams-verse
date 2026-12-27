@@ -5,6 +5,7 @@ import { join, resolve, sep, dirname, relative, isAbsolute } from 'node:path'
 import { Client } from 'pg'
 import { settings, assertReady } from '../../src/bootstrap.ts'
 import { LocalStorage } from '../../src/media/local.ts'
+import { IntegrityError } from '../../src/media/storage.ts'
 import { hash, publicRoot, ImportError } from '../catalog/source.mts'
 import { approved, exportHistory, requireMatch } from './source.mjs'
 import { migrate } from './engine.mjs'
@@ -97,7 +98,11 @@ async function run() {
       client.on('error', () => {
         process.exitCode = 1
       })
-      await client.connect()
+      try {
+        await client.connect()
+      } catch {
+        requireMatch(false, 'postgres_unavailable')
+      }
       const load = async () => {
         if (!config.production) return approved()
         const bundle = JSON.parse(await readFile('/review/history.json', 'utf8'))
@@ -135,18 +140,20 @@ async function run() {
   } catch (e) {
     const code =
       e.reason ??
-      (e instanceof ImportError
-        ? e.message
-        : [
-              'storage_mismatch',
-              'initialization_required',
-              'invalid_marker',
-              'storage_unavailable',
-            ].includes(e.message)
+      (e instanceof IntegrityError
+        ? 'media_integrity'
+        : e instanceof ImportError
           ? e.message
-          : ['ENOSPC', 'ECONNREFUSED', 'ENOENT', 'EACCES', '55P03', '23505'].includes(e.code)
-            ? e.code
-            : 'invalid_source_or_destination')
+          : [
+                'storage_mismatch',
+                'initialization_required',
+                'invalid_marker',
+                'storage_unavailable',
+              ].includes(e.message)
+            ? e.message
+            : ['ENOSPC', 'ECONNREFUSED', 'ENOENT', 'EACCES', '55P03', '23505'].includes(e.code)
+              ? e.code
+              : 'invalid_source_or_destination')
     report = { result: 'blocked', conflicts: [code] }
   } finally {
     await client?.end()
