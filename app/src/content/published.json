@@ -595,5 +595,185 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "wings-and-whispers",
+      "number": 9,
+      "title": "Wings and Whispers",
+      "description": "Flame crowns auburn hair, pink petals drift through sunlight, and a slender dragon rises from turquoise water. Luminous butterfly wings unfold against the night.",
+      "theme": "Myth",
+      "publishedAt": "2026-12-27",
+      "swatches": ["#fa92b4", "#d5deef"],
+      "cover": 10015,
+      "id": "wings-and-whispers",
+      "members": [10014, 10015, 10016, 10017]
+    },
+    "works": [
+      {
+        "id": 10014,
+        "slug": "crown-of-embers",
+        "title": "Crown of Embers",
+        "alt": "An auburn-haired woman in a red and gold gown holds out one hand beneath a crown of flames, framed by sweeping orange wings.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "50% 34%",
+        "landscape": "50% 18%",
+        "tags": ["Fire", "Feathers", "Crimson", "Gold"],
+        "palette": ["Red", "Gold"],
+        "hair": "Auburn",
+        "light": "Dark",
+        "tint": "#562321",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-and-whispers/crown-of-embers-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 28498
+          },
+          "preview": {
+            "url": "./releases/wings-and-whispers/crown-of-embers-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 268212
+          },
+          "download": {
+            "url": "./releases/wings-and-whispers/crown-of-embers-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 606534
+          }
+        }
+      },
+      {
+        "id": 10015,
+        "slug": "a-glance-through-blossom",
+        "title": "A Glance Through Blossom",
+        "alt": "A pink-haired woman looks back over her shoulder beneath flowering branches. White blossoms adorn her bun, and a peach bow gathers her satin robe.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "51% 32%",
+        "landscape": "51% 24%",
+        "tags": ["Cherry blossoms", "Pink", "Satin", "Petals"],
+        "palette": ["Rose", "Silver"],
+        "hair": "Violet",
+        "light": "Bright",
+        "tint": "#4b2440",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-and-whispers/a-glance-through-blossom-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 24554
+          },
+          "preview": {
+            "url": "./releases/wings-and-whispers/a-glance-through-blossom-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 197956
+          },
+          "download": {
+            "url": "./releases/wings-and-whispers/a-glance-through-blossom-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 463536
+          }
+        }
+      },
+      {
+        "id": 10016,
+        "slug": "the-dragon-at-the-pool",
+        "title": "The Dragon at the Pool",
+        "alt": "A woman with turquoise hair and a hooded scale-patterned dress sits at the edge of a pool. A pale blue horned dragon curves up beside her.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "49% 30%",
+        "landscape": "52% 10%",
+        "tags": ["Dragon", "Turquoise", "Scales", "Water", "Pearls"],
+        "palette": ["Blue", "Green", "Gold"],
+        "hair": "Violet",
+        "light": "Bright",
+        "tint": "#183b4d",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-and-whispers/the-dragon-at-the-pool-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 32600
+          },
+          "preview": {
+            "url": "./releases/wings-and-whispers/the-dragon-at-the-pool-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 337626
+          },
+          "download": {
+            "url": "./releases/wings-and-whispers/the-dragon-at-the-pool-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 735986
+          }
+        }
+      },
+      {
+        "id": 10017,
+        "slug": "butterflies-after-dusk",
+        "title": "Butterflies After Dusk",
+        "alt": "A violet-haired woman in a silver bodice and layered purple skirt sits with one leg crossed. Glowing butterflies hover over her palms against large iridescent wings.",
+        "theme": "Myth",
+        "publishedAt": "2026-12-27",
+        "portrait": "50% 29%",
+        "landscape": "50% 3%",
+        "tags": ["Butterflies", "Iridescence", "Violet", "Night"],
+        "palette": ["Violet", "Blue", "Rose"],
+        "hair": "Violet",
+        "light": "Dark",
+        "tint": "#302657",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-and-whispers/butterflies-after-dusk-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 27396
+          },
+          "preview": {
+            "url": "./releases/wings-and-whispers/butterflies-after-dusk-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 267988
+          },
+          "download": {
+            "url": "./releases/wings-and-whispers/butterflies-after-dusk-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 642598
+          }
+        }
+      }
+    ]
   }
 ]
