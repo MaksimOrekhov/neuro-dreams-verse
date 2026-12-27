@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { repo } from "./deploy-gate.mjs";
 
 const sha = /^[a-f0-9]{40}$/;
 
@@ -44,8 +45,10 @@ export function contract(api, tip) {
   const { workflow_runs } = api(
     "actions/workflows/backend.yml/runs?event=push&branch=main&head_sha=" + tip,
   );
-  const run = workflow_runs[0];
+  const run = workflow_runs.sort((a, b) => b.id - a.id)[0];
   if (!run) return false;
+  assert.equal(run.path, ".github/workflows/backend.yml");
+  assert.equal(run.head_repository.full_name, repo);
   assert.equal(run.head_sha, tip);
   assert.equal(run.head_branch, "main");
   assert.equal(run.event, "push");

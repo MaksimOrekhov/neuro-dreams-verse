@@ -48,6 +48,8 @@ function fixture() {
   const main = { object: { sha: tip } };
   const run = {
     id: 123,
+    path: ".github/workflows/backend.yml",
+    head_repository: { full_name: "MaksimOrekhov/neuro-dreams-verse" },
     head_sha: tip,
     head_branch: "main",
     event: "push",
@@ -80,6 +82,11 @@ function fixture() {
 test("a newer main, a failed or skipped contract, a mismatched job or a timeout cannot publish", async () => {
   const { api, main, run } = fixture();
   await confirm(api, "push", tip);
+  const retry = (path) =>
+    path.startsWith("actions/workflows/")
+      ? { workflow_runs: [run, { ...run, id: 124, conclusion: "failure" }] }
+      : api(path);
+  await assert.rejects(confirm(retry, "push", tip));
   await assert.rejects(confirm(api, "pull_request", tip, base), /Superseded/);
   run.status = "in_progress";
   await assert.rejects(

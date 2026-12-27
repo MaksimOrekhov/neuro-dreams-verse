@@ -27,16 +27,41 @@ export function history(root, ref = 'HEAD', { identitiesOnly = false } = {}) {
   if (git(root, 'rev-parse', '--is-shallow-repository') !== 'false')
     reject('FULL_HISTORY_REQUIRED', 'checkout', null, false, 'Use a full clone.')
   const path = 'app/src/content/published.json'
-  const commits = git(root, 'log', '--format=%H', '--diff-filter=AM', ref, '--', ':/' + path)
-  if (!commits) return []
+  if (!identitiesOnly) {
+    const commits = git(root, 'log', '--format=%H', '--diff-filter=AM', ref, '--', ':/' + path)
+    if (!commits) return []
+    return commits.split(/\s+/).flatMap((sha) => JSON.parse(git(root, 'show', sha + ':' + path)))
+  }
+  // Compare merges with each parent, including identities that existed
+  // only in the merge resolution. Read identical catalog blobs just once.
+  const raw = git(
+    root,
+    'log',
+    '--raw',
+    '--full-history',
+    '-m',
+    '--no-abbrev',
+    '--no-renames',
+    '--format=',
+    '--diff-filter=AM',
+    ref,
+    '--',
+    ':/' + path,
+  )
+  const blobs = new Set()
+  for (const line of raw.split('\n').filter(Boolean)) {
+    const match =
+      /^:\d{6} 100644 [a-f0-9]{40} ([a-f0-9]{40}) [AM]\tapp\/src\/content\/published\.json$/.exec(
+        line,
+      )
+    if (!match) reject('INVALID_HISTORY')
+    blobs.add(match[1])
+  }
+  if (!blobs.size) reject('FULL_HISTORY_REQUIRED')
   const past = []
   const seen = new Set()
-  for (const sha of commits.split(/\s+/)) {
-    for (const entry of JSON.parse(git(root, 'show', sha + ':' + path))) {
-      if (!identitiesOnly) {
-        past.push(entry)
-        continue
-      }
+  for (const blob of blobs) {
+    for (const entry of JSON.parse(git(root, 'cat-file', 'blob', blob))) {
       // The gate needs every historical assignment, but not another copy of
       // all the WebP metadata each time an unchanged edition appears in Git.
       const { id, number, slug } = entry.release

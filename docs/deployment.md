@@ -15,15 +15,18 @@ legacy publish script for new releases.
 ## What the workflow does
 
 [Gallery quality and Pages](../.github/workflows/quality.yml) runs for PRs targeting
-main, pushes to main and manual dispatches. A newer PR run cancels a stale run
-for that PR. Pushes to main are serialized. The Windows job has read-only contents
+main and pushes to main. Dispatch [backend.yml](../.github/workflows/backend.yml)
+for a manual regression including gallery verification without publication.
+[Content release CI](content-release-ci.md) explains the Linux release path,
+fallback, Studio checks and recovery. A newer PR run cancels a stale run
+for that PR. Pushes to main are serialized. The full Windows job has read-only contents
 access and uses the lockfile for the npm download cache and browser cache.
 It installs with npm ci, checks lint and formatting, runs node:test and vue-tsc,
 then calls Vite once. Browser, accessibility and screenshot checks exercise that
 exact dist under the project subpath. On failure it attempts to retain Playwright
 reports, screenshots and traces for seven days.
 
-Only a successful main run with the repository variable `NDV_PAGES_ENABLED`
+Only a successful main push with the repository variable `NDV_PAGES_ENABLED`
 set to the string `true` can package `app/dist`. A separate job requires verify,
 the same variable and a non-PR main ref. Only this job receives Pages write and
 OIDC permissions. It deploys the workflow's Pages artifact without another checkout
@@ -43,9 +46,8 @@ No workflow writes generated files or commits back to the repository.
    See [GitHub's source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
    and [custom workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 4. Set `NDV_PAGES_ENABLED=true` under Settings → Secrets and variables → Actions →
-   Variables. Dispatch Gallery quality and Pages on **main**. Check the verify
-   and deploy jobs, environment URL and commit SHA. Future passing pushes to main
-   now publish automatically.
+   Variables. On the next approved main push check verify, deploy, readback,
+   the environment URL and commit SHA. Passing pushes to main publish automatically.
 5. Check the [gallery](https://maksimorekhov.github.io/neuro-dreams-verse/),
    [direct preview](https://maksimorekhov.github.io/neuro-dreams-verse/#/wallpapers?art=moonveil),
    [collection](https://maksimorekhov.github.io/neuro-dreams-verse/#/collections/gothic),
@@ -76,8 +78,8 @@ available to browsers under Actions hosting.
   publication at a source-only root after cleanup.
 - **Bad deployed release.** Disable the variable, stop pending deployments and
   prepare a revert PR restoring the last known-good source and lockfile. Run
-  checks, merge after approval, enable the variable and dispatch the workflow on
-  main. Re-run the smoke checks and record both SHAs. This path remains available
+  checks, enable the variable before the approved merge and verify the resulting
+  main push. Re-run the smoke checks and record both SHAs. This path remains available
   after the seven-day artifact retention window. Do not force-push main.
 
 ## Evidence
