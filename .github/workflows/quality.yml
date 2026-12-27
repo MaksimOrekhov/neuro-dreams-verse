@@ -100,7 +100,8 @@ jobs:
         uses: ./.github/actions/gallery-project
         with:
           project: chromium
-          workers: 3
+          # Keep the full-resolution JPEG audit under its original deadline.
+          workers: 2
           artifact: ${{ needs.route.outputs.artifact }}
           digest: ${{ needs.route.outputs.digest }}
 
