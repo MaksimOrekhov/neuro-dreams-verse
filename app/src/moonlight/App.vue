@@ -8,6 +8,7 @@ import {
   picked,
   saved,
   notice,
+  feedbackHost,
   dismiss,
   undo,
   pauseNotice,
@@ -25,6 +26,7 @@ import { interrupted, resumePage, unavailable } from '../router'
 import { degraded, epoch, mediaPending, retry, refreshing, snapshot } from '../snapshot'
 import Missing from './Missing.vue'
 import Sky from './Sky.vue'
+import { useFeedback } from './feedback'
 import FolderPicker from './FolderPicker.vue'
 const AccountKey =
   import.meta.env.DEV && import.meta.env.NDV_ACCOUNT_SYNC
@@ -91,6 +93,8 @@ const lit = computed(() =>
 const lighting = computed(() => paint(lit.value))
 const manual = ref<HTMLDialogElement>()
 const main = ref<HTMLElement>()
+const feedback = ref<HTMLElement>()
+useFeedback(feedback, main)
 watch(page, () => {
   if (notice.value && !failed.value && !undo.value) dismiss()
 })
@@ -185,17 +189,6 @@ onUnmounted(() => window.removeEventListener('keydown', key))
             : 'Library repaired. Original data is backed up in this browser.'
         }}
       </div>
-      <div v-if="degraded || mediaPending" class="catalog-note" role="status">
-        <span v-if="refreshing">Checking the gallery…</span>
-        <span v-else-if="unavailable(route)">This link is temporarily unavailable.</span>
-        <span v-else-if="snapshot.mode === 'api' && !mediaPending"
-          >You're browsing a saved version of the gallery.</span
-        >
-        <span v-else>Some wallpapers are temporarily unavailable.</span>
-        <button ref="retryButton" :aria-disabled="refreshing" @click="!refreshing && retry?.()">
-          Retry
-        </button>
-      </div>
       <span class="visually-hidden catalog-announcement" role="status">{{
         restored ? 'Gallery restored.' : ''
       }}</span>
@@ -224,34 +217,52 @@ onUnmounted(() => window.removeEventListener('keydown', key))
     </main>
     <FolderPicker />
 
-    <div
-      class="notice undo"
-      :class="{ show: interrupted || notice || transfer || failed }"
-      role="status"
-      @mouseenter="pauseNotice"
-      @mouseleave="resumeNotice"
-      @focusin="pauseNotice"
-      @focusout="resumeNotice"
-    >
-      <template v-if="interrupted">
-        <span>{{ offline ? 'Offline. Waiting for connection.' : 'Couldn’t load the page.' }}</span>
-        <button :disabled="offline" @click="resumePage(router)">Retry</button>
-        <button aria-label="Dismiss" @click="interrupted = ''"><X /></button>
-      </template>
-      <template v-else-if="transfer"
-        ><span>Preparing {{ transfer }}</span
-        ><button @click="cancelOriginal">Cancel</button></template
-      >
-      <template v-else-if="failed"
-        ><span>Original unavailable</span><button @click="downloadOriginal(failed)">Retry</button
-        ><button aria-label="Dismiss" @click="failed = undefined"><X /></button
-      ></template>
-      <template v-else-if="notice"
-        ><span>{{ notice }}<template v-if="temporary"> · Temporary storage</template></span
-        ><button v-if="undo" data-act="undo" @click="undo">Undo</button
-        ><button aria-label="Dismiss" @click="dismiss"><X /></button
-      ></template>
-    </div>
+    <Teleport :to="feedbackHost || 'body'" :disabled="!feedbackHost">
+      <div ref="feedback" class="feedback">
+        <div v-if="degraded || mediaPending" class="catalog-note" role="status">
+          <span v-if="refreshing">Checking the gallery…</span>
+          <span v-else-if="unavailable(route)">This link is temporarily unavailable.</span>
+          <span v-else-if="snapshot.mode === 'api' && !mediaPending"
+            >You're browsing a saved version of the gallery.</span
+          >
+          <span v-else>Some wallpapers are temporarily unavailable.</span>
+          <button ref="retryButton" :aria-disabled="refreshing" @click="!refreshing && retry?.()">
+            Retry
+          </button>
+        </div>
+        <div
+          class="notice undo"
+          :class="{ show: interrupted || notice || transfer || failed }"
+          role="status"
+          @mouseenter="pauseNotice"
+          @mouseleave="resumeNotice"
+          @focusin="pauseNotice"
+          @focusout="resumeNotice"
+        >
+          <template v-if="interrupted">
+            <span>{{
+              offline ? 'Offline. Waiting for connection.' : 'Couldn’t load the page.'
+            }}</span>
+            <button :disabled="offline" @click="resumePage(router)">Retry</button>
+            <button aria-label="Dismiss" @click="interrupted = ''"><X /></button>
+          </template>
+          <template v-else-if="transfer"
+            ><span>Preparing {{ transfer }}</span
+            ><button @click="cancelOriginal">Cancel</button></template
+          >
+          <template v-else-if="failed"
+            ><span>Original unavailable</span
+            ><button @click="downloadOriginal(failed)">Retry</button
+            ><button aria-label="Dismiss" @click="failed = undefined"><X /></button
+          ></template>
+          <template v-else-if="notice"
+            ><span>{{ notice }}<template v-if="temporary"> · Temporary storage</template></span
+            ><button v-if="undo" data-act="undo" @click="undo">Undo</button
+            ><button aria-label="Dismiss" @click="dismiss"><X /></button
+          ></template>
+        </div>
+      </div>
+    </Teleport>
     <dialog ref="manual" aria-labelledby="share-title" @close="manualLink = ''">
       <div class="stack">
         <div class="spread">

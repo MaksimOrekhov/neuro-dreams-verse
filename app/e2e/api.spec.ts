@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
+import { buildCatalog } from '../src/catalog'
 import { live } from '../src/content/live'
 import { button, ready, requestGate, verifyOriginal } from './helpers'
 const base = 'http://127.0.0.1:4188/'
@@ -673,12 +674,10 @@ for (const path of ['home', 'collections', 'favorites', 'wallpapers']) {
 }
 test('NDV31 single failed first thumbnail keeps cached gallery', async ({ page }) => {
   const state = await seed(page)
-  // Keep the failing thumbnail first even as newer editions are published.
-  await page.goto(base + '#/wallpapers?sort=oldest')
-  await expect(page.locator('.grid article').first()).toHaveAttribute('data-work', '0')
   state.offline = true
   await page.route('**/media/v1/0-thumb-*', (r) => r.fulfill({ status: 503 }))
   await page.reload()
+  await button(page, 'Save Moonveil').scrollIntoViewIfNeeded()
   await expect(button(page, 'Retry Moonveil')).toBeVisible()
   await expect(preview(page, 'Polar Light')).toBeEnabled()
 })
@@ -902,9 +901,7 @@ test('NDV31 repeated global Retry repairs Moonveil after a failed retry @critica
   await expect(page.locator('img[src*="/0-thumb-"]')).toHaveJSProperty('complete', true)
 })
 
-// Exercise the actual first row. Native lazy loading may never request
-// Moonveil and Crimson Rose below several screenfuls of newer releases.
-async function outage(page: Page, ids: number[], path = 'wallpapers?sort=oldest') {
+async function outage(page: Page, ids: number[], path = 'wallpapers') {
   const state = await seed(page, false)
   if (path === 'favorites') {
     for (const name of ['Moonveil', 'Crimson Rose']) await button(page, 'Save ' + name).click()
@@ -921,6 +918,10 @@ async function outage(page: Page, ids: number[], path = 'wallpapers?sort=oldest'
   })
   await page.reload()
   await expect(note(page)).toBeVisible()
+  // New publications can put a failed thumbnail beyond the lazy-loading range.
+  if (path === 'wallpapers')
+    for (const id of ids)
+      await page.locator('article[data-work="' + id + '"]').scrollIntoViewIfNeeded()
   // Home defers the release grid until a user scrolls past the deck.
   if (path === 'home') await page.locator('.further .grid').first().scrollIntoViewIfNeeded()
   // Older releases may be beyond the native lazy-loading threshold.
@@ -942,19 +943,6 @@ async function outage(page: Page, ids: number[], path = 'wallpapers?sort=oldest'
     .toEqual(
       ids.map((id) => state.data.catalog.works.find((w) => w.id === id)!.variants.thumb.url).sort(),
     )
-  // Scrolling can trigger a first request for a healthy lazy image.
-  // Finish those loads before measuring exactly what Retry requests.
-  if (path.startsWith('wallpapers')) {
-    await page.locator('.grid img:not([data-failed-src])').evaluateAll(async (nodes) => {
-      await Promise.all(
-        nodes.map((node) => {
-          const image = node as HTMLImageElement
-          image.loading = 'eager'
-          return image.decode()
-        }),
-      )
-    })
-  }
   await failedRetry(page)
   images.length = 0
   return { state, broken, images }
@@ -983,12 +971,12 @@ test('NDV31 repeated global Retry handles two failures and partial media recover
   expect(images).toEqual([state.data.catalog.works[1].variants.thumb.url])
 })
 
-// Home shows the newest edition. Multiple releases can share a date.
-const newest = [...live.releases].sort(
+// Home shows the highest release number when publication dates tie.
+const newest = buildCatalog(live).releases.sort(
   (a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.number - a.number,
-)[0]
+)[0]!
 for (const [path, id, event] of [
-  ['home', newest.cover, 'focus'],
+  ['home', newest.members[1] ?? newest.cover, 'focus'],
   ['collections', 0, 'online'],
   ['favorites', 0, 'focus'],
 ] as const) {
@@ -1023,6 +1011,9 @@ test('NDV31 repeated global Retry preserves filtered URL and scroll on same-body
   const url = page.url()
   await page.evaluate(() => window.scrollTo(0, 320))
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(320)
+  // Finish loading cards newly exposed by the scroll before measuring Retry.
+  await page.waitForLoadState('networkidle')
+  images.length = 0
   broken.clear()
   await page.route('**/api/v1/catalog', (r) =>
     r.fulfill({ json: state.data, headers: { etag: '"v1"' } }),

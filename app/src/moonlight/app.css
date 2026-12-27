@@ -101,22 +101,58 @@
 .notice.undo button[aria-label='Dismiss'] {
   min-width: 36px;
 }
-.on-preview .notice.undo,
-.on-work .notice.undo,
-.on-home .notice.undo {
-  top: calc(env(safe-area-inset-top) + var(--nav) + 10px);
-  bottom: auto;
-  left: 50%;
-  right: auto;
-  max-width: min(91vw, 385px);
-  transform: translate(-50%, 0);
+.feedback {
+  position: fixed;
+  z-index: 110;
+  bottom: calc(10px + max(var(--dock), env(safe-area-inset-bottom)));
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
 }
-.on-preview .notice.undo {
-  top: clamp(72px, calc(53svh - 36px), 560px);
+.on-preview .feedback {
+  --dock: 0px;
 }
-.on-home .notice.undo,
-.on-work .notice.undo {
-  top: clamp(110px, calc(44svh - 24px), 520px);
+.feedback .catalog-note {
+  pointer-events: auto;
+  max-width: 100%;
+}
+.feedback:not(:has(.show, .catalog-note)),
+.notice:not(.show) {
+  height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.notice:not(.show) {
+  position: absolute;
+}
+html:has(.feedback .show) {
+  scroll-padding-bottom: calc(var(--dock) + 92px);
+}
+.world:has(.feedback .show) :is(.further, .work > .info + section) {
+  padding-top: 40px;
+}
+.world:has(.feedback .show) .request-log article + article {
+  margin-top: 32px;
+}
+.world:not(.on-preview) {
+  padding-bottom: calc(var(--dock) + var(--feedback-room, 0px));
+}
+@media (orientation: portrait) {
+  .files .feedback:not(:has(.show, .catalog-note)) {
+    position: absolute;
+  }
+  .files .feedback {
+    order: -1;
+    position: static;
+    grid-column: 1 / -1;
+  }
+  .world .editor:has(.files .feedback .notice.show, .files .catalog-note) {
+    grid-template-rows: min(var(--nav), 60px) minmax(110px, 1fr) auto;
+  }
 }
 .boot h1 {
   font-size: clamp(34px, 6vw, 58px);
@@ -234,19 +270,10 @@ body:has(dialog[open]) .notice {
 }
 
 .catalog-note {
-  position: fixed;
-  z-index: 31;
-  bottom: calc(var(--dock, 0px) + 8px + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100% - 24px);
   border-radius: 20px;
   box-shadow: 0 4px 18px #0005;
   border: 1px solid var(--line);
-}
-main:has(.catalog-note) {
-  padding-bottom: 104px;
 }
 .storage-note,
 .catalog-note,
