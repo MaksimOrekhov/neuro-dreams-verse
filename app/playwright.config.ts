@@ -2,6 +2,9 @@ import { defineConfig } from '@playwright/test'
 
 const snapshots = 'http://127.0.0.1:4187/neuro-dreams-verse/'
 const baseURL = 'http://127.0.0.1:4186/neuro-dreams-verse/'
+// CI splits projects across machines. The local all-project command still
+// serves both fixture catalogs and the production build.
+const suite = process.env.NDV_E2E_SUITE
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -49,7 +52,10 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     { command: 'node scripts/fixtures.mjs', url: snapshots, reuseExistingServer: false },
-  ],
+  ].filter(({ url }) => {
+    if (!suite) return true
+    return suite === 'visual' ? url === snapshots : url !== snapshots
+  }),
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' }, testIgnore: /visual\.spec/ },
     { name: 'firefox', use: { browserName: 'firefox' }, grep: /@critical/ },

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { buildCatalog } from '../src/catalog'
 import { live } from '../src/content/live'
-import { button, ready, verifyOriginal } from './helpers'
+import { button, ready, requestGate, verifyOriginal } from './helpers'
 const base = 'http://127.0.0.1:4188/'
 const polarId = Math.max(...live.works.map((work) => work.id)) + 1
 const files = new Map<string, string>()
@@ -480,22 +480,29 @@ test('unavailable image can retry the exact server URL', async ({ page }) => {
 async function stored(page: Page, patch?: Record<string, unknown>) {
   return page.evaluate(
     (changes) =>
-      new Promise<string>((resolve, reject) => {
+      new Promise<string | undefined>((resolve, reject) => {
         const open = indexedDB.open('ndv.public')
+        // Only the app can create the schema. Never let a probe create an empty v1 database.
+        open.onupgradeneeded = () => open.transaction!.abort()
+        open.onerror = () => reject(open.error)
+        open.onblocked = () => reject(Error('Blocked while opening ndv.public'))
         open.onsuccess = () => {
           const db = open.result
-          const tx = db.transaction('snapshots', 'readwrite')
-          const store = tx.objectStore('snapshots')
-          const read = store.getAll()
-          read.onsuccess = () => {
-            const record = read.result[0]
-            if (changes && record) store.put({ ...record, ...changes }, record.source)
-          }
-          tx.oncomplete = () => {
+          try {
+            const tx = db.transaction('snapshots', changes ? 'readwrite' : 'readonly')
+            const store = tx.objectStore('snapshots')
+            const read = store.getAll()
+            read.onsuccess = () => {
+              const record = read.result[0]
+              if (changes && record) store.put({ ...record, ...changes }, record.source)
+            }
+            tx.oncomplete = () => resolve(read.result[0]?.revision)
+            tx.onabort = () => reject(tx.error ?? Error('Snapshot transaction aborted'))
+          } catch (error) {
+            reject(error)
+          } finally {
             db.close()
-            resolve(read.result[0]?.revision)
           }
-          tx.onabort = () => reject(tx.error)
         }
       }),
     patch,
@@ -503,9 +510,31 @@ async function stored(page: Page, patch?: Record<string, unknown>) {
 }
 async function seed(page: Page, extra = true) {
   const state = await mock(page, extra)
+  // The gallery may already be visible while the app is still opening IndexedDB.
+  // Observe its real commit before opening a second connection for verification.
+  await page.addInitScript(() => {
+    const transaction = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (...args: Parameters<typeof transaction>) {
+      const tx = transaction.apply(this, args)
+      if (
+        this.name === 'ndv.public' &&
+        tx.mode === 'readwrite' &&
+        tx.objectStoreNames.contains('snapshots')
+      ) {
+        IDBDatabase.prototype.transaction = transaction
+        tx.addEventListener('complete', () => performance.mark('snapshot-committed'))
+      }
+      return tx
+    }
+  })
   await page.goto(base + '#/wallpapers')
   await expect(button(page, 'Save Moonveil')).toBeVisible()
-  await expect.poll(() => stored(page)).toBe(state.data.revision)
+  await expect
+    .poll(() => page.evaluate(() => performance.getEntriesByName('snapshot-committed').length), {
+      message: 'The application must commit its first snapshot to IndexedDB',
+    })
+    .toBe(1)
+  expect(await stored(page)).toBe(state.data.revision)
   return state
 }
 test('NDV31 slow initial IndexedDB open still seeds an empty cache @critical', async ({ page }) => {
@@ -533,6 +562,7 @@ test('NDV31 slow initial IndexedDB open still seeds an empty cache @critical', a
 test('NDV31 repairs inflated corrupt snapshot @critical', async ({ page }) => {
   const state = await seed(page)
   await stored(page, { revision: '999', body: '{' })
+  expect(await stored(page)).toBe('999')
   await page.reload()
   await expect(preview(page, 'Polar Light')).toBeVisible()
   await expect.poll(() => stored(page)).toBe('2')
@@ -724,14 +754,6 @@ for (const rollback of [true, false]) {
     },
   )
 }
-function requestGate() {
-  let resolve!: () => void
-  const promise = new Promise<void>((done) => {
-    resolve = done
-  })
-  return { promise, resolve }
-}
-
 test('NDV31 late lazy failures replace an initially usable sample', async ({ page }) => {
   const state = await seed(page, false)
   state.offline = true

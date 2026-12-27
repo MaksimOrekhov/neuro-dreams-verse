@@ -1,0 +1,82 @@
+name: Check one gallery project
+description: Run Playwright on the immutable build selected by route
+inputs:
+  project:
+    description: Playwright project
+    required: true
+  workers:
+    description: Concurrent workers
+    required: true
+  artifact:
+    description: Original upload ID from route
+    required: true
+  digest:
+    description: SHA-256 of the original site inventory
+    required: true
+outputs:
+  checked:
+    description: Digest checked by this project
+    value: ${{ steps.finish.outputs.checked }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '22.22.0'
+        cache: npm
+        cache-dependency-path: app/package-lock.json
+    - shell: bash
+      env:
+        ARTIFACT_ID: ${{ inputs.artifact }}
+        EXPECTED: ${{ inputs.digest }}
+      run: node scripts/ci-site.mjs require
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        artifact-ids: ${{ inputs.artifact }}
+        merge-multiple: true
+        path: app/dist
+    - shell: bash
+      env:
+        EXPECTED: ${{ inputs.digest }}
+      run: node scripts/ci-site.mjs check
+    - shell: bash
+      working-directory: app
+      run: npm ci --no-fund --no-audit
+    - uses: actions/cache@v6
+      with:
+        path: ${{ runner.os == 'Windows' && '~/AppData/Local/ms-playwright' || '~/.cache/ms-playwright' }}
+        key: playwright-${{ runner.os }}-${{ inputs.project }}-${{ hashFiles('app/package-lock.json') }}
+    - shell: bash
+      working-directory: app
+      env:
+        BROWSER: ${{ inputs.project == 'visual' && 'chromium' || inputs.project }}
+      run: npm exec -- playwright install --only-shell "$BROWSER"
+    - name: Browser, accessibility and screenshot checks
+      shell: bash
+      working-directory: app
+      env:
+        NDV_E2E_SUITE: ${{ inputs.project }}
+        WORKERS: ${{ inputs.workers }}
+      run: npm run test:e2e -- --project="$NDV_E2E_SUITE" --workers="$WORKERS"
+    - name: Compare private previews with the production gallery
+      if: inputs.project == 'chromium'
+      shell: bash
+      working-directory: app
+      run: node --experimental-strip-types scripts/check-preview.mjs
+    - id: finish
+      shell: bash
+      env:
+        EXPECTED: ${{ inputs.digest }}
+      run: |
+        node scripts/ci-site.mjs check
+        echo "checked=$EXPECTED" >> "$GITHUB_OUTPUT"
+    - name: Keep failure evidence
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: playwright-${{ inputs.project }}-${{ github.run_attempt }}
+        path: |
+          app/playwright-report/
+          app/test-results/
+        if-no-files-found: warn
+        retention-days: 7
