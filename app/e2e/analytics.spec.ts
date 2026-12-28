@@ -143,3 +143,31 @@ test('creator links are available without consent and respect opt-in @critical',
   await expect(page.locator('[data-act=jpg]')).toBeVisible()
   await expect(group).toHaveCount(0)
 })
+
+test('creator links in the published catalog at desktop and mobile sizes', async ({ page }) => {
+  for (const [width, height] of [
+    [1440, 1040],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('http://127.0.0.1:4189/neuro-dreams-verse/#/home')
+    const group = page.getByRole('group', { name: 'More from NeuroDreams' })
+    await expect(group).toBeVisible()
+    await group.evaluate(async (element) => {
+      await document.fonts.ready
+      element.scrollIntoView({ block: 'center', behavior: 'instant' })
+      await Promise.all(
+        [...document.querySelectorAll<HTMLImageElement>('.further img')].map((img) => {
+          img.loading = 'eager'
+          return img.decode()
+        }),
+      )
+    })
+    await expect(group).toBeInViewport({ ratio: 1 })
+    await page.screenshot({
+      path: 'test-results/creator-links-' + width + '.jpg',
+      quality: 94,
+      animations: 'disabled',
+    })
+  }
+})
