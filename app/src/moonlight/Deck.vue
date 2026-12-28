@@ -73,6 +73,9 @@ function choose(event: MouseEvent, slot: number) {
       @pointerenter="hover"
       @pointerleave="hover"
     >
+      <div class="snap-track" aria-hidden="true">
+        <span v-for="work in deck" :key="work.id" />
+      </div>
       <RouterLink
         v-for="{ work, index, slot, style, opacity, veil } in cards"
         :id="'card-' + work.id"
@@ -207,6 +210,21 @@ function choose(event: MouseEvent, slot: number) {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+.snap-track {
+  /* Embla measures offsetLeft. The snap track and its slides need a common origin. */
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  width: max(100px, calc(var(--card) * 0.79));
+  width: round(nearest, max(100px, var(--card) * 0.79), 1px);
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+.snap-track > span {
+  flex: 0 0 100%;
 }
 .fan,
 .seat {

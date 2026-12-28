@@ -1,6 +1,15 @@
 import { deck } from './catalog'
 import { clamp, cycle, tones } from './art'
 
+// Round off the central crossing without moving any resting seat.
+// The quadratic joins the adjacent linear paths with matching velocities.
+function ramp(value: number) {
+  const radius = 0.14
+  if (value <= -radius) return 0
+  if (value >= radius) return value
+  return (value + radius) ** 2 / (4 * radius)
+}
+
 // Keep the next card at either edge decoded before it enters the light.
 // The signed distance is measured in turns and remains continuous across zero.
 export function deckWindow(cursor: number, opening: number) {
@@ -24,9 +33,7 @@ export function deckWindow(cursor: number, opening: number) {
         ? 0.79 * Math.sin((a * Math.PI) / 2)
         : behind
           ? 0.79 * Math.cos((behind * Math.PI) / 2)
-          : Math.min(a, 0.5) * 1.12 +
-            Math.max(0, Math.min(a, 1) - 0.5) * 0.46 +
-            Math.max(0, a - 1) * 0.66
+          : a * 1.12 - 0.66 * ramp(a - 0.5) + 0.2 * Math.max(0, a - 1)
     const tilt = (count === 2 ? x / 0.79 : Math.min(a, 2)) * (1 - behind) * sign
     const depth = Math.min(2.4, a) * opening
     const scale = 1 - depth * 0.12 - 0.13 * behind - (1 - opening) * 0.13
