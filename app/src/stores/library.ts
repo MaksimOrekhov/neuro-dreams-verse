@@ -4,7 +4,12 @@ import type { Command } from '../account/model'
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { snapshot } from '../snapshot.ts'
 import { record, type RequestEntry } from '../library.ts'
-import { useLibraryActions, type FolderEdit, type Filing } from '../libraryActions.ts'
+import {
+  useLibraryActions,
+  type FolderEdit,
+  type Filing,
+  type UndoOutcome,
+} from '../libraryActions.ts'
 import { useLibraryStorage, type StorageAccess } from '../storage.ts'
 
 const titleFor = (id: number) => snapshot.value.byId.get(id)?.name ?? 'Wallpaper'
@@ -46,7 +51,7 @@ export function defineLibraryStore(access?: () => StorageAccess, defer = false) 
     }
     const actions = useLibraryActions(data)
     const notice = shallowRef<{ title: string; added: boolean | null }>()
-    let revert: (() => void) | undefined
+    let revert: (() => UndoOutcome | void) | undefined
 
     function sync(event: StorageEvent) {
       // Token writes precede the library write. Undo reads them on demand.
@@ -68,15 +73,17 @@ export function defineLibraryStore(access?: () => StorageAccess, defer = false) 
       onScopeDispose(() => window.removeEventListener('storage', sync))
     }
 
-    function announce(title: string, added: boolean | null, rollback: () => void) {
+    function announce(title: string, added: boolean | null, rollback: () => UndoOutcome | void) {
       revert = rollback
       notice.value = { title, added }
     }
 
-    function undo() {
+    function undo(): UndoOutcome | 'requested' {
       const rollback = revert
       revert = undefined
-      rollback?.()
+      if (!rollback) return 'skipped'
+      // Account inverses enqueue a command. Its receipt supplies the final result.
+      return rollback() ?? 'requested'
     }
 
     function remove(items: number[]) {
