@@ -212,9 +212,13 @@ function choose(event: MouseEvent, slot: number) {
   -webkit-touch-callout: none;
 }
 .snap-track {
+  /* Embla measures offsetLeft. The snap track and its slides need a common origin. */
   position: absolute;
+  left: 0;
+  top: 0;
   display: flex;
   width: max(100px, calc(var(--card) * 0.79));
+  width: round(nearest, max(100px, var(--card) * 0.79), 1px);
   height: 1px;
   visibility: hidden;
   pointer-events: none;

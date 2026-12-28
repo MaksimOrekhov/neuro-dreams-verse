@@ -121,6 +121,17 @@ test('Embla snaps across the loop, accepts rapid arrows and restores focus @crit
   await page.goto('./#/home')
   const deck = page.locator('.deck')
   await page.getByTitle('Pause slideshow').click()
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect
+      .poll(() =>
+        deck.locator('.snap-track').evaluate((track) => {
+          const first = track.firstElementChild as HTMLElement
+          return [(track as HTMLElement).offsetLeft, first.offsetLeft, first.offsetWidth > 0]
+        }),
+      )
+      .toEqual([0, 0, true])
+  }
   const first = await deck.locator('[data-current=true]').getAttribute('data-card')
   const count = await deck.locator('.snap-track > span').count()
   expect(count).toBeGreaterThan(2)
