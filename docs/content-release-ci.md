@@ -29,7 +29,7 @@
 * Неполные данные, неизвестная база, внешний PR, смешанные правки, изменение main
   и ошибки проверки дают полный режим. После полной регрессии именованный шаг
   в verify повторяет gate с обязательным отказом при невалидном или неоднозначном
-  выпуске. Для fast повтор должен снова дать fast. Принудительный push, серия коммитов
+  выпуске. Повтор должен подтвердить выбранный режим. Принудительный push, серия коммитов
   с изменением каталога или конфликт при слиянии требуют заново подготовить
   однозначный выпуск. Сбой самой маршрутизации блокирует публикацию.
 
@@ -39,9 +39,10 @@
 flowchart TD
   E[PR или push main] --> Q[quality / route]
   E --> B[backend / backend]
-  Q --> V{verify}
-  V -->|fast| F[Linux • build • статические страницы • Chromium]
-  V -->|full| W[Windows • Node • build • три браузера • снимки]
+  Q --> V{Одна сборка Linux • SHA и инвентарь}
+  V -->|fast| F[verify • статические страницы • Chromium]
+  V -->|full| W[Linux • статические проверки и три браузера параллельно]
+  V -->|full| Z[Windows • visual]
   B --> C[Импорт каталога • история • хеши • публичная проекция]
   B -->|full| D[PostgreSQL • браузеры • backup • миграция]
   B -->|full или ошибка| Y[continuity • проверка восстановления]
@@ -49,6 +50,7 @@ flowchart TD
   B -->|full PR или ручной| I[Docker • Caddy • миграция • NDV-042]
   F --> G[Повторный gate и контроль текущего main]
   W --> G
+  Z --> G
   C -->|fast push| G
   G -->|только push main и Pages enabled| A[Артефакт этого запуска]
   A --> H[Сверка main] --> P[Pages deploy] --> R[readback • SHA до и после]
@@ -58,6 +60,7 @@ flowchart TD
 
 Схема показывает зависимости результатов. В ускоренном verify повторный gate идёт
 до браузера. Интерфейс NeuroStudio требует успешных workflow целиком.
+[Порядок повторного запуска и отката NDV-048](ci-pipeline.md).
 
 | Workflow | До | После |
 | --- | --- | --- |
@@ -80,7 +83,7 @@ flowchart TD
 В fast [серверная проверка](../server/scripts/fast-contract.mjs) запускает настоящий
 импорт NDV-043 без подключения БД, сверяет резервы, байты и проекцию каталога
 параллельно с галереей. Job backend подтверждает именно этот контракт. В full
-дополнительно дождитесь завершения всех зависимых jobs, включая postgres-regression.
+дополнительно дождитесь завершения всех зависимых jobs, включая postgres-regression и postgres-browser.
 Длительные наборы в fast видны как skipped. Успех backend не означает запуска PostgreSQL.
 
 [Vite и проверка границ](../scripts/acceptance-pages.mjs) работают с одним dist.
@@ -169,7 +172,7 @@ checks и список применённых правил. Запрос protect
 через `gh workflow run content-benchmark.yml --ref <ветка>`.
 
 ```sh
-node --test scripts/fast-policy.test.mjs
+node --test scripts/fast-policy.test.mjs scripts/ci-site.test.mjs
 cd app
 npm ci
 npm test

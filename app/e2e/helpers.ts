@@ -2,6 +2,13 @@ import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+export function requestGate() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
 export const seed = async (page: Page, data: Record<string, unknown>) => {
   // Seed once, so reload and the other page use the actual persisted state.
   await page.goto('./logo.svg')

@@ -51,12 +51,17 @@ onMounted(async () => {
     if (location.hash === '#holly-archer') selected.value = hd
     return
   }
-  for (const item of checks) {
+  async function check(item: Wallpaper) {
     try {
-      rows.value.push({ name: item.name, status: await audit(item), ok: true })
+      return { name: item.name, status: await audit(item), ok: true }
     } catch (error) {
-      rows.value.push({ name: item.name, status: String(error), ok: false })
+      return { name: item.name, status: String(error), ok: false }
     }
+  }
+  // Overlap decoding with JPEG encoding without retaining the whole catalog
+  // in memory. Report every result, including failures, in source order.
+  for (let i = 0; i < checks.length; i += 2) {
+    rows.value.push(...(await Promise.all(checks.slice(i, i + 2).map(check))))
   }
 })
 </script>

@@ -18,9 +18,12 @@ concurrency:
 jobs:
   route:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.seal.outputs.digest }}
       mode: ${{ steps.classify.outputs.mode }}
+      route_error: ${{ steps.classify.outputs.route_error }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,24 +34,38 @@ jobs:
           node-version: '22.22.0'
           cache: npm
           cache-dependency-path: app/package-lock.json
-      - run: npm ci --prefix app --ignore-scripts --no-fund --no-audit
+      - run: npm ci --prefix app --no-fund
       - id: classify
         working-directory: app
-        run: node --experimental-strip-types scripts/fast-classify.mjs
+        run: node --experimental-strip-types ../scripts/ci-route.mjs
+      - name: Build once for browser tests and Pages
+        working-directory: app
+        env:
+          PGPASSWORD: NDV_PRIVATE_CANARY
+        run: npm exec -- vite build
+      - name: Verify static artifact boundaries
+        working-directory: app
+        run: node --experimental-strip-types ../scripts/acceptance-pages.mjs
+      - id: seal
+        run: node scripts/ci-site.mjs seal
+      - id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: site-${{ github.sha }}-${{ github.run_attempt }}
+          path: app/dist/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
 
-  verify:
+  static:
     needs: route
-    if: "!cancelled()"
-    runs-on: ${{ needs.route.outputs.mode == 'fast' && 'ubuntu-24.04' || 'windows-2025' }}
-    timeout-minutes: 18
+    if: needs.route.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: app
     steps:
-      - name: Require a completed routing decision
-        if: needs.route.result != 'success' || (needs.route.outputs.mode != 'fast' && needs.route.outputs.mode != 'full')
-        working-directory: .
-        run: exit 1
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -60,39 +77,133 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci --no-fund
       - run: npm run lint
-        if: needs.route.outputs.mode != 'fast'
       - run: npm run format:check
-        if: needs.route.outputs.mode != 'fast'
       - run: npm test
-        if: needs.route.outputs.mode != 'fast'
       - run: npm run typecheck
-        if: needs.route.outputs.mode != 'fast'
       - name: Exercise CI policy and release failures
-        if: needs.route.outputs.mode != 'fast'
         run: |
-          node --test ../scripts/fast-policy.test.mjs
-          if ($LASTEXITCODE) { exit 1 }
+          node --test ../scripts/fast-policy.test.mjs ../scripts/ci-site.test.mjs
           node --experimental-strip-types scripts/fast-lab.mjs --smoke
-      - name: Build once for browser tests and Pages
+
+  chromium:
+    needs: route
+    if: needs.route.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      checked: ${{ steps.project.outputs.checked }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: project
+        uses: ./.github/actions/gallery-project
+        with:
+          project: chromium
+          # Keep the full-resolution JPEG audit under its original deadline.
+          workers: 2
+          artifact: ${{ needs.route.outputs.artifact }}
+          digest: ${{ needs.route.outputs.digest }}
+
+  firefox:
+    needs: route
+    if: needs.route.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      checked: ${{ steps.project.outputs.checked }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: project
+        uses: ./.github/actions/gallery-project
+        with:
+          project: firefox
+          workers: 2
+          artifact: ${{ needs.route.outputs.artifact }}
+          digest: ${{ needs.route.outputs.digest }}
+
+  webkit:
+    needs: route
+    if: needs.route.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      checked: ${{ steps.project.outputs.checked }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: project
+        uses: ./.github/actions/gallery-project
+        with:
+          project: webkit
+          workers: 3
+          artifact: ${{ needs.route.outputs.artifact }}
+          digest: ${{ needs.route.outputs.digest }}
+
+  visual:
+    needs: route
+    if: needs.route.outputs.mode == 'full'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    outputs:
+      checked: ${{ steps.project.outputs.checked }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: project
+        uses: ./.github/actions/gallery-project
+        with:
+          project: visual
+          workers: 2
+          artifact: ${{ needs.route.outputs.artifact }}
+          digest: ${{ needs.route.outputs.digest }}
+
+  # Studio reads this job and the exact gate step name. A skipped suite
+  # must not turn a Full run green. Only Fast bypasses the parallel jobs.
+  verify:
+    needs: [route, static, chromium, firefox, webkit, visual]
+    if: "!cancelled()"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      pages: ${{ steps.pages.outputs.name }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Require all checks for this mode and build
+        working-directory: .
         env:
-          PGPASSWORD: NDV_PRIVATE_CANARY
-        run: npm exec -- vite build
+          CHECKS: ${{ toJSON(needs) }}
+        run: node scripts/ci-site.mjs gate
+      - run: npm ci --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.route.outputs.artifact }}
+          merge-multiple: true
+          path: app/dist
       - name: Verify static artifact boundaries
         run: node --experimental-strip-types ../scripts/acceptance-pages.mjs
+      - name: Check release-only changes against the merge base
+        run: node --experimental-strip-types scripts/fast-classify.mjs --gate ${{ needs.route.outputs.mode == 'fast' && '--require-fast' || '--require-full' }}
       - uses: actions/cache@v6
+        if: needs.route.outputs.mode == 'fast'
         with:
           path: ${{ runner.os == 'Windows' && '~/AppData/Local/ms-playwright' || '~/.cache/ms-playwright' }}
-          key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
-      - run: npm exec -- playwright install --only-shell chromium firefox webkit
-        if: needs.route.outputs.mode != 'fast'
-      - name: Browser, accessibility and screenshot checks
-        if: needs.route.outputs.mode != 'fast'
-        run: npm run test:e2e
-      - name: Compare private previews with the production gallery
-        if: needs.route.outputs.mode != 'fast'
-        run: node --experimental-strip-types scripts/check-preview.mjs
-      - name: Check release-only changes against the merge base
-        run: node --experimental-strip-types scripts/fast-classify.mjs --gate ${{ needs.route.outputs.mode == 'fast' && '--require-fast' || '' }}
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('app/package-lock.json') }}
       - run: npm exec -- playwright install --only-shell chromium
         if: needs.route.outputs.mode == 'fast'
       - name: Verify catalog, static pages, Preview and downloads in Chromium
@@ -104,6 +215,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: node ../scripts/fast-policy.mjs --confirm
+      - name: Match the build checked by the browsers
+        working-directory: .
+        env:
+          EXPECTED: ${{ needs.route.outputs.digest }}
+        run: node scripts/ci-site.mjs check
+      - id: pages
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.NDV_PAGES_ENABLED == 'true'
+        run: echo "name=github-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Keep failure evidence
         if: failure()
         uses: actions/upload-artifact@v7
@@ -118,6 +237,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.NDV_PAGES_ENABLED == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ steps.pages.outputs.name }}
           path: app/dist
           retention-days: 7
 
@@ -125,7 +245,9 @@ jobs:
     needs: verify
     outputs:
       url: ${{ steps.deployment.outputs.page_url }}
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.NDV_PAGES_ENABLED == 'true'
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.NDV_PAGES_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -140,7 +262,9 @@ jobs:
         id: current
         env:
           GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ needs.verify.outputs.pages }}
         run: |
+          [[ "$PACKAGE" =~ ^github-pages-${GITHUB_RUN_ID}-[1-9][0-9]*$ ]]
           main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
           [[ "$main" =~ ^[0-9a-f]{40}$ ]]
           if [[ "$main" == "$GITHUB_SHA" ]]; then
@@ -153,13 +277,15 @@ jobs:
         id: deployment
         if: steps.current.outputs.current == 'true'
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.verify.outputs.pages }}
       - name: Require a deployment URL
         if: steps.deployment.outputs.page_url == ''
         run: exit 1
 
   readback:
     needs: deploy
-    if: needs.deploy.outputs.url != ''
+    if: "!cancelled() && needs.deploy.result == 'success'"
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     permissions:
@@ -176,7 +302,10 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('app/package-lock.json') }}
+      - name: Reject a missing Pages output
+        if: needs.deploy.outputs.url == ''
+        run: exit 1
       - name: Install readback browser
         working-directory: app
         run: |

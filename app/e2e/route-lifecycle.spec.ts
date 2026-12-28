@@ -72,11 +72,16 @@ test('the artwork Back button returns to the referring public collection @critic
   page,
 }) => {
   const collection = './collections/' + group.slug + '/'
+  const hydrated = page.locator('#app[data-hydrated="true"]')
   await page.goto(collection)
-  await page.locator('.within .grid a.target').first().click()
-  await expect(page.locator('.work h1')).toBeVisible()
-  await button(page, 'Back').click()
+  await hydrated.locator('.within .grid a.target').first().click()
+  await expect(page).toHaveURL(path)
+  // Public documents render the button before Vue attaches its Back handler.
+  await expect(hydrated.locator('.work h1')).toBeVisible()
+  await expect(hydrated.locator('.work h1')).toHaveText(work.title)
+  await hydrated.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(page).toHaveURL(collection)
+  await expect(hydrated.locator('.collection h1')).toHaveText(group.title)
 })
 
 test('an offline image does not cover the Save button @critical', async ({ page }) => {

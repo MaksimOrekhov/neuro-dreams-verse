@@ -19,15 +19,15 @@ main and pushes to main. Dispatch [backend.yml](../.github/workflows/backend.yml
 for a manual regression including gallery verification without publication.
 [Content release CI](content-release-ci.md) explains the Linux release path,
 fallback, Studio checks and recovery. A newer PR run cancels a stale run
-for that PR. Pushes to main are serialized. The full Windows job has read-only contents
-access and uses the lockfile for the npm download cache and browser cache.
-It installs with npm ci, checks lint and formatting, runs node:test and vue-tsc,
-then calls Vite once. Browser, accessibility and screenshot checks exercise that
-exact dist under the project subpath. On failure it attempts to retain Playwright
-reports, screenshots and traces for seven days.
+for that PR. Pushes to main are serialized. Linux produces one site per run.
+In Full mode lint, formatting, node:test and vue-tsc run alongside separate
+Chromium, Firefox and WebKit jobs on Linux and screenshot tests on Windows.
+Each project verifies the same artifact ID, revision and inventory. The approved
+screenshots use a separate fixed catalog. [Retry and rollback](ci-pipeline.md)
+describes the gates, retained traces and failure recovery.
 
 Only a successful main push with the repository variable `NDV_PAGES_ENABLED`
-set to the string `true` can package `app/dist`. A separate job requires verify,
+set to the string `true` can package `app/dist` for Pages. A separate job requires verify,
 the same variable and a non-PR main ref. Only this job receives Pages write and
 OIDC permissions. It deploys the workflow's Pages artifact without another checkout
 or rebuild. A PR cannot publish, even from a branch named main in a fork.

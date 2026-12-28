@@ -1,7 +1,7 @@
 import { jpg, crop as previewFrame, photo, cropPixels } from './previewHelpers'
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { button, afterMoonveil } from './helpers'
+import { button, afterMoonveil, requestGate } from './helpers'
 import assets from '../src/content/holly-archer-v1.assets'
 import { initialFrame } from '../src/fit'
 
@@ -73,26 +73,47 @@ test('home and catalog avoid originals, cancellation and switching cannot log st
   await expect(page.locator('.deck h1')).toBeVisible()
   await page.goto('./#/wallpapers')
   await expect(page.locator('#preview-0')).toBeVisible()
+  const devices = requestGate()
+  await page.route('**/devices.json', async (route) => {
+    await devices.promise
+    await route.continue()
+  })
   await page.goto('./#/wallpapers?art=moonveil')
   const action = jpg(page)
+  const editor = page.locator('.editor')
+  const cancel = button(page, 'Cancel preparing JPG')
   await expect(action).toBeEnabled()
+  await expect(editor).toHaveAttribute('data-device', 'auto')
   expect(seen.filter((u) => /\/art\d.webp/.test(u))).toHaveLength(0)
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
+  const original = requestGate()
+  let requests = 0
   await page.route('**/art0.webp', async (route) => {
-    await gate
+    requests++
+    await original.promise
     await route.continue().catch(() => {})
   })
-  await action.click()
-  await expect(action).toHaveCount(0)
-  await button(page, 'Cancel preparing JPG').click()
-  await expect(action).toBeEnabled()
-  await action.click()
-  await button(page, 'Next artwork').click()
-  await expect(page.locator('.editor h1')).toHaveText(afterMoonveil().name)
-  release()
+  try {
+    await action.click()
+    await expect.poll(() => requests).toBe(1)
+    await expect(action).toHaveCount(0)
+    await expect(cancel).toBeVisible()
+    // Completing the phone list must not invalidate an in-flight export on Auto.
+    devices.resolve()
+    await editor.locator('[data-act=device]').click()
+    await expect(page.locator('[data-value=apple-iphone-se-3rd-gen]')).toBeAttached()
+    await button(page, 'Close Device').click()
+    await expect(editor).toHaveAttribute('data-device', 'auto')
+    await cancel.click()
+    await expect(action).toBeEnabled()
+    await action.click()
+    await expect.poll(() => requests).toBe(2)
+    await expect(cancel).toBeVisible()
+    await button(page, 'Next artwork').click()
+    await expect(page.locator('.editor h1')).toHaveText(afterMoonveil().name)
+  } finally {
+    devices.resolve()
+    original.resolve()
+  }
   await page.unroute('**/art0.webp')
   await expect(action).toBeEnabled()
   await Promise.all([page.waitForEvent('download'), action.click()])

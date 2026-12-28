@@ -36,7 +36,10 @@ const mode = ref<Screen>('Lock')
 const device = useDevice(() => props.work)
 const ratio = computed(() => device.selected.ratio)
 const frame = ref(initialFrame(props.work, ratio.value))
-const photo = computed(() => picture(frame.value, device.selected.target))
+// Loading devices.json rebuilds the menu. Keep the current export alive
+// when the selected output dimensions and the crop haven't changed.
+const outputSize = computed(() => device.selected.target)
+const photo = computed(() => picture(frame.value, outputSize.value))
 const clock = ref<number>()
 const icons = ref<boolean>()
 const eye = computed(() => face(props.work, frame.value).y)
