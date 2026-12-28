@@ -21,6 +21,7 @@ export type Intent =
         | 'search_used'
         | 'folder_used'
         | 'outbound_x'
+        | 'outbound_patreon'
         | 'crop_changed'
         | 'zoom_changed'
     }

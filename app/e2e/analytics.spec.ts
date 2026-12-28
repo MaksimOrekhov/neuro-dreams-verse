@@ -90,3 +90,72 @@ test('browser privacy preference prevents consent and tracking', async ({ page }
   await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0)
   expect(requests).toBe(0)
 })
+
+test('creator links are hidden by default even after analytics consent @critical', async ({
+  page,
+}) => {
+  await page.route('**/__measurement', (route) => route.fulfill({ body: 'ok' }))
+  await page.goto('./?measurement=test#/home')
+  await page.getByRole('button', { name: 'Allow', exact: true }).click()
+  const links = page.locator(
+    '.creator-links, a[href*="x.com/NeuroDreamsMG"], a[href*="patreon.com"]',
+  )
+  await expect(page.locator('.further')).toBeVisible()
+  await expect(links).toHaveCount(0)
+  await page.locator('.dock a[href="#/gallery"]').click()
+  await expect(page.locator('input[data-act=search]').first()).toBeVisible()
+  await expect(links).toHaveCount(0)
+})
+
+test('creator links are available without consent and respect opt-in @critical', async ({
+  page,
+  context,
+}) => {
+  const sent: string[] = []
+  await context.route('**/__measurement', (r) => {
+    sent.push(r.request().postDataJSON().event)
+    return r.fulfill({ body: 'ok' })
+  })
+  await context.route(/^https:\/\/(x\.com|www\.patreon\.com)\//, (r) =>
+    r.fulfill({ contentType: 'text/html', body: 'Profile' }),
+  )
+  await page.goto('./?measurement=test&creatorLinks=true#/home')
+  const group = page.getByRole('region', { name: 'More from NeuroDreams' })
+  const profiles = [
+    ['Follow on X', 'https://x.com/NeuroDreamsMG', 'ndv_outbound_x'],
+    ['Patreon', 'https://www.patreon.com/cw/NeuroDreams', 'ndv_outbound_patreon'],
+  ]
+  await page.getByRole('button', { name: 'Decline', exact: true }).click()
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(group).toHaveCount(1)
+    for (const [name, url] of profiles) {
+      const link = group.getByRole('link', { name, exact: true })
+      await expect(link).toHaveAttribute('href', url)
+      await expect(link).toHaveAttribute('target', '_blank')
+      await expect(link).toHaveAttribute('rel', /noreferrer/)
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    }
+    expect(await group.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  const open = async (name: string) => {
+    const popup = context.waitForEvent('page')
+    await group.getByRole('link', { name, exact: true }).click()
+    await (await popup).close()
+  }
+  await open('Patreon')
+  expect(sent).toHaveLength(0)
+  await page.getByRole('button', { name: 'Privacy & analytics' }).click()
+  await page.getByRole('button', { name: 'Allow', exact: true }).click()
+  await expect.poll(() => sent.includes('ndv_visit')).toBe(true)
+  for (const [name, , event] of profiles) {
+    await open(name)
+    await expect.poll(() => sent.filter((x) => x === event).length).toBe(1)
+  }
+  await page.locator('.dock a[href="#/gallery"]').click()
+  await expect(page.locator('article[data-work]').first()).toBeVisible()
+  await expect(group).toHaveCount(1)
+  await page.locator('article[data-work] [id^=preview-]').first().click()
+  await expect(page.locator('[data-act=jpg]')).toBeVisible()
+  await expect(group).toHaveCount(0)
+})

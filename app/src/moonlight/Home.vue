@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { creatorLinksEnabled } from './creatorLinksFlag'
+import CreatorLinks from './CreatorLinks.vue'
 import { computed } from 'vue'
 import { ArrowUpRight, ArrowRight } from '@lucide/vue'
 import { works, collections, byId } from './catalog'
@@ -32,6 +34,7 @@ const rows = computed(() => {
       </div>
       <Grid :items="rows.latest" compact />
     </section>
+    <CreatorLinks v-if="creatorLinksEnabled" />
     <section v-if="rows.explore.length">
       <div class="spread">
         <h2>Explore the <em>gallery</em></h2>
