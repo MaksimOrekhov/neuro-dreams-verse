@@ -3,7 +3,7 @@ import { ArrowUpRight } from '@lucide/vue'
 </script>
 
 <template>
-  <div class="creator-links" role="group" aria-label="More from NeuroDreams">
+  <div class="creator-links" role="region" aria-label="More from NeuroDreams">
     <span>More from <em>NeuroDreams</em></span>
     <div class="profiles">
       <a href="https://x.com/NeuroDreamsMG" target="_blank" rel="noopener noreferrer">
@@ -34,6 +34,7 @@ import { ArrowUpRight } from '@lucide/vue'
   flex-wrap: wrap;
   gap: 14px 28px;
   padding: clamp(22px, 3vw, 40px) 0;
+  background: linear-gradient(90deg, transparent, #0b0917c9 24% 76%, transparent);
   border-top: 1px solid var(--line);
   text-align: center;
 }
@@ -80,6 +81,11 @@ svg:last-child {
   width: 14px;
   height: 14px;
   color: var(--faint);
+}
+@media (max-width: 820px) {
+  .creator-links {
+    background: linear-gradient(90deg, transparent, #0b0917d9 12% 88%, transparent);
+  }
 }
 @media (max-width: 420px) {
   .profiles {

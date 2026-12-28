@@ -104,7 +104,7 @@ test('creator links are available without consent and respect opt-in @critical',
     r.fulfill({ contentType: 'text/html', body: 'Profile' }),
   )
   await page.goto('./?measurement=test#/home')
-  const group = page.getByRole('group', { name: 'More from NeuroDreams' })
+  const group = page.getByRole('region', { name: 'More from NeuroDreams' })
   const profiles = [
     ['Follow on X', 'https://x.com/NeuroDreamsMG', 'ndv_outbound_x'],
     ['Patreon', 'https://www.patreon.com/cw/NeuroDreams', 'ndv_outbound_patreon'],
@@ -151,7 +151,7 @@ test('creator links in the published catalog at desktop and mobile sizes', async
   ]) {
     await page.setViewportSize({ width, height })
     await page.goto('http://127.0.0.1:4189/neuro-dreams-verse/#/home')
-    const group = page.getByRole('group', { name: 'More from NeuroDreams' })
+    const group = page.getByRole('region', { name: 'More from NeuroDreams' })
     await expect(group).toBeVisible()
     await group.evaluate(async (element) => {
       await document.fonts.ready

@@ -226,7 +226,7 @@ onUnmounted(() => window.removeEventListener('keydown', key))
       <RouterView v-else :key="page === 'account' ? 'account' : epoch + '-' + library.scopeKey" />
     </main>
     <CreatorLinks
-      v-if="['work', 'collection', 'collections', 'gallery', 'saved'].includes(page)"
+      v-if="['work', 'collection', 'collections', 'gallery'].includes(page)"
       class="wrap"
     />
     <PrivacyChoices v-if="PrivacyChoices" :fixture="measurement === 'fixture'" />
