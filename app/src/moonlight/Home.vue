@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowUpRight, ArrowRight } from '@lucide/vue'
-import { works, collections, deck, byId } from './catalog'
+import { works, collections, byId } from './catalog'
+import { snapshot } from '../snapshot'
 import { recent, saved } from './state'
 import { known } from './library'
 import Deck from './Deck.vue'
@@ -17,7 +18,7 @@ const rows = computed(() => {
   const history = take(recent.value)
   const favorites = take(saved.value)
   const latest = take(collections[0]?.members ?? [])
-  const explore = take(deck.map((w) => w.id))
+  const explore = take(snapshot.value.homeOrder.map((w) => w.id))
   return { history, favorites, latest, explore }
 })
 </script>
