@@ -1,0 +1,35 @@
+name: Moonlight fan comparison
+on:
+  push:
+    branches: ['codex/ndv-047b-measure-105']
+    paths: ['app/scripts/measure-fan.mjs']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npx vite build --outDir dist2
+          git restore --source=a554c5b5c3a4d12c949303a47b016bc2d880ef4a -- src/moonlight
+          npx vite build --outDir dist1
+          npx vite preview --base /neuro-dreams-verse/ --host 127.0.0.1 --port 4181 --strictPort --outDir dist1 &
+          npx vite preview --base /neuro-dreams-verse/ --host 127.0.0.1 --port 4182 --strictPort --outDir dist2 &
+          sleep 4
+          for variant in 1 2 2 1; do
+            echo "Variant $variant"
+            node scripts/measure-fan.mjs "$variant"
+          done
