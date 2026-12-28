@@ -22,7 +22,7 @@ test('Editorial priority, overlapping releases, UTC rotation and immediate publi
   ].map((members) => ({ members }))
   const pick = (d) => selectDeck(range(24), releases, [5, 2, 6], d)
   const deck = pick(day)
-  assert.deepEqual(deck.slice(0, 8), [2, 5, 1, 3, 6, 8, 10, 12])
+  assert.deepEqual(deck.slice(0, 8), [5, 2, 1, 3, 6, 8, 10, 12])
   assert.deepEqual(deck, pick(day))
   assert.notDeepEqual(new Set(deck.slice(8)), new Set(pick(day + 1).slice(8)))
   releases.unshift({ members: [21, 22, 23, 24] })

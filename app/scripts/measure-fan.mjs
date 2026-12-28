@@ -10,7 +10,7 @@ for(const width of [1440,390]){
  await page.waitForSelector('.seat',{timeout:5000})
  await page.waitForTimeout(1700)
  
- console.log("load",width,await page.evaluate(()=>[window.lcp,performance.getEntriesByType('resource').filter(r=>r.name.includes('.webp')).reduce((a,r)=>a+r.encodedBodySize,0),document.querySelector('.position').textContent]))
+ console.log("initial",width,await page.evaluate(()=>[window.lcp,performance.getEntriesByType('resource').filter(r=>r.name.includes('.webp')).reduce((a,r)=>a+r.encodedBodySize,0),document.querySelector('.position').textContent]))
  for (const kind of ['auto','manual','swipe']){
  console.log(width,kind,await page.evaluate(async kind=>{
  const deck=document.querySelector('.deck'),fan=document.querySelector('.fan')

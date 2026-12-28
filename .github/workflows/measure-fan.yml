@@ -13,18 +13,18 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 10
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: |
           npx vite build --outDir dist2
-          git restore --source=a554c5b5c3a4d12c949303a47b016bc2d880ef4a -- src/moonlight
+          git restore --source=a554c5b5c3a4d12c949303a47b016bc2d880ef4a -- src/moonlight/Deck.vue src/moonlight/DeckPlate.vue src/moonlight/Sky.vue src/moonlight/deckGeometry.ts
           npx vite build --outDir dist1
           npx vite preview --base /neuro-dreams-verse/ --host 127.0.0.1 --port 4181 --strictPort --outDir dist1 &
           npx vite preview --base /neuro-dreams-verse/ --host 127.0.0.1 --port 4182 --strictPort --outDir dist2 &
