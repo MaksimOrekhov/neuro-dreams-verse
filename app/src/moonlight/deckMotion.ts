@@ -1,4 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import emblaCarouselVue from 'embla-carousel-vue'
 import { clamp, cycle, reduce } from './art'
 import { deck } from './catalog'
 import { read, write } from './library'
@@ -9,20 +10,18 @@ let unfolded = false
 const interval = 5000
 let paused = read<boolean>('slideshowPaused', false)
 
-type Gesture = {
-  pointer: number
-  x: number
-  y: number
-  prev: number
-  time: number
-  speed: number
-  origin: number
-  step: number
-  moved: boolean
-}
-
 export function useDeckMotion() {
-  const fan = ref<HTMLElement>()
+  // Embla owns the gesture, loop and snap physics. Each empty slide measures
+  // one turn. Render only the seven nearest portraits in the stationary fan.
+  const [fan, api] = emblaCarouselVue({
+    startIndex: picked.value,
+    loop: deck.length > 1,
+    align: 'start',
+    duration: 21,
+    watchFocus: false,
+    watchSlides: false,
+    watchDrag: () => !reduce.matches && deck.length > 1,
+  })
   const running = ref(false)
   // Only an explicit Pause/Play changes the stored preference. Other stops
   // either require Play on this visit or last only as long as their cause.
@@ -46,12 +45,11 @@ export function useDeckMotion() {
   const opening = ref(unfolded || reduce.matches ? 1 : 0)
   const cards = computed(() => deckWindow(exposure.value, opening.value))
   const listeners = new AbortController()
-  let target = picked.value
   let frame = 0
   let timer = 0
   let observer: IntersectionObserver | undefined
   let dialogs: MutationObserver | undefined
-  let gesture: Gesture | undefined
+  let swipe: { pointer: number; x: number; y: number } | undefined
   let blockClick = false
 
   function position(cursor: number) {
@@ -75,28 +73,37 @@ export function useDeckMotion() {
   }
 
   function finish() {
+    const index = api.value?.selectedScrollSnap() ?? picked.value
+    if (running.value || dragging.value) api.value?.reInit({ startIndex: index })
     interrupt()
-    target = cycle(target)
-    position(target)
+    dragging.value = false
+    swipe = undefined
+    position(index)
   }
 
-  // Retarget a single animation on every input, including a key held down.
-  function settle(destination: number) {
-    interrupt()
-    target = destination
-    const origin = exposure.value
-    const distance = destination - origin
-    if (reduce.matches || document.hidden || !distance) return finish()
+  function render() {
+    const engine = api.value
+    if (!engine || reduce.matches) return
     running.value = true
-    const start = performance.now()
-    const duration = Math.min(570, 225 + Math.abs(distance) * 260)
-    function step(time: number) {
-      const t = clamp((time - start) / duration, 0, 1)
-      if (t >= 1) return finish()
-      position(origin + distance * (1 - (1 - t) ** 3.55))
-      frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
+    position(engine.scrollProgress() * deck.length)
+  }
+
+  function settled() {
+    if (!api.value) return
+    running.value = false
+    position(api.value.selectedScrollSnap())
+  }
+
+  function advance(by: number) {
+    const engine = api.value
+    if (!engine) return
+    interrupt()
+    const jump = reduce.matches || document.hidden
+    if (by === 1) engine.scrollNext(jump)
+    else if (by === -1) engine.scrollPrev(jump)
+    else engine.scrollTo(cycle(Math.round(exposure.value) + by), jump)
+    if (jump) settled()
+    else running.value = true
   }
 
   // A single deadline, reset on interaction. The progress bar is composited
@@ -107,7 +114,7 @@ export function useDeckMotion() {
     period.value++
     timer = window.setTimeout(() => {
       if (document.hidden || autoplay.value !== 'running') return
-      settle(target + 1)
+      advance(1)
       schedule()
     }, interval)
   }
@@ -132,77 +139,42 @@ export function useDeckMotion() {
   }
 
   function toggle() {
-    if (gesture || deck.length < 2) return
+    if (dragging.value || deck.length < 2) return
     paused = playing.value
     stop.value = paused ? 'paused' : ''
     write('slideshowPaused', paused)
   }
 
   function turn(by: number) {
-    if (deck.length < 2 || gesture) return
-    settle(target + by)
+    if (deck.length < 2 || dragging.value) return
+    advance(by)
     schedule()
   }
 
+  // With reduced motion there is no moving track under the finger.
+  // Recognise a single horizontal swipe and jump directly to the snap.
   function down(e: PointerEvent) {
-    if (!e.isPrimary || e.button !== 0 || gesture || deck.length < 2) return
-    dragging.value = true
-    interrupt()
-    target = Math.round(exposure.value)
     blockClick = false
-    gesture = {
-      pointer: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      prev: e.clientX,
-      time: e.timeStamp,
-      speed: 0,
-      origin: exposure.value,
-      moved: false,
-      step: Math.max(100, (fan.value!.clientHeight * 0.79) / 1.5),
-    }
-  }
-
-  function move(e: PointerEvent) {
-    const g = gesture
-    if (!g || g.pointer !== e.pointerId) return
-    const dx = g.x - e.clientX
-    const dy = g.y - e.clientY
-    if (!g.moved) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return
-      blockClick = true
-      if (Math.abs(dy) > Math.abs(dx)) return cancel()
-      g.moved = true
-      running.value = true
-      if (fan.value && e.isTrusted) fan.value.setPointerCapture(e.pointerId)
-    }
-    const speed = (g.prev - e.clientX) / Math.max(8, e.timeStamp - g.time)
-    g.prev = e.clientX
-    g.time = e.timeStamp
-    g.speed = g.speed * 0.42 + speed * 0.58
-    if (!reduce.matches) position(g.origin + clamp(dx / g.step, -1.1, 1.1))
+    if (!reduce.matches || !e.isPrimary || e.button !== 0 || deck.length < 2) return
+    swipe = { pointer: e.pointerId, x: e.clientX, y: e.clientY }
+    dragging.value = true
   }
 
   function up(e: PointerEvent) {
-    const g = gesture
-    if (!g || g.pointer !== e.pointerId) return
-    gesture = undefined
-    dragging.value = false
-    const dx = g.x - e.clientX
-    const momentum = e.timeStamp - g.time < 105 ? g.speed * 88 : 0
-    const crossed =
-      Math.abs(dx) >= g.step * 0.25 || (Math.abs(dx) > 15 && Math.sign(dx) * (dx + momentum) > 44)
-    settle(Math.round(g.origin) + (g.moved && crossed ? Math.sign(dx) : 0))
+    if (swipe?.pointer !== e.pointerId) return
+    const dx = swipe.x - e.clientX
+    const dy = swipe.y - e.clientY
+    cancel()
+    if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy)) {
+      blockClick = true
+      turn(Math.sign(dx))
+    }
   }
 
   function cancel(e?: PointerEvent) {
-    const g = gesture
-    if (!g || (e && g.pointer !== e.pointerId)) return
-    gesture = undefined
+    if (!swipe || (e && swipe.pointer !== e.pointerId)) return
+    swipe = undefined
     dragging.value = false
-    blockClick = true
-    if (fan.value?.hasPointerCapture(g.pointer)) fan.value.releasePointerCapture(g.pointer)
-    settle(Math.round(g.origin))
   }
 
   function click(e: MouseEvent, slot: number) {
@@ -214,7 +186,7 @@ export function useDeckMotion() {
       !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
     ) {
       e.preventDefault()
-      settle(slot)
+      advance(slot - Math.round(exposure.value))
       schedule()
     }
   }
@@ -233,7 +205,7 @@ export function useDeckMotion() {
       cancel()
       return
     }
-    if (gesture || !fan.value || !visible.value) return
+    if (dragging.value || !fan.value || !visible.value) return
     if (!within && e.target instanceof Element && !e.target.matches('body, html, #content')) return
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault()
@@ -267,7 +239,21 @@ export function useDeckMotion() {
 
   onMounted(() => {
     if (!deck.length) return
-    position(target)
+    api.value
+      ?.on('scroll', render)
+      .on('settle', settled)
+      .on('reInit', () => {
+        dragging.value = false
+        settled()
+      })
+      .on('pointerDown', () => {
+        interrupt()
+        dragging.value = true
+      })
+      .on('pointerUp', () => {
+        dragging.value = false
+      })
+    position(picked.value)
     unfolded = true
     if (!opening.value && !document.hidden) {
       const start = performance.now()
@@ -299,10 +285,9 @@ export function useDeckMotion() {
     })
     const { signal } = listeners
     window.addEventListener('keydown', key, { signal })
-    window.addEventListener('pointermove', move, { signal, passive: true })
     window.addEventListener('pointerup', up, { signal })
     window.addEventListener('pointercancel', cancel, { signal })
-    window.addEventListener('blur', () => cancel(), { signal })
+    window.addEventListener('blur', suspend, { signal })
     document.addEventListener('visibilitychange', visibility, { signal })
     reduce.addEventListener('change', preference, { signal })
   })

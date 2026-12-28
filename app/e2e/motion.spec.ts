@@ -114,3 +114,49 @@ test('hover halves the shading of a side card at rest', async ({ page }) => {
   await seat.hover()
   await expect.poll(opacity).toBeCloseTo(0.11, 2)
 })
+
+test('Embla snaps across the loop, accepts rapid arrows and restores focus @critical', async ({
+  page,
+}) => {
+  await page.goto('./#/home')
+  const deck = page.locator('.deck')
+  await page.getByTitle('Pause slideshow').click()
+  const first = await deck.locator('[data-current=true]').getAttribute('data-card')
+  const count = await deck.locator('.snap-track > span').count()
+  expect(count).toBeGreaterThan(2)
+  await deck.locator('[data-act=prev]').click()
+  await expect(deck).toHaveAttribute('data-slide', String(count))
+  await expect(deck).not.toHaveClass(/running/)
+  await deck.locator('[data-current=true]').focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(deck).toHaveAttribute('data-slide', '2')
+  await expect(deck).not.toHaveClass(/running/)
+  await expect(deck.locator('[data-current=true]')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(deck.locator('[data-current=true]')).toHaveAttribute('data-card', first!)
+  await expect(deck).not.toHaveClass(/running/)
+  await expect(deck.locator('.seat')).toHaveCount(Math.min(7, count))
+})
+
+test('Embla handles native touch without opening the artwork', async ({ page, context }) => {
+  await page.goto('./#/home')
+  const deck = page.locator('.deck')
+  await page.getByTitle('Pause slideshow').click()
+  const card = deck.locator('[data-current=true]')
+  await card.waitFor()
+  await expect(card).toBeVisible()
+  const { x, y, width, height } = (await card.boundingBox())!
+  const session = await context.newCDPSession(page)
+  const point = (fraction: number) => [{ x: x + width * fraction, y: y + height / 2, id: 1 }]
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(0.8) })
+  for (const fraction of [0.65, 0.45, 0.25, 0.12])
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: point(fraction),
+    })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(deck).toHaveAttribute('data-slide', '2')
+  await expect(deck).not.toHaveClass(/running/)
+  await expect(page).toHaveURL(/#\/home$/)
+})

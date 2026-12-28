@@ -73,6 +73,9 @@ function choose(event: MouseEvent, slot: number) {
       @pointerenter="hover"
       @pointerleave="hover"
     >
+      <div class="snap-track" aria-hidden="true">
+        <span v-for="work in deck" :key="work.id" />
+      </div>
       <RouterLink
         v-for="{ work, index, slot, style, opacity, veil } in cards"
         :id="'card-' + work.id"
@@ -207,6 +210,17 @@ function choose(event: MouseEvent, slot: number) {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+.snap-track {
+  position: absolute;
+  display: flex;
+  width: max(100px, calc(var(--card) * 0.79));
+  height: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}
+.snap-track > span {
+  flex: 0 0 100%;
 }
 .fan,
 .seat {
