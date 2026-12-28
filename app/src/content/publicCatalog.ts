@@ -4,6 +4,15 @@ import type { Manifest } from './schema.ts'
 // Published editions are append-only. The sample manifest stays available to
 // regression tests and the importer, without occupying slots on the public home page.
 export function publicEditions(history: Edition[]) {
+  for (const entry of history) {
+    if (
+      'orientation' in entry ||
+      'orientation' in entry.release ||
+      'version' in entry ||
+      entry.works.some((work) => 'orientation' in work)
+    )
+      throw new Error('Expected legacy Mobile edition')
+  }
   // Retire the pilot without freeing its ID or changing historical receipts.
   return history.filter(({ release }) => release.id !== 'winter-watch')
 }

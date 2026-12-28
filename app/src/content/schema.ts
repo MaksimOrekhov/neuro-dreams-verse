@@ -68,6 +68,7 @@ function entries(items: (Entry & { id: string | number })[], kind: string) {
     kind + ' slugs',
   )
   for (const item of items) {
+    check(!('orientation' in item), kind + ' orientation')
     const key = kind + ' ' + item.id
     check(text(item.slug) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.slug), key + ' slug')
     check(text(item.title) && themes.includes(item.theme), key + ' title/theme')
@@ -91,6 +92,7 @@ function apiVariant(file: Variant, id: number, role: string) {
 export type UrlMode = 'static' | 'api'
 export function validateManifest(data: Manifest, mode: UrlMode = 'static') {
   check(data?.version === 1, 'version')
+  check(!('orientation' in data), 'manifest orientation')
   entries(data.works, 'work')
   entries(data.releases, 'release')
   const files = new Map<string, string>()

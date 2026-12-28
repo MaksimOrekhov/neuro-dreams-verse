@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "desktop:check": "node --experimental-strip-types scripts/desktop-check.mjs",
     "media": "node --experimental-strip-types scripts/prepare.mjs",
     "measure": "node scripts/measure.mjs",
     "lint": "eslint . --max-warnings 0",
