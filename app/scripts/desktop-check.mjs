@@ -9,7 +9,7 @@ import { validateDesktopCatalog } from '../src/desktopContract.ts'
 const fixture = fileURLToPath(new URL('../fixtures/desktop/edition.json', import.meta.url))
 
 // This only reads files. It must not import the Studio publisher or issue a review receipt.
-async function checkFile(root, file) {
+export async function checkFile(root, file) {
   // The contract restricts paths to relative ASCII segments. Reject linked directories too.
   let path = root
   for (const segment of file.path.split('/')) {
@@ -35,6 +35,7 @@ async function checkFile(root, file) {
     throw Error('Invalid image metadata: ' + file.path)
   // Reading only the header would miss corrupt/truncated pixel data.
   await image.raw().toBuffer()
+  return bytes
 }
 
 export async function checkDesktopEdition(path = fixture) {

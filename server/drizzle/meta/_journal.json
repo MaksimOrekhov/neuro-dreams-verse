@@ -64,6 +64,13 @@
       "when": 1798192393628,
       "tag": "0008_viewer_library",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798482628142,
+      "tag": "0009_desktop_catalog",
+      "breakpoints": true
     }
   ]
 }

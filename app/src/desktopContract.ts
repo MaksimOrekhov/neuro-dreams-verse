@@ -113,7 +113,7 @@ function validateComposition({ focus, palette, protectedAreas }: Composition) {
   }
 }
 
-function validateFiles(w: DesktopWork, paths: Set<string>) {
+function validateFiles(w: DesktopWork, paths: Set<string>, sharedMedia: boolean) {
   fields(w.downloads, 'downloads', 'qhd fullHd', 'uhd')
   const { qhd, fullHd, uhd } = w.downloads
   function file(f: DesktopFile, role: string, width?: number) {
@@ -131,7 +131,8 @@ function validateFiles(w: DesktopWork, paths: Set<string>) {
       role + ' path',
     )
     const key = f.path.toLowerCase()
-    check(!paths.has(key), 'duplicate path ' + f.path)
+    if (sharedMedia) check(f.path === 'media/' + f.sha256 + '.' + f.format, 'public media path')
+    else check(!paths.has(key), 'duplicate path ' + f.path)
     paths.add(key)
     check(
       positive(f.width) &&
@@ -173,6 +174,7 @@ export function assertDesktopEdition(value: unknown): asserts value is DesktopEd
 export function validateDesktopCatalog(
   mobile: Identities,
   editions: unknown[],
+  { sharedMedia = false }: { sharedMedia?: boolean } = {},
 ): asserts editions is DesktopEdition[] {
   check(Array.isArray(editions), 'editions')
   const releaseIds = new Set(mobile.releases.map((r) => r.id))
@@ -213,7 +215,7 @@ export function validateDesktopCatalog(
       slugs.add(w.slug)
       check(text(w.title) && text(w.alt), 'work title/alt')
       validateComposition(w)
-      validateFiles(w, paths)
+      validateFiles(w, paths, sharedMedia)
     }
   }
 }

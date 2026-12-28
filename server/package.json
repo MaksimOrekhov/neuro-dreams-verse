@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "desktop:import": "node --import tsx scripts/desktop-import.mjs",
     "migration:export": "node --import tsx scripts/migration/cli.mjs export",
     "migration:init": "node --import tsx scripts/migration/cli.mjs init",
     "migration:plan": "node --import tsx scripts/migration/cli.mjs plan",

@@ -46,6 +46,9 @@ for (const [from, to] of [
             await user.apply({ type: 'createFolder', name, ids: [] })
           await user.undo(await user.apply({ type: 'save', ids: [0] }))
         })
+        await ctx.query(
+          "insert into desktop_identities(kind,public_id,slug) values ('releases','a-b','a-b'),('releases','aa','aa')",
+        )
         const { m } = await capture(source(ctx), root)
         assert.equal(m.fingerprint, 2)
         await ctx.query("set timezone='Pacific/Auckland'")

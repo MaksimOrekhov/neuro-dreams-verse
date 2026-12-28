@@ -83,6 +83,39 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/desktop/catalog': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description Complete Desktop Edition v1 snapshot. Resolve media paths relative to this URL. A missing publication returns 404. Always revalidate. */
+    get: operations['getDesktopCatalog']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/desktop/media/{name}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['getDesktopMedia']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head: operations['headDesktopMedia']
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/register': {
     parameters: {
       query?: never
@@ -226,6 +259,107 @@ export interface components {
         code: string
       }[]
       retryable: boolean
+    }
+    DesktopCatalog: {
+      /** @enum {number} */
+      schemaVersion: 1
+      revision: string
+      editions: {
+        /** @enum {number} */
+        version: 1
+        /** @enum {string} */
+        orientation: 'desktop'
+        release: {
+          id: string
+          slug: string
+          title: string
+          cover: number
+          members: number[]
+        }
+        works: {
+          /** @enum {string} */
+          orientation: 'desktop'
+          id: number
+          slug: string
+          title: string
+          alt: string
+          /** @enum {string} */
+          content: 'character' | 'scenery'
+          focus?: {
+            x: number
+            y: number
+          }
+          palette?: string[]
+          protectedAreas?: {
+            x: number
+            y: number
+            width: number
+            height: number
+          }[]
+          thumb: {
+            path: string
+            width: number
+            height: number
+            bytes: number
+            sha256: string
+            /** @enum {string} */
+            format: 'png' | 'webp'
+            /** @enum {string} */
+            method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+            sourceSha256?: string
+          }
+          preview: {
+            path: string
+            width: number
+            height: number
+            bytes: number
+            sha256: string
+            /** @enum {string} */
+            format: 'png' | 'webp'
+            /** @enum {string} */
+            method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+            sourceSha256?: string
+          }
+          downloads: {
+            qhd: {
+              path: string
+              width: number
+              height: number
+              bytes: number
+              sha256: string
+              /** @enum {string} */
+              format: 'png' | 'webp'
+              /** @enum {string} */
+              method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+              sourceSha256?: string
+            }
+            fullHd: {
+              path: string
+              width: number
+              height: number
+              bytes: number
+              sha256: string
+              /** @enum {string} */
+              format: 'png' | 'webp'
+              /** @enum {string} */
+              method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+              sourceSha256?: string
+            }
+            uhd?: {
+              path: string
+              width: number
+              height: number
+              bytes: number
+              sha256: string
+              /** @enum {string} */
+              format: 'png' | 'webp'
+              /** @enum {string} */
+              method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+              sourceSha256?: string
+            }
+          }
+        }[]
+      }[]
     }
   }
   responses: never
@@ -1089,6 +1223,404 @@ export interface operations {
           'X-Content-Type-Options'?: 'nosniff'
           'Content-Length'?: number
           'Content-Type'?: 'image/webp'
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Verified variant unchanged */
+      304: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  getDesktopCatalog: {
+    parameters: {
+      query?: never
+      header?: {
+        'If-None-Match'?: string
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Verified desktop catalog */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['DesktopCatalog']
+        }
+      }
+      /** @description Verified snapshot unchanged */
+      304: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+    }
+  }
+  getDesktopMedia: {
+    parameters: {
+      query?: never
+      header?: {
+        'If-None-Match'?: string
+      }
+      path: {
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Verified content-addressed PNG or WebP */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          'Content-Length'?: number
+          'Content-Type'?: 'image/webp' | 'image/png'
+          [name: string]: unknown
+        }
+        content: {
+          'image/webp': string
+          'image/png': string
+        }
+      }
+      /** @description Verified variant unchanged */
+      304: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description INVALID_REQUEST */
+      400: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description NOT_FOUND */
+      404: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description PAYLOAD_TOO_LARGE */
+      413: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNSUPPORTED_MEDIA_TYPE */
+      415: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description RATE_LIMITED */
+      429: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description INTERNAL_ERROR */
+      500: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+      /** @description UNAVAILABLE */
+      503: {
+        headers: {
+          'X-Request-Id': string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiError']
+        }
+      }
+    }
+  }
+  headDesktopMedia: {
+    parameters: {
+      query?: never
+      header?: {
+        'If-None-Match'?: string
+      }
+      path: {
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Verified content-addressed PNG or WebP */
+      200: {
+        headers: {
+          'X-Request-Id': string
+          ETag?: string
+          'Cache-Control'?: string
+          'X-Content-Type-Options'?: 'nosniff'
+          'Content-Length'?: number
+          'Content-Type'?: 'image/webp' | 'image/png'
           [name: string]: unknown
         }
         content?: never

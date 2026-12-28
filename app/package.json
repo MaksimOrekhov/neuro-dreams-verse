@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "desktop:import": "node --experimental-strip-types scripts/desktop-import.mjs",
     "desktop:check": "node --experimental-strip-types scripts/desktop-check.mjs",
     "media": "node --experimental-strip-types scripts/prepare.mjs",
     "measure": "node scripts/measure.mjs",
