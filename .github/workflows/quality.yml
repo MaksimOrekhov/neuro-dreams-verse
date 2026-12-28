@@ -82,7 +82,7 @@ jobs:
       - run: npm run typecheck
       - name: Exercise CI policy and release failures
         run: |
-          node --test ../scripts/fast-policy.test.mjs ../scripts/ci-site.test.mjs
+          node --test ../scripts/fast-policy.test.mjs ../scripts/ci-site.test.mjs ../scripts/ci-components.test.mjs
           node --experimental-strip-types scripts/fast-lab.mjs --smoke
 
   chromium:

@@ -8,7 +8,7 @@ const tip = "a".repeat(40);
 const base = "b".repeat(40);
 const event = { before: base, after: tip, ref: "refs/heads/main" };
 
-test("recovery follows only backend classification, with independent lab and manual entry points", () => {
+test("recovery follows data and Full plans, with independent lab and manual entry points", () => {
   const backend = workflow("backend");
   const recovery = workflow("continuity");
   const bench = workflow("continuity-benchmark");
@@ -23,7 +23,7 @@ test("recovery follows only backend classification, with independent lab and man
     .trim();
   assert.equal(
     caller,
-    "needs: backend if: >- !cancelled() && (needs.backend.result != 'success' || needs.backend.outputs.mode != 'fast' || github.event_name == 'workflow_dispatch') uses: ./.github/workflows/continuity.yml",
+    "needs: backend if: >- !cancelled() && needs.backend.outputs.scope != 'release' && needs.backend.outputs.scope != 'gallery' && needs.backend.outputs.scope != 'integration' uses: ./.github/workflows/continuity.yml",
   );
   assert.match(
     backend,

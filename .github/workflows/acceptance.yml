@@ -1,6 +1,10 @@
 name: Docker acceptance
 on:
   workflow_call:
+    inputs:
+      delegated:
+        type: boolean
+        default: false
   push:
     branches: [main, feature/ndv-037-docker-acceptance]
     paths-ignore:
@@ -10,7 +14,13 @@ on:
 permissions:
   contents: read
 jobs:
+  infrastructure-scope:
+    uses: ./.github/workflows/infra-route.yml
+    with:
+      delegated: ${{ inputs.delegated == true }}
   measurements:
+    needs: infrastructure-scope
+    if: needs.infrastructure-scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     strategy:
@@ -26,7 +36,8 @@ jobs:
           node-version: '22.22.0'
       - run: node scripts/acceptance.mjs ${{ matrix.profile }}
   functional:
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    needs: infrastructure-scope
+    if: needs.infrastructure-scope.outputs.run == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

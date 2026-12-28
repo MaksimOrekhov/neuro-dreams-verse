@@ -1,0 +1,34 @@
+name: Scope independent infrastructure pushes
+on:
+  workflow_call:
+    inputs:
+      delegated:
+        type: boolean
+        required: true
+    outputs:
+      run:
+        value: ${{ jobs.scope.outputs.run }}
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+    steps:
+      - id: source
+        run: echo "independent=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !inputs.delegated }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.source.outputs.independent == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: policy
+        if: steps.source.outputs.independent == 'true'
+        env:
+          VPS: ${{ vars.NDV_VPS_ENABLED }}
+          AUTO: ${{ vars.NDV_AUTO_DEPLOY }}
+        run: node scripts/ci-components.mjs independent
+      - id: select
+        run: echo "run=${{ steps.source.outputs.independent != 'true' || (steps.policy.outputs.scope == 'full' && steps.policy.outputs.direct == 'true') }}" >> "$GITHUB_OUTPUT"

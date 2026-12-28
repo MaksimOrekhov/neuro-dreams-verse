@@ -193,7 +193,7 @@ async function manual(root, tip) {
 // same gate again in its own checkout and propagates errors instead of falling back.
 export async function verifyRelease(root, context) {
   const { name, event, sha: tip } = context
-  if (name === 'workflow_dispatch') {
+  if (name === 'workflow_dispatch' || name === 'schedule') {
     requireProof(sha(tip), 'checkout-mismatch')
     return manual(root, tip)
   }

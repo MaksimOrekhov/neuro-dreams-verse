@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * *'
 
 permissions:
   contents: read
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   # Never dispatch quality.yml directly. Studio reads its latest run on main.
   manual-gallery:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     uses: ./.github/workflows/quality.yml
     permissions:
       actions: read
@@ -30,7 +32,8 @@ jobs:
     timeout-minutes: 8
     outputs:
       mode: ${{ steps.classify.outputs.mode }}
-      standalone: ${{ steps.policy.outputs.standalone }}
+      scope: ${{ steps.policy.outputs.scope }}
+      direct: ${{ steps.policy.outputs.direct }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,12 +46,17 @@ jobs:
           cache-dependency-path: |
             app/package-lock.json
             server/package-lock.json
-      - id: policy
-        run: node scripts/fast-policy.mjs
       - run: npm ci --prefix app --ignore-scripts --no-fund --no-audit
       - id: classify
         working-directory: app
         run: node --experimental-strip-types ../scripts/ci-route.mjs
+      - id: policy
+        env:
+          MODE: ${{ steps.classify.outputs.mode }}
+          REASON: ${{ steps.classify.outputs.reason }}
+          VPS: ${{ vars.NDV_VPS_ENABLED }}
+          AUTO: ${{ vars.NDV_AUTO_DEPLOY }}
+        run: node scripts/ci-components.mjs
       - run: npm ci --prefix server --ignore-scripts --no-fund --no-audit
       - name: Validate backend import and production projection
         working-directory: server
@@ -66,59 +74,93 @@ jobs:
             echo "PostgreSQL and infrastructure regression suites skipped." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # Recovery has no standalone main push. Only a verified release can omit it.
+  # Unavailable routing outputs must expand coverage. The final gate rejects failed plans.
   full-continuity:
     needs: backend
     if: >-
-      !cancelled() && (needs.backend.result != 'success' ||
-      needs.backend.outputs.mode != 'fast' || github.event_name == 'workflow_dispatch')
+      !cancelled()
+      && needs.backend.outputs.scope != 'release'
+      && needs.backend.outputs.scope != 'gallery'
+      && needs.backend.outputs.scope != 'integration'
     uses: ./.github/workflows/continuity.yml
 
   full-acceptance:
     needs: backend
     if: >-
-      !cancelled() && needs.backend.outputs.mode != 'fast' &&
-      needs.backend.outputs.standalone != 'true'
+      !cancelled()
+      && needs.backend.outputs.scope != 'release'
+      && needs.backend.outputs.scope != 'gallery'
+      && needs.backend.outputs.scope != 'integration'
+      && needs.backend.outputs.scope != 'data'
+      && needs.backend.outputs.direct != 'true'
     uses: ./.github/workflows/acceptance.yml
+    with:
+      delegated: true
 
   full-local-stack:
     needs: backend
     if: >-
-      !cancelled() && needs.backend.outputs.mode != 'fast' &&
-      needs.backend.outputs.standalone != 'true'
+      !cancelled()
+      && needs.backend.outputs.scope != 'release'
+      && needs.backend.outputs.scope != 'gallery'
+      && needs.backend.outputs.scope != 'integration'
+      && needs.backend.outputs.scope != 'data'
+      && needs.backend.outputs.direct != 'true'
     uses: ./.github/workflows/local-stack.yml
+    with:
+      delegated: true
 
   full-deployment:
     needs: backend
     if: >-
-      !cancelled() && needs.backend.outputs.mode != 'fast' &&
-      needs.backend.outputs.standalone != 'true'
+      !cancelled()
+      && needs.backend.outputs.scope != 'release'
+      && needs.backend.outputs.scope != 'gallery'
+      && needs.backend.outputs.scope != 'integration'
+      && needs.backend.outputs.scope != 'data'
+      && needs.backend.outputs.direct != 'true'
     uses: ./.github/workflows/deployment.yml
+    with:
+      delegated: true
 
   full-production:
     needs: backend
     if: >-
-      !cancelled() && needs.backend.outputs.mode != 'fast' &&
-      needs.backend.outputs.standalone != 'true'
+      !cancelled()
+      && needs.backend.outputs.scope != 'release'
+      && needs.backend.outputs.scope != 'gallery'
+      && needs.backend.outputs.scope != 'integration'
+      && needs.backend.outputs.scope != 'data'
+      && needs.backend.outputs.direct != 'true'
     uses: ./.github/workflows/production.yml
+    with:
+      delegated: true
 
   full-edge:
     needs: backend
     if: >-
-      !cancelled() && needs.backend.outputs.mode != 'fast' &&
-      needs.backend.outputs.standalone != 'true'
+      !cancelled()
+      && needs.backend.outputs.scope != 'release'
+      && needs.backend.outputs.scope != 'gallery'
+      && needs.backend.outputs.scope != 'integration'
+      && needs.backend.outputs.scope != 'data'
+      && needs.backend.outputs.direct != 'true'
     uses: ./.github/workflows/edge.yml
+    with:
+      delegated: true
 
   full-catalog-migration:
     needs: backend
     if: >-
-      !cancelled() && needs.backend.outputs.mode != 'fast' &&
-      github.event_name != 'push'
+      !cancelled()
+      && needs.backend.outputs.scope != 'release'
+      && needs.backend.outputs.scope != 'gallery'
+      && needs.backend.outputs.scope != 'integration'
     uses: ./.github/workflows/catalog-migration.yml
 
   synthetic-windows:
     needs: backend
-    if: "!cancelled() && needs.backend.outputs.mode != 'fast'"
+    if: "!cancelled() && needs.backend.outputs.scope != 'release' && needs.backend.outputs.scope != 'gallery' && needs.backend.outputs.scope != 'integration'"
     runs-on: windows-2025
     timeout-minutes: 10
     outputs:
@@ -213,7 +255,7 @@ jobs:
 
   postgres-regression:
     needs: backend
-    if: "!cancelled() && needs.backend.outputs.mode != 'fast'"
+    if: "!cancelled() && needs.backend.outputs.scope != 'release' && needs.backend.outputs.scope != 'gallery'"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services: &test-database
@@ -280,7 +322,7 @@ jobs:
   # A browser failure cannot rerun the integration, backup and migration suites.
   postgres-browser:
     needs: backend
-    if: "!cancelled() && needs.backend.outputs.mode != 'fast'"
+    if: "!cancelled() && needs.backend.outputs.scope != 'release' && needs.backend.outputs.scope != 'gallery'"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services: *test-database
@@ -310,3 +352,17 @@ jobs:
           npm run account:browser
           npm run publication:test
           npm run publication:browser
+
+  component-gate:
+    needs: [backend, full-continuity, full-acceptance, full-local-stack, full-deployment, full-production, full-edge, full-catalog-migration, synthetic-windows, restore-linux, postgres-regression, postgres-browser]
+    if: "!cancelled() && needs.backend.outputs.scope != 'release'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require each planned result
+        env:
+          CHECKS: ${{ toJSON(needs) }}
+        run: node scripts/ci-components.mjs verify
