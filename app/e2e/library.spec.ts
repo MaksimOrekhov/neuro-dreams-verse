@@ -69,6 +69,7 @@ test('Undo reports a dependent save in another tab and a normal save @critical',
   const other = await context.newPage()
   await other.goto('./#/wallpapers')
   await other.locator('[data-save="1"]').first().click()
+  await expect(page.locator('[data-save="1"]').first()).toHaveAttribute('aria-pressed', 'true')
   await heart(page).click()
   await expect(heart(other)).toHaveAttribute('aria-pressed', 'true')
   await other.goto('./#/favorites')

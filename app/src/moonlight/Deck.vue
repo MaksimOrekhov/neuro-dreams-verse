@@ -256,7 +256,7 @@ function choose(event: MouseEvent, slot: number) {
     transform: translateY(-2%) scale(1.015);
   }
   .deck:not(.running) .seat:hover :deep(.veil) {
-    opacity: calc(0.5 * var(--veil));
+    --veil-strength: 0.5;
   }
   .deck:not(.running) .seat:active .plate {
     transform: scale(0.978);

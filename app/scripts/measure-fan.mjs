@@ -10,7 +10,7 @@ for(const width of [1440,390]){
  await page.waitForSelector('.seat',{timeout:5000})
  await page.waitForTimeout(1700)
  
- console.log(width,await page.evaluate(()=>[window.lcp,performance.getEntriesByType('resource').filter(r=>r.name.includes('.webp')).reduce((a,r)=>a+r.encodedBodySize,0),document.querySelector('.position').textContent]))
+ console.log("load",width,await page.evaluate(()=>[window.lcp,performance.getEntriesByType('resource').filter(r=>r.name.includes('.webp')).reduce((a,r)=>a+r.encodedBodySize,0),document.querySelector('.position').textContent]))
  for (const kind of ['auto','manual','swipe']){
  console.log(width,kind,await page.evaluate(async kind=>{
  const deck=document.querySelector('.deck'),fan=document.querySelector('.fan')
@@ -31,7 +31,7 @@ for(const width of [1440,390]){
  await new Promise(r=>setTimeout(r,260))
  }
  samples.sort((a,b)=>a-b)
- return [samples.length, Math.round(10000*samples.length/samples.reduce((a,b)=>a+b,0))/10,samples[Math.floor(.95*samples.length)],samples.reduce((a,b)=>a+Math.max(0,Math.round(b/16.667)-1),0),deck.dataset.slide]
+ if(samples.length<8)throw new Error("Missing transitions: "+kind);return [samples.length, Math.round(10000*samples.length/samples.reduce((a,b)=>a+b,0))/10,samples[Math.floor(.95*samples.length)],samples.reduce((a,b)=>a+Math.max(0,Math.round(b/16.667)-1),0),deck.dataset.slide]
  },kind))
  }
  await page.close()
