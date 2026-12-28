@@ -47,3 +47,46 @@ test('consent, bounded event payloads, download and withdrawal @critical', async
   await expect(page.getByText('Browser excluded.')).toBeVisible()
   expect(events).toHaveLength(before)
 })
+
+test('one session across tabs, withdrawal works with blocked ingestion @critical', async ({
+  page,
+  context,
+}) => {
+  const sent: string[] = []
+  await context.route('**/__measurement', (r) => {
+    sent.push(r.request().postDataJSON().event)
+    return r.abort()
+  })
+  await page.goto('./?measurement=test#/home')
+  await page.getByRole('button', { name: 'Allow', exact: true }).click()
+  await expect.poll(() => sent.includes('ndv_page_view')).toBeTruthy()
+  const second = await context.newPage()
+  await second.goto('./?measurement=test#/gallery')
+  await expect.poll(() => sent.filter((x) => x === 'ndv_page_view').length).toBe(2)
+  expect(sent.filter((x) => x === 'ndv_visit')).toHaveLength(1)
+  const settings = { name: 'Privacy & analytics', exact: true }
+  await second.getByRole('button', settings).click()
+  await second.getByRole('button', { name: 'Decline', exact: true }).click()
+  await page.bringToFront()
+  await page.getByRole('button', settings).click()
+  await expect(page.getByText('Optional analytics off.')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  await page.locator('.dock a[href="#/gallery"]').click()
+  await expect(page.locator('article[data-work]').first()).toBeVisible()
+  expect(sent.filter((x) => x === 'ndv_page_view')).toHaveLength(2)
+})
+test('browser privacy preference prevents consent and tracking', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }),
+  )
+  let requests = 0
+  await page.route('**/__measurement', (r) => {
+    requests++
+    return r.abort()
+  })
+  await page.goto('./?measurement=test#/gallery')
+  await page.getByRole('button', { name: 'Privacy & analytics' }).click()
+  await expect(page.getByText('Analytics off by browser preference.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0)
+  expect(requests).toBe(0)
+})

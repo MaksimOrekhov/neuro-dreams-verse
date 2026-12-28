@@ -7,6 +7,7 @@ import { track } from './events'
 const props = defineProps<{ fixture: boolean }>()
 const router = useRouter()
 const choice = ref<Choice>()
+const ready = ref(false)
 const dialog = ref<HTMLDialogElement>()
 const failed = ref(false)
 const last = ref<number>()
@@ -88,6 +89,7 @@ function storage(e: StorageEvent) {
 let timer: number
 onMounted(() => {
   sync()
+  ready.value = true
   window.addEventListener('storage', storage)
   window.addEventListener('pageshow', sync)
   timer = window.setInterval(sync, 60000)
@@ -100,10 +102,10 @@ onUnmounted(() => {
 })
 </script>
 <template>
-  <footer class="privacy">
+  <footer class="privacy" :class="{ inline: router.currentRoute.value.name !== 'home' }">
     <button class="plain" @click="dialog?.showModal()">Privacy &amp; analytics</button>
     <a href="https://x.com/NeuroDreamsMG" rel="noreferrer" target="_blank">NeuroDreams on X ↗</a>
-    <aside v-if="!choice && !failed && !blocked" aria-label="Optional analytics">
+    <aside v-if="ready && !choice && !failed && !blocked" aria-label="Optional analytics">
       <p>
         Help improve the gallery? With your permission, PostHog EU measures visits, clicks and
         download requests using a random browser ID for 180 days. Downloads work either way.
@@ -186,6 +188,11 @@ onUnmounted(() => {
   padding: 18px;
   border: 1px solid #554f70;
   box-shadow: 0 12px 40px #0006;
+}
+/* On artwork routes never float a prompt above the download actions. */
+.privacy.inline aside {
+  position: static;
+  max-height: none;
 }
 .privacy p {
   line-height: 1.5;

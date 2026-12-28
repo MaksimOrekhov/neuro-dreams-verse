@@ -30,6 +30,10 @@ export function start(
         ? 'Safari'
         : 'other'
   function emit(intent: Intent) {
+    // Pointer movement can call this on every frame. Avoid synchronous
+    // storage and catalog reads for repeated edits in the same view.
+    const edit = intent.event === 'zoom_changed' || intent.event === 'crop_changed'
+    if (edit && seen.has(intent.event)) return
     const now = Date.now()
     if (readChoice(localStorage.getItem(consentKey), now)?.id !== owner) return
     const route = router.currentRoute.value
@@ -70,8 +74,6 @@ export function start(
     if (
       event === 'artwork_impression' ||
       event === 'search_used' ||
-      event === 'zoom_changed' ||
-      event === 'crop_changed' ||
       event === 'experience_sample'
     ) {
       const key = JSON.stringify([
@@ -82,6 +84,7 @@ export function start(
       if (seen.has(key)) return
       seen.add(key)
     }
+    if (edit) seen.add(event)
     localStorage.setItem(sessionKey, JSON.stringify(session))
     const common = {
       $process_person_profile: false,
