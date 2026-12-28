@@ -49,9 +49,15 @@ test('direct preview, replace, reload and Back/Forward keep the parent filters @
 test('keyboard, reduced motion, preview opener and scroll restoration', async ({ page }) => {
   await page.goto('./#/home')
   await expect(page.getByTitle('Start slideshow')).toBeVisible()
+  // Combined fixtures also contain live releases. The second card changes with publication.
+  const nextId = Number(
+    await page.locator('.seat[data-current=true] + .seat').getAttribute('data-card'),
+  )
+  const nextWork = live.works.find((work) => work.id === nextId)!
   await button(page, 'Next artwork').focus()
   await page.keyboard.press('ArrowRight')
-  await expect(page.locator('h1')).toHaveText('Crimson Rose')
+  await expect(page.locator('.deck')).toHaveAttribute('data-slide', '2')
+  await expect(page.locator('h1')).toHaveText(nextWork.title)
   await page.locator('.dock a[href="#/gallery"]').click()
   // Home still has a visible h1 while the lazy Gallery route is loading.
   await expect(page).toHaveURL(/#\/gallery$/)

@@ -20,8 +20,8 @@ export function selectDeck(
   if (available.size <= 12) return [...available]
   const picked: number[] = []
   const latest = releases[0]?.members ?? []
-  const priority = new Set(featured)
-  for (const id of [...latest.filter((id) => priority.has(id)), ...latest]) {
+  const members = new Set(latest)
+  for (const id of [...featured.filter((id) => members.has(id)), ...latest]) {
     if (available.delete(id)) picked.push(id)
     if (picked.length === 4) break
   }
