@@ -28,6 +28,15 @@ import Missing from './Missing.vue'
 import Sky from './Sky.vue'
 import { useFeedback } from './feedback'
 import FolderPicker from './FolderPicker.vue'
+import { eligible } from '../analytics/policy'
+import { projectToken } from '../analytics/config'
+const measurement =
+  typeof window === 'undefined'
+    ? undefined
+    : eligible(import.meta.env.MODE, new URL(location.href), projectToken)
+const PrivacyChoices = measurement
+  ? defineAsyncComponent(() => import('../analytics/PrivacyChoices.vue'))
+  : undefined
 const AccountKey =
   import.meta.env.DEV && import.meta.env.NDV_ACCOUNT_SYNC
     ? defineAsyncComponent(() => import('../account/views').then((m) => m.AccountKey))
@@ -215,6 +224,7 @@ onUnmounted(() => window.removeEventListener('keydown', key))
       <Missing v-if="unavailable(route)" />
       <RouterView v-else :key="page === 'account' ? 'account' : epoch + '-' + library.scopeKey" />
     </main>
+    <PrivacyChoices v-if="PrivacyChoices" :fixture="measurement === 'fixture'" />
     <FolderPicker />
 
     <Teleport :to="feedbackHost || 'body'" :disabled="!feedbackHost">

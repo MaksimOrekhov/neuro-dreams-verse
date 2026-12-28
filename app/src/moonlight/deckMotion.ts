@@ -1,3 +1,4 @@
+import { track } from '../analytics/events'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import emblaCarouselVue from 'embla-carousel-vue'
 import { clamp, cycle, reduce } from './art'
@@ -22,6 +23,9 @@ export function useDeckMotion() {
     watchSlides: false,
     watchDrag: () => !reduce.matches && deck.length > 1,
   })
+  const motionSource = ref('initial')
+  let frames = 0
+  let sampleStart = 0
   const running = ref(false)
   // Only an explicit Pause/Play changes the stored preference. Other stops
   // either require Play on this visit or last only as long as their cause.
@@ -84,6 +88,8 @@ export function useDeckMotion() {
   function render() {
     const engine = api.value
     if (!engine || reduce.matches) return
+    if (!frames) sampleStart = performance.now()
+    frames++
     running.value = true
     position(engine.scrollProgress() * deck.length)
   }
@@ -92,9 +98,19 @@ export function useDeckMotion() {
     if (!api.value) return
     running.value = false
     position(api.value.selectedScrollSnap())
+    const elapsed = performance.now() - sampleStart
+    if (frames > 5 && elapsed > 100 && !hidden.value)
+      track({
+        event: 'experience_sample',
+        metric: 'deck_fps',
+        value: Math.round(((frames - 1) * 1000) / elapsed),
+      })
+    frames = 0
   }
 
-  function advance(by: number) {
+  function advance(by: number, source = 'manual') {
+    motionSource.value = source
+    frames = 0
     const engine = api.value
     if (!engine) return
     interrupt()
@@ -114,7 +130,7 @@ export function useDeckMotion() {
     period.value++
     timer = window.setTimeout(() => {
       if (document.hidden || autoplay.value !== 'running') return
-      advance(1)
+      advance(1, 'auto')
       schedule()
     }, interval)
   }
@@ -247,6 +263,8 @@ export function useDeckMotion() {
         settled()
       })
       .on('pointerDown', () => {
+        motionSource.value = 'manual'
+        frames = 0
         interrupt()
         dragging.value = true
       })
@@ -301,6 +319,7 @@ export function useDeckMotion() {
     exposure.value = picked.value
   })
   return {
+    motionSource,
     fan,
     cards,
     running,

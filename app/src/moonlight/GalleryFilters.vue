@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from '../analytics/events'
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { Grid2X2, Grid3X3, SlidersHorizontal, SquareCheck, X } from '@lucide/vue'
@@ -60,6 +61,7 @@ watch(small, (mobile) => {
   if (!mobile && opened.value) close()
 })
 function pick(key: keyof Filters, value: string | string[]) {
+  track({ event: 'filter_changed', filter: key })
   emit('apply', { ...props.filter, [key]: value })
 }
 function openFilters(event: MouseEvent) {
@@ -69,7 +71,12 @@ function openFilters(event: MouseEvent) {
 }
 function apply() {
   if (JSON.stringify(draft.value) === JSON.stringify(props.filter)) close()
-  else emit('apply', draft.value, true)
+  else {
+    for (const key of Object.keys(draft.value) as (keyof Filters)[])
+      if (JSON.stringify(props.filter[key]) !== JSON.stringify(draft.value[key]))
+        track({ event: 'filter_changed', filter: key })
+    emit('apply', draft.value, true)
+  }
 }
 </script>
 

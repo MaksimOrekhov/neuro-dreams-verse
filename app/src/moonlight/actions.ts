@@ -1,3 +1,4 @@
+import { track, transferEvent } from '../analytics/events'
 import type { Router } from 'vue-router'
 import { originalFile, saveFile } from '../export'
 import { canonical, collectionPath, wallpaperPath } from '../publicLinks'
@@ -34,6 +35,7 @@ export async function copyLink(path?: string) {
   const url = publicURL(path)
   try {
     await navigator.clipboard.writeText(url)
+    track({ event: 'link_copied' })
     announce('Link copied')
   } catch {
     if (page === router.currentRoute.value.path) manualLink.value = url
@@ -44,6 +46,7 @@ export async function share(title: string, path?: string) {
   if (navigator.share) {
     try {
       await navigator.share({ title, url: publicURL(path) })
+      track({ event: 'link_shared' })
       return
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
@@ -63,15 +66,19 @@ export async function downloadOriginal(w: Work) {
   const task = new AbortController()
   controller = task
   transfer.value = w.title
+  const finish = transferEvent(w.id, 'WebP')
   try {
     const blob = await originalFile(w.variants.download, task.signal)
     if (task.signal.aborted) return
     saveFile(blob, w.name + '.webp')
+    finish('download_handoff')
     addDownload(w.id, 'WebP', w)
     if (!undo.value) announce('Original WebP requested')
   } catch {
+    finish(task.signal.aborted ? 'download_cancelled' : 'download_failed')
     if (!task.signal.aborted) failed.value = w
   } finally {
+    if (task.signal.aborted) finish('download_cancelled')
     if (controller === task) {
       transfer.value = ''
       controller = undefined

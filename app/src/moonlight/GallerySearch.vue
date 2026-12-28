@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from '../analytics/events'
 import { Search, X } from '@lucide/vue'
 import { ref } from 'vue'
 
@@ -31,6 +32,7 @@ function clear() {
       :placeholder="label"
       :aria-label="label"
       enterkeyhint="search"
+      @change="value.trim() && track({ event: 'search_used' })"
       @keydown.enter="input?.blur()"
       @keydown.esc.stop.prevent="escape"
     />
