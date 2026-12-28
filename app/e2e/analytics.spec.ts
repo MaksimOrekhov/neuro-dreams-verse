@@ -1,0 +1,92 @@
+import { test, expect } from '@playwright/test'
+test('consent, bounded event payloads, download and withdrawal @critical', async ({ page }) => {
+  const events: { event: string; properties: Record<string, unknown> }[] = []
+  const leaks: string[] = []
+  await page.route('**/__measurement', (route) => {
+    const request = route.request()
+    if (request.headers().referer) leaks.push('referrer')
+    events.push(request.postDataJSON())
+    return route.fulfill({ status: 200, body: 'ok' })
+  })
+  await page.route('https://*.posthog.com/**', (r) => {
+    leaks.push('network')
+    return r.abort()
+  })
+  await page.goto('./?measurement=test&utm_source=x&utm_campaign=private-value#/home')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Decline').click()
+  await page.reload()
+  await expect(button('Privacy & analytics')).toBeVisible()
+  await expect(button('Allow')).toHaveCount(0)
+  expect(events).toHaveLength(0)
+  await button('Privacy & analytics').click()
+  await button('Allow').click()
+  const count = (name: string) => events.filter((e) => e.event === 'ndv_' + name).length
+  await expect.poll(() => count('page_view')).toBe(1)
+  await page.locator('.dock a[href="#/gallery"]').click()
+  const search = page.locator('input[data-act=search]').first()
+  await search.fill('private-value')
+  await search.press('Enter')
+  await search.fill('')
+  await expect.poll(() => count('page_view')).toBe(2)
+  await page.locator('article[data-work] [id^=preview-]').first().click()
+  await expect.poll(() => count('preview_view')).toBe(1)
+  await page.locator('[data-act=jpg]').first().click()
+  await expect.poll(() => count('download_handoff')).toBe(1)
+  expect(count('download_requested')).toBe(1)
+  expect(count('visit')).toBe(1)
+  expect(events.every((e) => e.properties.source === 'x')).toBeTruthy()
+  expect(JSON.stringify(events)).not.toContain('private-value')
+  expect(leaks).toEqual([])
+  await button('Privacy & analytics').click()
+  await button('Exclude this browser').click()
+  const before = events.length
+  await page.reload()
+  await expect(button('Privacy & analytics')).toBeVisible()
+  await button('Privacy & analytics').click()
+  await expect(page.getByText('Browser excluded.')).toBeVisible()
+  expect(events).toHaveLength(before)
+})
+
+test('one session across tabs, withdrawal works with blocked ingestion @critical', async ({
+  page,
+  context,
+}) => {
+  const sent: string[] = []
+  await context.route('**/__measurement', (r) => {
+    sent.push(r.request().postDataJSON().event)
+    return r.abort()
+  })
+  await page.goto('./?measurement=test#/home')
+  await page.getByRole('button', { name: 'Allow', exact: true }).click()
+  await expect.poll(() => sent.includes('ndv_page_view')).toBeTruthy()
+  const second = await context.newPage()
+  await second.goto('./?measurement=test#/gallery')
+  await expect.poll(() => sent.filter((x) => x === 'ndv_page_view').length).toBe(2)
+  expect(sent.filter((x) => x === 'ndv_visit')).toHaveLength(1)
+  const settings = { name: 'Privacy & analytics', exact: true }
+  await second.getByRole('button', settings).click()
+  await second.getByRole('button', { name: 'Decline', exact: true }).click()
+  await page.bringToFront()
+  await page.getByRole('button', settings).click()
+  await expect(page.getByText('Optional analytics off.')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  await page.locator('.dock a[href="#/gallery"]').click()
+  await expect(page.locator('article[data-work]').first()).toBeVisible()
+  expect(sent.filter((x) => x === 'ndv_page_view')).toHaveLength(2)
+})
+test('browser privacy preference prevents consent and tracking', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }),
+  )
+  let requests = 0
+  await page.route('**/__measurement', (r) => {
+    requests++
+    return r.abort()
+  })
+  await page.goto('./?measurement=test#/gallery')
+  await page.getByRole('button', { name: 'Privacy & analytics' }).click()
+  await expect(page.getByText('Analytics off by browser preference.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0)
+  expect(requests).toBe(0)
+})

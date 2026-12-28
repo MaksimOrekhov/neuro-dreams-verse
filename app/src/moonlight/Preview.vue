@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from '../analytics/events'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Link2, Share } from '@lucide/vue'
@@ -33,6 +34,7 @@ const index = computed(() => sequence.value.indexOf(props.work.id))
 const phone = ref<InstanceType<typeof PreviewPhone>>()
 const ready = ref(false)
 const mode = ref<Screen>('Lock')
+watch(mode, (value) => track({ event: 'mode_selected', mode: value }))
 const device = useDevice(() => props.work)
 const ratio = computed(() => device.selected.ratio)
 const frame = ref(initialFrame(props.work, ratio.value))
@@ -55,6 +57,7 @@ function reset() {
   clock.value = icons.value = undefined
 }
 function edit(next: Frame) {
+  track({ event: next.zoom !== frame.value.zoom ? 'zoom_changed' : 'crop_changed' })
   edited = true
   frame.value = next
 }

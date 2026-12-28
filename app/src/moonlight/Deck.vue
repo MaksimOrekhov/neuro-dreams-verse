@@ -18,6 +18,7 @@ const accents = computed(() => {
 })
 const selected = computed(() => deck[picked.value])
 const {
+  motionSource,
   fan,
   cards,
   running,
@@ -50,6 +51,7 @@ function choose(event: MouseEvent, slot: number) {
   <section
     v-if="selected"
     class="deck"
+    :data-motion-source="motionSource"
     :data-slide="picked + 1"
     :data-autoplay="autoplay"
     :data-interval="interval"

@@ -1,3 +1,4 @@
+import { track, transferEvent } from '../analytics/events'
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import type { Work } from './catalog'
 import { picture as fitPicture, type Frame, type Picture } from './crop'
@@ -35,6 +36,7 @@ export function usePreviewJpeg(work: () => Work, picture: Ref<Picture | Frame>) 
         return
       }
       await navigator.share(data)
+      track({ event: 'jpg_shared' })
       if (prepared === file) prepared = undefined
     } catch (error) {
       if (file !== prepared) return
@@ -49,6 +51,7 @@ export function usePreviewJpeg(work: () => Work, picture: Ref<Picture | Frame>) 
   async function exportJpeg(share = false) {
     if (task || sharing.value) return
     const item = work()
+    const finish = share ? undefined : transferEvent(item.id, 'JPG')
     const source = picture.value
     const snapshot = 'output' in source ? source : fitPicture(source)
     if (!prepared) {
@@ -62,9 +65,10 @@ export function usePreviewJpeg(work: () => Work, picture: Ref<Picture | Frame>) 
           job.signal,
           snapshot.output,
         )
-        if (job !== task || item.id !== work().id) return
+        if (job !== task || item.id !== work().id) return finish?.('download_cancelled')
         prepared = new File([blob], item.name + '.jpg', { type: blob.type })
       } catch {
+        finish?.(task === job ? 'download_failed' : 'download_cancelled')
         if (task === job) announce('Could not create the JPG. Try again or download the original.')
         return
       } finally {
@@ -77,8 +81,10 @@ export function usePreviewJpeg(work: () => Work, picture: Ref<Picture | Frame>) 
     if (share) return send(prepared)
     try {
       saveFile(prepared, prepared.name)
+      finish?.('download_handoff')
       addDownload(item.id, 'JPG', snapshot.output)
     } catch {
+      finish?.('download_failed')
       announce('Could not save the JPG. Please try again.')
     } finally {
       cancel()

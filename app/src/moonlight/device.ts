@@ -1,3 +1,4 @@
+import { track } from '../analytics/events'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { read, write } from './library'
 import type { MoonOption } from './moonOptions'
@@ -155,6 +156,7 @@ export function useDevice(work: () => Dimensions) {
   function choose(value: string, size?: Dimensions) {
     if (size && validSize(size)) custom.value = size
     if (!options.value.some((o) => o.value === value)) return
+    track({ event: 'profile_selected', profile: value })
     id.value = value
     if (models.value.some((o) => o.value === value))
       recent.value = [value, ...recent.value.filter((previous) => previous !== value)].slice(0, 3)

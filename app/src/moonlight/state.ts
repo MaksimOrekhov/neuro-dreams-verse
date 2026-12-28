@@ -1,3 +1,4 @@
+import { track } from '../analytics/events'
 import { ref, shallowRef, computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { Work } from './catalog'
@@ -72,7 +73,10 @@ watch(
 )
 
 export function save(id: number) {
+  const before = library.saved.includes(id)
   library.toggle(id)
+  if (before !== library.saved.includes(id))
+    track({ event: before ? 'artwork_removed' : 'artwork_saved', id })
 }
 export function addSaved(ids: number[]) {
   const fresh = [...new Set(ids)].filter((id) => known.has(id) && !library.saved.includes(id))
@@ -88,7 +92,10 @@ export function addSaved(ids: number[]) {
   return ok
 }
 export function saveSeries(id: string) {
+  const before = savedSeries.value.includes(id)
   library.bookmark(id)
+  if (before !== savedSeries.value.includes(id))
+    track({ event: before ? 'collection_removed' : 'collection_saved', release: id })
 }
 export function addDownload(
   id: number,
@@ -107,6 +114,7 @@ export function openFolders(ids: number[], source = '', onSuccess?: () => void) 
   pickFolders.value = [...new Set(ids)]
 }
 export function closeFolders(success = false) {
+  if (success) track({ event: 'folder_used' })
   if (success) filed?.()
   filed = undefined
   pickFolders.value = []
