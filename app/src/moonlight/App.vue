@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { creatorLinksEnabled } from './creatorLinksFlag'
 import CreatorLinks from './CreatorLinks.vue'
 import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -226,7 +227,7 @@ onUnmounted(() => window.removeEventListener('keydown', key))
       <RouterView v-else :key="page === 'account' ? 'account' : epoch + '-' + library.scopeKey" />
     </main>
     <CreatorLinks
-      v-if="['work', 'collection', 'collections', 'gallery'].includes(page)"
+      v-if="creatorLinksEnabled && ['work', 'collection', 'collections', 'gallery'].includes(page)"
       class="wrap"
     />
     <PrivacyChoices v-if="PrivacyChoices" :fixture="measurement === 'fixture'" />

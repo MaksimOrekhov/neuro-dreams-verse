@@ -91,6 +91,22 @@ test('browser privacy preference prevents consent and tracking', async ({ page }
   expect(requests).toBe(0)
 })
 
+test('creator links are hidden by default even after analytics consent @critical', async ({
+  page,
+}) => {
+  await page.route('**/__measurement', (route) => route.fulfill({ body: 'ok' }))
+  await page.goto('./?measurement=test#/home')
+  await page.getByRole('button', { name: 'Allow', exact: true }).click()
+  const links = page.locator(
+    '.creator-links, a[href*="x.com/NeuroDreamsMG"], a[href*="patreon.com"]',
+  )
+  await expect(page.locator('.further')).toBeVisible()
+  await expect(links).toHaveCount(0)
+  await page.locator('.dock a[href="#/gallery"]').click()
+  await expect(page.locator('input[data-act=search]').first()).toBeVisible()
+  await expect(links).toHaveCount(0)
+})
+
 test('creator links are available without consent and respect opt-in @critical', async ({
   page,
   context,
@@ -103,7 +119,7 @@ test('creator links are available without consent and respect opt-in @critical',
   await context.route(/^https:\/\/(x\.com|www\.patreon\.com)\//, (r) =>
     r.fulfill({ contentType: 'text/html', body: 'Profile' }),
   )
-  await page.goto('./?measurement=test#/home')
+  await page.goto('./?measurement=test&creatorLinks=true#/home')
   const group = page.getByRole('region', { name: 'More from NeuroDreams' })
   const profiles = [
     ['Follow on X', 'https://x.com/NeuroDreamsMG', 'ndv_outbound_x'],
