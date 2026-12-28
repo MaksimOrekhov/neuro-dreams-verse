@@ -104,7 +104,6 @@ onUnmounted(() => {
 <template>
   <footer class="privacy" :class="{ inline: router.currentRoute.value.name !== 'home' }">
     <button class="plain" @click="dialog?.showModal()">Privacy &amp; analytics</button>
-    <a href="https://x.com/NeuroDreamsMG" rel="noreferrer" target="_blank">NeuroDreams on X ↗</a>
     <aside v-if="ready && !choice && !failed && !blocked" aria-label="Optional analytics">
       <p>
         Help improve the gallery? With your permission, PostHog EU measures visits, clicks and

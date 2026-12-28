@@ -15,6 +15,10 @@ function click(e: MouseEvent) {
     track({ event: 'outbound_x' })
     return
   }
+  if (button instanceof HTMLAnchorElement && button.hostname === 'www.patreon.com') {
+    track({ event: 'outbound_patreon' })
+    return
+  }
   const tile = button.closest<HTMLElement>('[data-work],[data-card]')
   const id = Number(tile?.dataset.work || tile?.dataset.card || button.dataset.save)
   const action = button.dataset.act
