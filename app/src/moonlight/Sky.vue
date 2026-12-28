@@ -53,7 +53,7 @@ const grain = Array.from({ length: 44 }, (_, i) => ({
     </Transition>
     <div class="shade"></div>
     <svg v-if="hero" class="dust" viewBox="0 0 1000 670" preserveAspectRatio="xMidYMid slice">
-      <g fill="currentColor">
+      <g v-once fill="currentColor">
         <circle v-for="(g, i) in grain" :key="i" :cx="g.x" :cy="g.y" :r="g.r" :opacity="g.o" />
       </g>
       <g fill="none" stroke="currentColor" stroke-width=".5">
@@ -86,6 +86,10 @@ const grain = Array.from({ length: 44 }, (_, i) => ({
 }
 .exposure {
   background: var(--night);
+}
+/* Keep gradients and the tinted photograph together during cross-fades. */
+.hero .exposure {
+  will-change: opacity;
 }
 .sky img {
   object-fit: cover;

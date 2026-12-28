@@ -115,7 +115,7 @@ function choose(event: MouseEvent, slot: number) {
       >
         <span :style="{ width: digits * 0.75 + 'em' }">{{ pad(picked + 1) + ' ' }}</span>
         <span class="meter" aria-hidden="true">
-          <span v-if="n <= 13" class="ticks">
+          <span v-if="n <= 13" v-memo="[picked]" class="ticks">
             <i v-for="i in n" :key="i" :class="{ on: i === picked + 1 }"></i>
           </span>
           <span v-else class="track">
@@ -235,7 +235,10 @@ function choose(event: MouseEvent, slot: number) {
 .running .seat {
   will-change: transform;
 }
-.running .plate :deep(svg) {
+.running .seat :deep(.veil) {
+  will-change: opacity;
+}
+.running .seat :deep(svg) {
   filter: none;
 }
 /* The gesture itself interpolates these colors. A second easing curve would
@@ -253,7 +256,7 @@ function choose(event: MouseEvent, slot: number) {
     transform: translateY(-2%) scale(1.015);
   }
   .deck:not(.running) .seat:hover :deep(.veil) {
-    opacity: calc(0.5 * var(--veil));
+    --veil-strength: 0.5;
   }
   .deck:not(.running) .seat:active .plate {
     transform: scale(0.978);

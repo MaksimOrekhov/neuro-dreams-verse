@@ -10,6 +10,7 @@ defineProps<{ work: Work; active: boolean; far?: boolean; veil?: number }>()
 <template>
   <span class="plate" :style="[paint(work.id), { '--edge': active ? 1 : 0 }]">
     <img
+      v-memo="[work, far, active]"
       v-bind="events"
       :src="work.src"
       :srcset="
@@ -30,8 +31,8 @@ defineProps<{ work: Work; active: boolean; far?: boolean; veil?: number }>()
       :data-shared="active ? work.slug : undefined"
       draggable="false"
     />
-    <span class="veil" :style="{ '--veil': veil || 0 }"></span>
-    <svg aria-hidden="true" viewBox="0 0 320 480" fill="none" stroke="currentColor">
+    <span class="veil" :style="{ opacity: `calc(${veil || 0} * var(--veil-strength, 1))` }"></span>
+    <svg v-once aria-hidden="true" viewBox="0 0 320 480" fill="none" stroke="currentColor">
       <g v-for="i in [0, 1]" :key="i" :transform="i ? 'translate(320 480) rotate(180)' : ''">
         <path d="M8 104V35Q31 31 35 8H137M183 8H261Q312 8 312 59V135M235 8Q303 8 312 79" />
         <path d="M8 27Q25 23 27 8H15Q8 8 8 15ZM8 69Q12 10 69 8" />
@@ -89,7 +90,6 @@ img {
 }
 .veil {
   background: linear-gradient(180deg, var(--night), var(--base) 93%);
-  opacity: var(--veil);
 }
 .plate::after {
   content: '';

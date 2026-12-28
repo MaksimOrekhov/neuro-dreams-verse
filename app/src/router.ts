@@ -6,7 +6,7 @@ import {
   type RouteLocationNormalized,
 } from 'vue-router'
 import { nextTick, ref } from 'vue'
-import { works, collections, deck, artOrder, byId } from './moonlight/catalog'
+import { works, collections, deck, refreshDeck, artOrder, byId } from './moonlight/catalog'
 import { choices, sourceOrder, filterLibrary, readFilters } from './moonlight/browse'
 import { libraryIds, known } from './moonlight/library'
 import { bindRouter, cancelOriginal } from './moonlight/actions'
@@ -196,6 +196,7 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
   router.afterEach((to, from, failure) => {
     if (failure) return
     if (from.path !== to.path) cancelOriginal()
+    if (to.name === 'home' && from.name !== 'home') refreshDeck()
     if (linked?.parent === to.fullPath) {
       const { parent, slug } = linked
       linked = undefined
@@ -217,7 +218,10 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
       visit(w.id)
       if (!artOrder.value.includes(w.id)) artOrder.value = works.map((x) => x.id)
       history.replace(to.fullPath, { moonOrder: [...artOrder.value] })
-      if (artOrder.value.length === deck.length && artOrder.value[0] === deck[0].id) {
+      if (
+        artOrder.value.length === deck.length &&
+        deck.every((work, i) => work.id === artOrder.value[i])
+      ) {
         const i = deck.indexOf(w)
         if (i >= 0) picked.value = exposure.value = i
       }

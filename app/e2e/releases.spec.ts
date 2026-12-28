@@ -133,3 +133,77 @@ test('published covers and preview at narrow and wide sizes @critical', async ({
     await expect(dialog).toHaveCount(0)
   }
 })
+
+for (const width of [390, 1440])
+  test('daily deck wraps independently of Gallery at ' + width, async ({ page }) => {
+    test.skip(live.works.length < 2, 'Requires at least two public works')
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('./#/home')
+    const deck = page.locator('.deck')
+    const size = Math.min(live.works.length, 12)
+    await expect(deck.locator('.position')).toHaveAttribute(
+      'aria-description',
+      'Slide 1 of ' + size,
+    )
+    const ids = new Set<number>()
+    for (let i = 0; i < size; i++) {
+      await expect(deck).toHaveAttribute('data-slide', String(i + 1))
+      expect(await deck.locator('.seat').count()).toBeLessThanOrEqual(7)
+      ids.add(Number(await deck.locator('[data-current=true]').getAttribute('data-card')))
+      await deck.locator('[data-act=next]').click()
+    }
+    expect(ids.size).toBe(size)
+    await expect(deck).toHaveAttribute('data-slide', '1')
+    await deck.locator('[data-act=prev]').focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(deck).toHaveAttribute('data-slide', String(size))
+    await deck.locator('#deck-preview').click()
+    await page.locator('.editor [data-act=next]').click()
+    await expect(page.locator('.editor h1')).toHaveText(
+      live.works.find((w) => w.id === [...ids][0])!.title,
+    )
+    await page.locator('.editor [data-act=back]').click()
+    await expect(deck).toHaveAttribute('data-slide', '1')
+    const fan = deck.locator('[data-deck]')
+    const pointer = { pointerId: 7, isPrimary: true, pointerType: 'touch', clientY: 150, button: 0 }
+    await fan.dispatchEvent('pointerdown', { ...pointer, clientX: 270 })
+    await fan.dispatchEvent('pointermove', { ...pointer, clientX: 70 })
+    await fan.dispatchEvent('pointerup', { ...pointer, clientX: 70 })
+    await expect(deck).toHaveAttribute('data-slide', '2')
+    const outside = live.works.find((w) => !ids.has(w.id))
+    if (outside) {
+      await page.goto('./#/wallpapers')
+      await page.locator('#preview-' + outside.id).click()
+      await expect(page.locator('.editor h1')).toHaveText(outside.title)
+    }
+  })
+
+test('UTC midnight waits for re-entry and leaves the current deck stable', async ({ page }) => {
+  test.skip(live.works.length <= 12, 'Rotation requires a spare work')
+  const before = new Date('2026-12-28T23:59:59Z')
+  await page.clock.setFixedTime(before)
+  await page.goto('./#/home')
+  const deck = page.locator('.deck')
+  async function cycle() {
+    await expect(deck).toHaveAttribute('data-slide', '1')
+    return deck.evaluate(async (root) => {
+      const ids = []
+      const next = root.querySelector<HTMLButtonElement>('[data-act=next]')!
+      for (let i = 0; i < 12; i++) {
+        ids.push(root.querySelector<HTMLElement>('[data-current=true]')!.dataset.card)
+        next.click()
+        await Promise.resolve()
+      }
+      return ids
+    })
+  }
+  const first = await cycle()
+  await page.reload()
+  expect(await cycle()).toEqual(first)
+  await page.clock.setFixedTime(new Date('2026-12-29T00:00:01Z'))
+  expect(await cycle()).toEqual(first)
+  await page.goto('./#/gallery')
+  await expect(page.locator('.deck')).toHaveCount(0)
+  await page.goto('./#/home')
+  expect(new Set(await cycle())).not.toEqual(new Set(first))
+})

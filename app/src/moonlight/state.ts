@@ -50,8 +50,13 @@ watch(
           ? 'Saved to your library'
           : 'Removed from Saved',
       () => {
-        library.undo()
-        announce(library.viewer?.sync ? 'Undo requested' : 'Undo applied')
+        const messages = {
+          applied: 'Undo applied',
+          partial: 'Undo partially applied. Newer changes kept.',
+          skipped: 'Undo skipped. Newer changes kept.',
+          requested: 'Undo requested',
+        }
+        announce(messages[library.undo()])
       },
     )
   },

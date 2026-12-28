@@ -33,6 +33,14 @@ for (const operation of ['unfile', 'delete']) {
       await save.click()
       await expect(save).toHaveAttribute('aria-pressed', 'true')
       await undo.click()
+      await expect(
+        page.getByText(
+          operation === 'delete'
+            ? 'Undo partially applied. Newer changes kept.'
+            : 'Undo skipped. Newer changes kept.',
+          { exact: true },
+        ),
+      ).toBeVisible()
       for (const tab of [page, other]) {
         await tab.reload()
         await expect(tab.locator('h1')).toBeVisible()
@@ -48,6 +56,40 @@ for (const operation of ['unfile', 'delete']) {
     },
   )
 }
+
+test('Undo reports a dependent save in another tab and a normal save @critical', async ({
+  page,
+  context,
+}) => {
+  await page.goto('./#/wallpapers')
+  await heart(page).click()
+  await button(page, 'Undo').click()
+  await expect(page.getByText('Undo applied', { exact: true })).toBeVisible()
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'false')
+  const other = await context.newPage()
+  await other.goto('./#/wallpapers')
+  await other.locator('[data-save="1"]').first().click()
+  await expect(page.locator('[data-save="1"]').first()).toHaveAttribute('aria-pressed', 'true')
+  await heart(page).click()
+  await expect(heart(other)).toHaveAttribute('aria-pressed', 'true')
+  await other.goto('./#/favorites')
+  await button(other, 'Select').click()
+  await button(other, 'Select Moonveil').click()
+  await button(other, 'Add to folder').click()
+  await other.getByRole('dialog').getByRole('textbox').fill('Portraits')
+  await button(other, 'Save artwork').click()
+  await expect(other.locator('.pick')).toHaveCount(0)
+  await button(page, 'Undo').click()
+  await expect(page.getByText('Undo skipped. Newer changes kept.', { exact: true })).toBeVisible()
+  for (const tab of [page, other]) {
+    await tab.reload()
+    await expect(tab.locator('h1')).toBeVisible()
+    expect(await tab.evaluate(() => JSON.parse(localStorage['ndv.saved']))).toEqual([1, 0])
+    expect(await tab.evaluate(() => JSON.parse(localStorage['ndv.folders']))).toMatchObject([
+      { name: 'Portraits', ids: [0] },
+    ])
+  }
+})
 
 test('re-saving the same favorite in another tab invalidates Undo', async ({ page, context }) => {
   const other = await context.newPage()

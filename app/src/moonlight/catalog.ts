@@ -1,3 +1,4 @@
+import { selectDeck } from './deckSelection'
 import { shallowReactive, shallowRef, watch } from 'vue'
 import { snapshot } from '../snapshot'
 import type { Wallpaper } from '../catalog'
@@ -23,6 +24,21 @@ export const byId = (id: number) => index.get(id) ?? works[0]
 export const series = (w: Work) =>
   collections.find((c) => c.members.includes(w.id)) ?? collections[0]
 
+let selectedDay: number | undefined
+export function refreshDeck() {
+  const day = Math.floor(Date.now() / 86400000)
+  if (day === selectedDay) return
+  const { homeOrder, featured } = snapshot.value
+  const ids = selectDeck(
+    homeOrder.map((w) => w.id),
+    collections,
+    featured.map((w) => w.id),
+    day,
+  )
+  deck.splice(0, deck.length, ...ids.map((id) => index.get(id)!))
+  selectedDay = day
+}
+
 watch(
   snapshot,
   (current) => {
@@ -45,7 +61,8 @@ watch(
       (a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.number - a.number,
     )
     collections.splice(0, collections.length, ...newest)
-    deck.splice(0, deck.length, ...current.homeOrder.map((w) => index.get(w.id)!))
+    selectedDay = undefined
+    refreshDeck()
     artOrder.value = artOrder.value.filter((id) => index.has(id))
   },
   { immediate: true, flush: 'sync' },
