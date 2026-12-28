@@ -103,3 +103,14 @@ test('deck starts every five seconds, suspends outside the viewport and remember
   await page.clock.runFor(6000)
   await expect(deck).toHaveAttribute('data-slide', '1')
 })
+
+test('hover halves the shading of a side card at rest', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('./#/home')
+  await page.getByTitle('Pause slideshow').click()
+  const seat = page.locator('.seat[data-current=true] + .seat')
+  const opacity = () => seat.locator('.veil').evaluate((el) => Number(getComputedStyle(el).opacity))
+  await expect.poll(opacity).toBeCloseTo(0.22, 2)
+  await seat.hover()
+  await expect.poll(opacity).toBeCloseTo(0.11, 2)
+})

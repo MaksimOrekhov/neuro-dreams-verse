@@ -31,7 +31,7 @@ defineProps<{ work: Work; active: boolean; far?: boolean; veil?: number }>()
       :data-shared="active ? work.slug : undefined"
       draggable="false"
     />
-    <span class="veil" :style="{ opacity: veil || 0 }"></span>
+    <span class="veil" :style="{ opacity: `calc(${veil || 0} * var(--veil-strength, 1))` }"></span>
     <svg v-once aria-hidden="true" viewBox="0 0 320 480" fill="none" stroke="currentColor">
       <g v-for="i in [0, 1]" :key="i" :transform="i ? 'translate(320 480) rotate(180)' : ''">
         <path d="M8 104V35Q31 31 35 8H137M183 8H261Q312 8 312 59V135M235 8Q303 8 312 79" />
