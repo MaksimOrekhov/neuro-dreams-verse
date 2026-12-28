@@ -7,7 +7,7 @@ import {
   type RouterHistory,
 } from 'vue-router'
 import LandingPage from './pages/LandingPage.vue'
-import { publicCatalog } from './content/publicCatalog'
+import { catalogChannels } from './content/channels'
 import type { Edition } from './content/live'
 import entries from './content/published.json'
 import { publication, prepare } from './snapshot'
@@ -71,7 +71,7 @@ function currentView(state: HistoryState, entry: string) {
 }
 
 export function createPages(editions: Edition[] = entries as Edition[]) {
-  const catalog = prepare(publicCatalog(editions), 'static')
+  const catalog = prepare(catalogChannels(editions).mobile, 'static')
   publication.value = catalog
   const volumes = new Map(catalog.releases.map((v) => [collectionPath(v.slug), v]))
   const items = new Map(catalog.artworks.map((w) => [wallpaperPath(w.slug), w]))

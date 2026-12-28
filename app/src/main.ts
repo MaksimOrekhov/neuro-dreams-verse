@@ -9,7 +9,7 @@ import { pinia } from './moonlight/library'
 import { installMotion } from './moonlight/motion'
 import editions from './content/published.json'
 import type { Edition } from './content/live'
-import { publicCatalog } from './content/publicCatalog'
+import { catalogChannels } from './content/channels'
 
 import { useLibraryStore } from './stores/library'
 import {
@@ -100,7 +100,7 @@ async function boot() {
       window.removeEventListener('online', refresh)
     })
   } else if (import.meta.env.MODE !== 'regression') {
-    publication.value = prepare(publicCatalog(editions as Edition[]), 'static')
+    publication.value = prepare(catalogChannels(editions as Edition[]).mobile, 'static')
   }
   const timing = snapshot.value.timing
   app.use(pinia)
