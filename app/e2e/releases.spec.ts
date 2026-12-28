@@ -133,3 +133,40 @@ test('published covers and preview at narrow and wide sizes @critical', async ({
     await expect(dialog).toHaveCount(0)
   }
 })
+
+for (const width of [390, 1440])
+  test('daily deck wraps independently of Gallery at ' + width, async ({ page }) => {
+    test.skip(live.works.length < 2, 'Requires at least two public works')
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('./#/home')
+    const deck = page.locator('.deck')
+    const size = Math.min(live.works.length, 12)
+    await expect(deck.locator('.position')).toHaveAttribute(
+      'aria-description',
+      'Slide 1 of ' + size,
+    )
+    const ids = new Set<number>()
+    for (let i = 0; i < size; i++) {
+      await expect(deck).toHaveAttribute('data-slide', String(i + 1))
+      expect(await deck.locator('.seat').count()).toBeLessThanOrEqual(7)
+      ids.add(Number(await deck.locator('[data-current=true]').getAttribute('data-card')))
+      await deck.locator('[data-act=next]').click()
+    }
+    expect(ids.size).toBe(size)
+    await expect(deck).toHaveAttribute('data-slide', '1')
+    await deck.locator('[data-act=prev]').click()
+    await expect(deck).toHaveAttribute('data-slide', String(size))
+    await deck.locator('#deck-preview').click()
+    await page.locator('.editor [data-act=next]').click()
+    await expect(page.locator('.editor h1')).toHaveText(
+      live.works.find((w) => w.id === [...ids][0])!.title,
+    )
+    await page.locator('.editor [data-act=back]').click()
+    await expect(deck).toHaveAttribute('data-slide', '1')
+    const outside = live.works.find((w) => !ids.has(w.id))
+    if (outside) {
+      await page.goto('./#/wallpapers')
+      await page.locator('#preview-' + outside.id).click()
+      await expect(page.locator('.editor h1')).toHaveText(outside.title)
+    }
+  })

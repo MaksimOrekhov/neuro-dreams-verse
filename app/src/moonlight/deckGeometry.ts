@@ -48,7 +48,8 @@ export function deckWindow(cursor: number, opening: number) {
       opacity,
       style: {
         opacity,
-        zIndex: Math.round((4 - a) * 100),
+        // Seats cross only at whole or half turns. Avoid re-stacking on every frame.
+        zIndex: 8 - Math.floor(a * 2),
         transform: `translate3d(calc(${move}% + ${adjust * 100}% * var(--slope, 0)), ${y}%, 0) perspective(1100px) rotateZ(${angle * 10.4}deg) rotateY(${-angle * 11}deg) scale(${scale})`,
       },
       veil: Math.min(0.38, a * 0.16 + 0.06 * Math.min(a, 1)),
