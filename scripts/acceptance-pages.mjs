@@ -8,8 +8,20 @@ import { publicEditions } from "../app/src/content/publicCatalog.ts";
 import history from "../app/src/content/published.json" with { type: "json" };
 import { receipt } from "../app/scripts/receipt.ts";
 
+import { existsSync } from "node:fs";
+import { ledger, inspectTree } from "../app/scripts/studio-desktop.mjs";
+import { files } from "../app/scripts/desktop-public.mjs";
+
+const desktop = new Map();
+const catalog = "desktop/catalog.json";
+const { pinned } = ledger(process.cwd(), "HEAD");
+await inspectTree("desktop", pinned);
+if (existsSync(catalog) && process.env.NDV_DESKTOP_PREVIEW === "true") {
+  desktop.set(catalog, Buffer.from(JSON.stringify(pinned)));
+  for (const file of pinned.editions.flatMap(files)) desktop.set("desktop/" + file.path, file);
+}
 const previews = new Map();
-if (process.env.NDV_DESKTOP_PREVIEW === "true") {
+if (!desktop.size && process.env.NDV_DESKTOP_PREVIEW === "true") {
   const entries = JSON.parse(await readFile("src/moonlight/desktop/previews.json", "utf8"));
   for (const {slug, sha256} of entries) previews.set(slug, sha256);
   assert.equal(previews.size, 13);
@@ -60,6 +72,10 @@ async function scan(dir = "") {
   })) {
     const file = dir + entry.name;
     if (entry.isDirectory()) {
+      if (desktop.size && ["desktop", "desktop/media"].includes(file)) {
+        await scan(file + "/");
+        continue;
+      }
       assert.match(
         file,
         /^(assets|brand|media|social|(?:collections|wallpapers|releases)(?:\/[a-z0-9-]+)?)$/,
@@ -69,6 +85,16 @@ async function scan(dir = "") {
     }
     assert.ok(entry.isFile(), file);
     const bytes = await readFile(join("dist", file));
+    if (desktop.has(file)) {
+      const expected = desktop.get(file);
+      if (file === catalog) assert.deepEqual(bytes, expected);
+      else {
+        assert.equal(bytes.length, expected.bytes);
+        assert.equal(createHash("sha256").update(bytes).digest("hex"), expected.sha256);
+      }
+      desktop.delete(file);
+      continue;
+    }
     if (copies.delete(file)) {
       assert.ok(bytes.equals(await readFile(join("public", file))), file);
       continue;
@@ -88,7 +114,7 @@ async function scan(dir = "") {
   }
 }
 await scan();
-assert.equal(previews.size + copies.size + generated.size, 0);
+assert.equal(desktop.size + previews.size + copies.size + generated.size, 0);
 assert.deepEqual(JSON.parse(await readFile("dist/revision.json", "utf8")), {
   revision: process.env.GITHUB_SHA || "local",
   releases: publicEditions(history).map((e) => receipt(e, "public")),

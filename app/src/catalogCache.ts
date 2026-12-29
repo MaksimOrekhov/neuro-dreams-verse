@@ -41,9 +41,17 @@ export function sameRecord(a?: RecordV1, b?: RecordV1) {
 }
 
 type Write = { createOnly?: boolean; expected?: RecordV1; entry: RecordV1; signal: AbortSignal }
-export async function cache(source: string, write?: Write) {
+export function cache(source: string, write?: Write) {
+  return openCache('ndv.public', source, write)
+}
+
+export function desktopCache(source: string, write?: Write) {
+  return openCache('ndv.desktop', source, write)
+}
+
+async function openCache(name: string, source: string, write?: Write) {
   return new Promise<{ record?: RecordV1; conflict: boolean }>((resolve, reject) => {
-    const open = indexedDB.open('ndv.public', 1)
+    const open = indexedDB.open(name, 1)
     let expired = false
     let tx: IDBTransaction | undefined
     function cancel() {

@@ -48,6 +48,7 @@ function category(path) {
   // are intentionally excluded. New root directories default to Full.
   if (/^app\/(src\/(moonlight|ui|components|pages|composables)\/.*\.(vue|ts|css)|src\/(router\.ts|theme\.css)|e2e\/.*\.ts)$/.test(path))
     return "ui";
+  if (/^app\/desktop\/(catalog\.json|media\/[a-f0-9]{64}\.png)$/.test(path)) return "contract";
   if (/^docs\/.*\.md$/.test(path)) return "docs";
   if (/^server\/(drizzle\/|src\/db\/|scripts\/(backup|migration|continuity)\/)/.test(path))
     return "data";

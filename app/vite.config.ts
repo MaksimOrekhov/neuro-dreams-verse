@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { publicEditions } from './src/content/publicCatalog.ts'
@@ -21,6 +22,9 @@ let publicSite = site
 let desktopStage: string | undefined
 let desktopAvailable = false
 let desktopPreview = false
+const catalogDir = fileURLToPath(new URL('./desktop/', import.meta.url))
+const tracked = existsSync(catalogDir + 'catalog.json')
+let publicDesktop = false
 export default defineConfig({
   resolve: syncEnabled
     ? {
@@ -33,6 +37,9 @@ export default defineConfig({
     : undefined,
   base: './',
   define: {
+    ...(tracked && !process.env.NDV_DESKTOP_STAGE
+      ? { 'import.meta.env.VITE_DESKTOP_SOURCE': JSON.stringify('catalog') }
+      : {}),
     'import.meta.env.NDV_ACCOUNT_SYNC': JSON.stringify(syncEnabled),
     'import.meta.env.VITE_CATALOG_SOURCE': JSON.stringify(
       createHash('sha256')
@@ -57,8 +64,13 @@ export default defineConfig({
       apply: 'build',
       configResolved(config) {
         const enabled = config.env.VITE_DESKTOP_WALLPAPERS === 'true'
+        publicDesktop =
+          enabled && tracked && config.mode === 'production' && !process.env.NDV_DESKTOP_STAGE
         desktopPreview =
-          enabled && config.mode === 'production' && config.env.VITE_DESKTOP_SOURCE === 'preview'
+          enabled &&
+          !publicDesktop &&
+          config.mode === 'production' &&
+          config.env.VITE_DESKTOP_SOURCE === 'preview'
         desktopStage =
           enabled && config.mode !== 'regression' && !desktopPreview
             ? process.env.NDV_DESKTOP_STAGE
@@ -71,15 +83,20 @@ export default defineConfig({
       },
       async buildStart() {
         desktopAvailable = false
-        if (!desktopStage) return
+        if (!desktopStage && !publicDesktop) return
         // Mobile-only Docker and browser fixtures deliberately omit the importer.
         const moduleUrl = new URL('./scripts/desktop-static.mjs', import.meta.url)
-        const { desktopAssets } = await import(moduleUrl.href)
-        await desktopAssets(desktopStage, (fileName: string, source: Buffer | string) => {
+        const { desktopAssets, emitSnapshot } = await import(moduleUrl.href)
+        const emit = (fileName: string, source: Buffer | string) => {
           if (fileName === 'desktop/catalog.json')
             desktopAvailable = JSON.parse(String(source)).editions.length > 0
           this.emitFile({ type: 'asset', fileName, source })
-        })
+        }
+        if (publicDesktop) {
+          const reader = new URL('./scripts/desktop-public.mjs', import.meta.url)
+          const { repository } = await import(reader.href)
+          await emitSnapshot(await repository(catalogDir), emit)
+        } else await desktopAssets(desktopStage, emit)
       },
       transformIndexHtml() {
         if (desktopAvailable)

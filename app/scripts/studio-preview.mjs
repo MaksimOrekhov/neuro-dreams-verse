@@ -5,7 +5,7 @@ import { extname, join } from 'node:path'
 import { build } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { manifest } from '../src/content/manifest.ts'
-import { combine } from '../src/content/live.ts'
+import { combine, live } from '../src/content/live.ts'
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -19,13 +19,22 @@ const types = {
 }
 const guard = `<script type="module" src="./review-guard.js"></script>`
 // Serve a finite in-memory allowlist. No Vite dev server or filesystem middleware.
-export async function previewFiles({ root, entries, result }) {
-  const next = [...entries.filter((e) => e.release.id !== result.entry.release.id), result.entry]
-  const catalog = combine(manifest, next)
+export async function previewFiles({ root, entries = [], result, desktop }) {
+  const next = desktop
+    ? []
+    : [...entries.filter((e) => e.release.id !== result.entry.release.id), result.entry]
+  const catalog = desktop ? live : combine(manifest, next)
   const files = new Map()
   const bundle = await build({
     root,
     configFile: false,
+    ...(desktop && {
+      define: {
+        'import.meta.env.VITE_DESKTOP_WALLPAPERS': '"true"',
+        'import.meta.env.VITE_DESKTOP_SOURCE': '"catalog"',
+        'import.meta.env.VITE_CATALOG_MODE': '"static"',
+      },
+    }),
     publicDir: 'public',
     envFile: false,
     logLevel: 'silent',
@@ -36,6 +45,11 @@ export async function previewFiles({ root, entries, result }) {
         name: 'pending-edition',
         enforce: 'pre',
         load(id) {
+          if (desktop) {
+            if (id.endsWith('/src/moonlight/desktop/previewSet.ts'))
+              return 'export const samples=[]'
+            return
+          }
           if (id.endsWith('/src/content/published.json')) return JSON.stringify(next)
         },
       },
@@ -46,7 +60,12 @@ export async function previewFiles({ root, entries, result }) {
     const data = item.type === 'asset' ? item.source : item.code
     files.set(
       item.fileName,
-      item.fileName === 'index.html' ? String(data).replace('</head>', guard + '</head>') : data,
+      item.fileName === 'index.html'
+        ? String(data).replace(
+            '</head>',
+            (desktop ? '<meta name="ndv-desktop" content="available">' : guard) + '</head>',
+          )
+        : data,
     )
   }
   files.set(
@@ -71,9 +90,13 @@ export async function previewFiles({ root, entries, result }) {
   ])
     files.set(name, await readFile(join(root, 'public', name)))
   for (const work of catalog.works) {
-    const location = result.entry.works.includes(work) ? result.stage : join(root, 'public')
+    const location = result?.entry.works.includes(work) ? result.stage : join(root, 'public')
     for (const v of Object.values(work.variants))
       files.set(v.url.slice(2), await readFile(join(location, v.url)))
+  }
+  if (desktop) {
+    const { emitSnapshot } = await import('./desktop-static.mjs')
+    await emitSnapshot(desktop, (name, bytes) => files.set(name, bytes))
   }
   return files
 }
@@ -120,7 +143,8 @@ export async function serve(files, slug, ttl = 600000) {
   }
 }
 export async function openPreview(args) {
-  const session = await serve(await previewFiles(args), args.result.entry.release.slug)
+  const session = await serve(await previewFiles(args), args.result?.entry.release.slug)
+  if (args.desktop) session.info.release = session.info.url + '#/desktop'
   process.once('SIGTERM', session.close)
   process.once('SIGINT', session.close)
   return session.info
