@@ -24,7 +24,7 @@ async function serve(page: Page, size: number) {
     for (const file of [work.thumb, work.preview, ...Object.values(work.downloads)]) {
       const path = join('fixtures/desktop', file.path)
       file.path = 'media/' + file.sha256 + '.' + file.format
-      if (file.format === 'webp') assets.set(file.path, path)
+      assets.set(file.path, path)
     }
     return work
   })
@@ -38,7 +38,12 @@ async function serve(page: Page, size: number) {
     const file = r.request().url().split('/desktop/')[1]
     media.push(file)
     const path = assets.get(file)
-    return path ? r.fulfill({ contentType: 'image/webp', body: readFileSync(path) }) : r.abort()
+    return path
+      ? r.fulfill({
+          contentType: file.endsWith('.png') ? 'image/png' : 'image/webp',
+          body: readFileSync(path),
+        })
+      : r.abort()
   })
   return media
 }
@@ -270,4 +275,169 @@ test('Desktop swipe pauses and waits for the next preview before switching', asy
     release()
   }
   await expect(page.locator('.caption h2')).toHaveText(/ 1$/)
+})
+
+test('Desktop fitting preserves the clean file and the filtered sequence @critical', async ({
+  page,
+}) => {
+  const requests = await serve(page, 6)
+  await page.goto(direct + '?theme=Character&view=desktop-character-0')
+  const view = page.locator('.detail')
+  const resolution = view.getByLabel('Resolution')
+  await expect(resolution.locator('option')).toHaveText([
+    '2560 × 1440 · Original · PNG',
+    '1920 × 1080 · Full HD · PNG',
+    '3840 × 2160 · 4K upscaled · PNG',
+  ])
+  await view.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(view.getByRole('button', { name: 'Clean' })).toHaveAttribute('aria-pressed', 'true')
+  await view.getByRole('button', { name: 'Windows 11' }).click()
+  await expect(view.locator('.frame .folders')).toBeVisible()
+  await view.getByRole('button', { name: 'Off', exact: true }).click()
+  await expect(view.locator('.frame .folders')).toHaveCount(0)
+  await view.getByLabel('Show taskbar').uncheck()
+  await expect(view.locator('.frame .apps')).toHaveCount(0)
+  await view.getByRole('button', { name: 'macOS' }).click()
+  await view.getByLabel('Show Dock').check()
+  await expect(view.locator('.frame .folders.right')).toBeVisible()
+  await view.getByRole('button', { name: 'Left', exact: true }).click()
+  await expect(view.locator('.frame .folders.right')).toHaveCount(0)
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/view=desktop-character-2$/)
+  await expect(view.locator('.frame .mac .apps')).toBeVisible()
+  expect(requests.some((p) => p.endsWith('.png'))).toBe(false)
+  const { qhd, fullHd, uhd } = fixture.works[0].downloads
+  for (const [index, file] of [qhd, fullHd, uhd!].entries()) {
+    await resolution.selectOption({ index })
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      view.getByRole('button', { name: 'Download', exact: true }).click(),
+    ])
+    const bytes = readFileSync(await download.path())
+    expect(bytes.equals(readFileSync(join('fixtures/desktop', file.path)))).toBe(true)
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([file.width, file.height])
+  }
+  await view.getByRole('button', { name: 'Back to artwork' }).click()
+  await view.getByRole('button', { name: 'Back to Desktop' }).click()
+  await expect(page.locator('.tile')).toHaveCount(3)
+})
+
+test('Desktop viewer zoom, keyboard, swipe, focus and scroll return', async ({ page }) => {
+  await serve(page, 14)
+  await page.goto(direct)
+  const tile = page.locator('.tile').nth(8)
+  await tile.focus()
+  await page.evaluate(() => document.fonts.ready)
+  const top = await page.evaluate(() => scrollY)
+  await tile.press('Enter')
+  const view = page.locator('.detail')
+  await view.getByRole('button', { name: 'Full screen' }).click()
+  const modal = page.locator('dialog.fullscreen')
+  await modal.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(modal.getByLabel('Fit image')).toHaveText('150%')
+  await page.keyboard.press('ArrowRight')
+  await expect(modal.getByLabel('Fit image')).toHaveText('100%')
+  await page.keyboard.press('Escape')
+  await expect(modal).toBeHidden()
+  const slug = page.url()
+  await view.locator('.frame').evaluate((el) => {
+    for (const [type, clientX] of [
+      ['touchstart', 275],
+      ['touchmove', 75],
+      ['touchend', 65],
+    ] as const) {
+      const touch = new Touch({ identifier: 1, target: el, clientX, clientY: 120 })
+      el.dispatchEvent(
+        new TouchEvent(type, {
+          bubbles: true,
+          touches: type === 'touchend' ? [] : [touch],
+          changedTouches: [touch],
+        }),
+      )
+    }
+  })
+  await expect(page).not.toHaveURL(slug)
+  await page.goBack()
+  await expect(tile).toBeFocused()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(top)
+})
+
+test('Desktop unavailable original, damaged file, retry, withdrawal and missing UHD', async ({
+  page,
+}) => {
+  await serve(page, 2)
+  await page.goto(direct + '?view=desktop-scenery-1')
+  const view = page.locator('.detail')
+  await expect(view.getByLabel('Resolution').locator('option')).toHaveCount(2)
+  const original = fixture.works[1].downloads.qhd
+  const path = '**/media/' + original.sha256 + '.png'
+  const broken = readFileSync(join('fixtures/desktop', original.path))
+  broken[broken.length - 1] ^= 1
+  await page.route(path, (r) => r.fulfill({ contentType: 'image/png', body: broken }), { times: 1 })
+  await page.route(path, (r) => r.fulfill({ status: 404 }), { times: 1 })
+  const downloads: string[] = []
+  page.on('download', (d) => downloads.push(d.suggestedFilename()))
+  await view.getByRole('button', { name: 'Download' }).click()
+  const retry = view.getByRole('button', { name: 'Retry', exact: true })
+  await retry.click()
+  await expect(retry).toBeVisible()
+  expect(downloads).toEqual([])
+  await Promise.all([page.waitForEvent('download'), retry.click()])
+  await page.route('**/desktop/catalog.json', (r) =>
+    r.fulfill({ json: { schemaVersion: 1, revision: '2', editions: [] } }),
+  )
+  await view.getByRole('button', { name: 'Download' }).click()
+  await expect(page.getByText('Artwork unavailable')).toBeVisible()
+  expect(downloads).toHaveLength(1)
+  await page.reload()
+  await expect(page.getByText('Artwork unavailable')).toBeVisible()
+})
+
+test('Desktop share fallback omits filters, Saved keeps its own sequence across flag changes', async ({
+  page,
+}) => {
+  await serve(page, 4)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined })
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+  })
+  await page.goto(direct + '?theme=Character&view=desktop-character-0')
+  const view = page.locator('.detail')
+  await view.getByRole('button', { name: 'Share' }).click()
+  await expect(page.locator('dialog[open] input')).toHaveValue(
+    /#\/desktop\?view=desktop-character-0$/,
+  )
+  await page.keyboard.press('Escape')
+  await view.getByLabel('Save to favorites').click()
+  await view.getByRole('button', { name: 'Next artwork' }).click()
+  await view.getByLabel('Save to favorites').click()
+  await page.goto('./#/saved')
+  await expect(page.locator('.on-saved')).toBeVisible()
+  await expect(page.locator('.saved-wide a')).toHaveCount(0)
+  await page.goto('./?desktop=true#/saved')
+  const links = page.locator('.saved-wide a')
+  await expect(links).toHaveCount(2)
+  await links.first().click()
+  await expect(page).toHaveURL(/view=desktop-character-2$/)
+  await view.getByRole('button', { name: 'Next artwork' }).click()
+  await expect(page).toHaveURL(/view=desktop-character-0$/)
+  await view.getByLabel('Remove from Saved').click()
+  await page.locator('[data-act=undo]').click()
+  await view.getByRole('button', { name: 'Back to Saved' }).click()
+  await expect(links).toHaveCount(2)
+  await expect(links.first()).toBeFocused()
+})
+
+test('Desktop does not reuse the Hero order when the next viewer starts on a filtered card', async ({
+  page,
+}) => {
+  await serve(page, 12)
+  await page.goto(direct + '?theme=Scenery')
+  await page.getByRole('button', { name: 'View artwork' }).click()
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/view=desktop-scenery-1$/)
+  await page.getByRole('button', { name: 'Back to Desktop' }).click()
+  await page.locator('.tile').first().click()
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/view=desktop-scenery-3$/)
 })

@@ -35,6 +35,8 @@ export const samples = entries.map(
       dimensions,
       ratio: width * 9 === height * 16 ? '16:9' : '7:4',
       resolutions: [dimensions],
+      files: [],
+      aspect: width / height,
       image,
       thumbnail: image,
       lighting: illumination(color),

@@ -9,7 +9,7 @@ const regression = import.meta.env.MODE === 'regression' && location.hostname ==
 export const enabled = regression
   ? new URLSearchParams(location.search).get('desktop') === 'true'
   : import.meta.env.VITE_DESKTOP_WALLPAPERS === 'true'
-const previewMode =
+export const previewMode =
   enabled &&
   import.meta.env.MODE === 'production' &&
   import.meta.env.VITE_DESKTOP_SOURCE === 'preview'

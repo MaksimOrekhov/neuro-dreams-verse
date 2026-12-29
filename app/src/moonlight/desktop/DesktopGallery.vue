@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Grid2X2, Grid3X3, Monitor, SlidersHorizontal, X } from '@lucide/vue'
 import { desktop, previews, refreshDesktop, searchRequest, status } from './channel'
@@ -8,6 +8,7 @@ import { useSearch } from '../browseRoute'
 import { useBrowsePage } from '../browsePage'
 import { sorts } from '../browse'
 import GallerySearch from '../GallerySearch.vue'
+import DesktopViewer from './DesktopViewer.vue'
 import DesktopHero from './DesktopHero.vue'
 
 const route = useRoute()
@@ -41,6 +42,7 @@ const count = computed(
 )
 const expanded = ref(!!route.query.q || Object.keys(labels).some((key) => !!route.query[key]))
 watch(searchRequest, async () => {
+  if (viewing.value) await update({ view: undefined }, true)
   expanded.value = true
   await nextTick()
   const input = document.querySelector<HTMLInputElement>('.desktop-panel input')
@@ -90,35 +92,86 @@ function clear() {
     ratio: undefined,
   })
 }
-const preview = ref<HTMLDialogElement>()
+const viewing = computed(() => typeof route.query.view === 'string')
 const selected = computed(() => items.value.find((item) => item.slug === route.query.view))
-function open(item: Artwork) {
+// Back and Forward can reuse this component for different originating lists.
+const source = shallowRef<{ desktopSaved?: string[]; desktopHero?: boolean }>({})
+watch(
+  () => route.fullPath,
+  () => {
+    source.value = history.state ?? {}
+  },
+  { immediate: true },
+)
+const fromSaved = computed(() => Array.isArray(source.value.desktopSaved))
+const sequence = computed(() => {
+  const savedSlugs = source.value.desktopSaved
+  if (Array.isArray(savedSlugs)) {
+    const index = new Map(items.value.map((w) => [w.slug, w]))
+    return savedSlugs.flatMap((slug) => index.get(slug) ?? [])
+  }
+  if (source.value.desktopHero) return slides.value
+  return results.value.some((w) => w.slug === route.query.view) ? results.value : items.value
+})
+const position = computed(() => sequence.value.findIndex((w) => w.slug === route.query.view))
+function step(by: number) {
+  const size = sequence.value.length
+  if (size < 2) return
+  const next = sequence.value[(position.value + by + size) % size]
+  void update({ view: next.slug }, true)
+}
+let origin: HTMLElement | null = null
+let scroll = 0
+function open(item: Artwork, hero = false) {
+  origin = hero
+    ? document.querySelector('.command .primary')
+    : document.getElementById('desktop-' + item.id)
+  scroll = window.scrollY
   void router.push({
     path: route.path,
     query: { ...route.query, view: item.slug },
-    state: { fromDesktop: true },
+    state: { fromDesktop: true, desktopHero: hero },
   })
 }
 function close() {
-  if (history.state?.fromDesktop) router.back()
+  if (history.state?.fromDesktop || fromSaved.value) router.back()
   else void update({ view: undefined }, true)
 }
+watch(viewing, async (show) => {
+  await nextTick()
+  if (route.name !== 'desktop') return
+  if (!show) origin?.focus({ preventScroll: true })
+  window.scrollTo({ top: show ? 0 : scroll, behavior: 'instant' })
+})
 watch(
   selected,
-  async (art) => {
-    await nextTick()
-    if (art && !preview.value?.open) preview.value?.showModal()
-    else if (!art) preview.value?.close()
+  (work) => {
+    if (route.name === 'desktop')
+      document.title = (work?.title ?? 'Desktop') + ' · NeuroDreamsVerse'
   },
-  { immediate: true },
+  { immediate: true, flush: 'post' },
 )
 void refreshDesktop(true)
 </script>
 <template>
-  <div class="desktop-page">
+  <DesktopViewer
+    v-if="selected"
+    :work="selected"
+    :total="sequence.length"
+    :position="position"
+    :from-saved="fromSaved"
+    @step="step"
+    @close="close"
+  />
+  <div v-else-if="viewing && (status === 'ready' || status === 'empty')" class="blank">
+    <h1>Artwork unavailable</h1>
+    <p>This wallpaper is no longer in the desktop collection.</p>
+    <button class="button" @click="close">Back to {{ fromSaved ? 'Saved' : 'Desktop' }}</button>
+  </div>
+  <div v-show="!viewing || (!items.length && status !== 'empty')" class="desktop-page">
     <template v-if="items.length">
       <RouterLink class="plain return" to="/gallery"><ArrowLeft />Gallery</RouterLink>
-      <DesktopHero :slides="slides" :suspended="!!selected" @open="open" />
+      <DesktopHero :slides="slides" :suspended="viewing" @open="open($event, true)" />
       <section class="wrap catalog" aria-labelledby="desktop-title">
         <div v-if="desktop?.stale" class="inline" role="status">
           Showing a saved catalog.
@@ -200,15 +253,6 @@ void refreshDesktop(true)
           Show more
         </button>
       </section>
-      <dialog ref="preview" aria-labelledby="desktop-caption" @cancel.prevent="close">
-        <template v-if="selected">
-          <div class="spread">
-            <h2 id="desktop-caption">{{ selected.title }}</h2>
-            <button class="round" aria-label="Close preview" @click="close"><X /></button>
-          </div>
-          <img :src="selected.image" :alt="selected.alt" />
-        </template>
-      </dialog>
     </template>
     <div v-else class="blank">
       <Monitor />
@@ -361,21 +405,6 @@ small svg {
 .more {
   display: flex;
   margin: 36px auto 0;
-}
-dialog {
-  width: min(92vw, 1440px);
-  max-width: 95vw;
-}
-dialog img {
-  display: block;
-  width: 100%;
-  max-height: 70dvh;
-  object-fit: contain;
-  margin-top: 16px;
-}
-dialog h2 {
-  overflow-wrap: anywhere;
-  font-size: var(--size-card);
 }
 @media (min-width: 741px) {
   .landscapes {

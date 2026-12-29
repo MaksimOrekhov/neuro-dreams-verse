@@ -1,3 +1,12 @@
+<script lang="ts">
+import { defineAsyncComponent } from 'vue'
+import { enabled as desktopEnabled } from './desktop/channel'
+
+// Keep the resolved component for Back so the router can focus the saved card immediately.
+const DesktopSaved = desktopEnabled
+  ? defineAsyncComponent(() => import('./desktop/DesktopSaved.vue'))
+  : undefined
+</script>
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
@@ -31,6 +40,7 @@ import FolderEdit from './FolderEdit.vue'
 import HistoryList from './HistoryList.vue'
 
 defineOptions({ name: 'SavedLibrary' })
+const desktopCount = ref(0)
 const mediaEvents = useMediaEvents()
 const route = useRoute()
 const parts = [
@@ -321,6 +331,11 @@ const hasResults = computed(() =>
         <Trash2 />Remove
       </button>
     </div>
+    <DesktopSaved
+      v-if="DesktopSaved && view === 'all'"
+      :query="query"
+      @count="desktopCount = $event"
+    />
     <h2 v-if="hasResults && !folder && view !== 'series'" class="visually-hidden">
       {{ parts.find((p) => p[0] === view)?.[1] }}
     </h2>
@@ -334,7 +349,11 @@ const hasResults = computed(() =>
       </h2>
       <p>Unavailable wallpapers can reappear if republished.</p>
     </div>
-    <div v-else-if="!hasResults" class="blank empty" role="status">
+    <div
+      v-else-if="!hasResults && !(view === 'all' && desktopCount)"
+      class="blank empty"
+      role="status"
+    >
       <Folder v-if="view === 'folders' || folder" /><Heart v-else />
       <h2>{{ empty }}</h2>
       <button v-if="query" class="button" @click="searchLibrary('')">Clear search</button>
@@ -369,7 +388,7 @@ const hasResults = computed(() =>
       <HistoryList :items="items" :rows="rows" />
     </div>
     <Grid
-      v-else
+      v-else-if="items.length"
       :compact="compact"
       :items="items"
       :selection="selection"

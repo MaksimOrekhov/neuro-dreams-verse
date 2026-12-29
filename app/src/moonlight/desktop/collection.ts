@@ -1,5 +1,6 @@
 import { desktopComposition, type DesktopWork } from '../../desktopContract'
 import type { loadDesktop } from '../../desktopCatalog'
+import { downloadOptions, type Download } from './desktopFiles'
 
 type Source = NonNullable<Awaited<ReturnType<typeof loadDesktop>>>
 type DisplayWork = Pick<
@@ -13,6 +14,8 @@ export type Artwork = DisplayWork & {
   dimensions: string
   ratio: string
   resolutions: string[]
+  files: Download[]
+  aspect: number
   image: string
   thumbnail: string
   lighting: Record<string, string>
@@ -61,6 +64,8 @@ export function collection(source: Source): Artwork[] {
         dimensions: width + ' × ' + height,
         ratio: '16:9', // required by Desktop Edition v1
         resolutions: ['Full HD', 'QHD', ...(work.downloads.uhd ? ['4K'] : [])],
+        files: downloadOptions(work, source.mediaUrl),
+        aspect: width / height,
         image: source.mediaUrl(work.preview),
         thumbnail: source.mediaUrl(work.thumb),
         lighting: illumination(accent),
