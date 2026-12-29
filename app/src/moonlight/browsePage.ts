@@ -14,6 +14,7 @@ export function useBrowsePage<T extends { id: string | number }>(
   const key = computed(() => {
     const filters = { ...route.query }
     delete filters.panel
+    if (route.name === 'desktop') delete filters.view
     const list = items()
     return JSON.stringify([prefix, route.path, filters, list[0]?.id, list.length])
   })

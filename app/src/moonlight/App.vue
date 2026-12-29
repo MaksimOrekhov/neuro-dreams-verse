@@ -3,7 +3,14 @@ import { creatorLinksEnabled } from './creatorLinksFlag'
 import CreatorLinks from './CreatorLinks.vue'
 import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { House, Images, Layers3, Heart, Search, X, Copy } from '@lucide/vue'
+import {
+  available,
+  searchRequest,
+  refreshDesktop,
+  lighting as desktopLighting,
+} from './desktop/channel'
+import { useMediaQuery } from '@vueuse/core'
+import { Monitor, House, Images, Layers3, Heart, Search, X, Copy } from '@lucide/vue'
 import { works, deck, collections } from './catalog'
 import { paint } from './art'
 import {
@@ -49,6 +56,7 @@ function connection() {
   if (!offline.value) resumePage(router)
 }
 onMounted(() => {
+  if (page.value !== 'desktop') void refreshDesktop()
   window.addEventListener('online', connection)
   window.addEventListener('offline', connection)
 })
@@ -81,17 +89,28 @@ watch(
     }
   },
 )
-const menu = [
-  ['home', 'Home', House],
-  ['gallery', 'Gallery', Images],
-  ['collections', 'Collections', Layers3],
-  ['saved', 'Saved', Heart],
-] as const
+const wide = useMediaQuery('(min-width: 741px)')
+const menu = computed(
+  () =>
+    [
+      ['home', 'Home', House],
+      ['gallery', 'Gallery', Images],
+      ...(wide.value && available.value ? [['desktop', 'Desktop', Monitor] as const] : []),
+      ['collections', 'Collections', Layers3],
+      ['saved', 'Saved', Heart],
+    ] as const,
+)
 const route = useRoute(),
   router = useRouter()
 const page = computed(() => (unavailable(route) ? 'missing' : String(route.name)))
 const active = computed(() =>
-  page.value === 'collection' ? 'collections' : page.value === 'work' ? 'gallery' : page.value,
+  page.value === 'desktop' && (!wide.value || !available.value)
+    ? 'gallery'
+    : page.value === 'collection'
+      ? 'collections'
+      : page.value === 'work'
+        ? 'gallery'
+        : page.value,
 )
 const hero = computed(() => page.value === 'home')
 const lit = computed(() =>
@@ -101,7 +120,9 @@ const lit = computed(() =>
       collections.find((c) => c.slug === route.params.slug)?.cover ??
       deck[0]?.id),
 )
-const lighting = computed(() => paint(lit.value))
+const lighting = computed(() =>
+  page.value === 'desktop' ? desktopLighting.value : paint(lit.value),
+)
 const manual = ref<HTMLDialogElement>()
 const main = ref<HTMLElement>()
 const feedback = ref<HTMLElement>()
@@ -130,6 +151,10 @@ watch(manualLink, async (value) => {
   }
 })
 async function search() {
+  if (page.value === 'desktop' && available.value) {
+    searchRequest.value++
+    return
+  }
   if (page.value !== 'gallery')
     await router.push(publicDocument ? '/gallery#search' : '/gallery').catch(() => undefined)
   await nextTick()
@@ -168,11 +193,11 @@ onUnmounted(() => window.removeEventListener('keydown', key))
 </script>
 <template>
   <div class="world" :class="'on-' + page" :style="lighting">
-    <Sky v-if="deck.length" :id="lit" :hero="hero" />
+    <Sky v-if="deck.length && page !== 'desktop'" :id="lit" :hero="hero" />
     <a class="skip" href="#content" @click.prevent="main?.focus()">Skip to content</a>
     <header v-if="page !== 'preview'" class="mast">
       <RouterLink class="brand" to="/home" aria-label="NeuroDreamsVerse"><Brand /></RouterLink>
-      <nav class="dock" aria-label="Main">
+      <nav class="dock" :class="{ extended: wide && available }" aria-label="Main">
         <RouterLink
           v-for="[slug, name, icon] in menu"
           :key="slug"

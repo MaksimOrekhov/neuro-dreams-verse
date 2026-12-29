@@ -298,3 +298,15 @@ body:has(dialog[open]) .notice {
   min-height: 44px;
   text-decoration: underline;
 }
+@media (min-width: 741px) and (max-width: 880px) {
+  .mast:has(.dock.extended) {
+    gap: 8px;
+  }
+  .mast .dock.extended {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .mast:has(.dock.extended):has(.account-key) .brand > span {
+    display: none;
+  }
+}

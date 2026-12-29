@@ -19,6 +19,7 @@ const syncEnabled =
   process.env.VITE_CATALOG_MODE === 'api'
 let publicSite = site
 let desktopStage: string | undefined
+let desktopAvailable = false
 export default defineConfig({
   resolve: syncEnabled
     ? {
@@ -60,13 +61,20 @@ export default defineConfig({
             : undefined
       },
       async buildStart() {
+        desktopAvailable = false
         if (!desktopStage) return
         // Mobile-only Docker and browser fixtures deliberately omit the importer.
         const moduleUrl = new URL('./scripts/desktop-static.mjs', import.meta.url)
         const { desktopAssets } = await import(moduleUrl.href)
-        await desktopAssets(desktopStage, (fileName: string, source: Buffer | string) =>
-          this.emitFile({ type: 'asset', fileName, source }),
-        )
+        await desktopAssets(desktopStage, (fileName: string, source: Buffer | string) => {
+          if (fileName === 'desktop/catalog.json')
+            desktopAvailable = JSON.parse(String(source)).editions.length > 0
+          this.emitFile({ type: 'asset', fileName, source })
+        })
+      },
+      transformIndexHtml() {
+        if (desktopAvailable)
+          return [{ tag: 'meta', attrs: { name: 'ndv-desktop', content: 'available' } }]
       },
     },
     {

@@ -11,6 +11,7 @@ import { choices, sourceOrder, filterLibrary, readFilters } from './moonlight/br
 import { libraryIds, known } from './moonlight/library'
 import { bindRouter, cancelOriginal } from './moonlight/actions'
 import { picked, exposure, visit } from './moonlight/state'
+import { enabled as desktopEnabled, refreshDesktop } from './moonlight/desktop/channel'
 import Home from './moonlight/Home.vue'
 import Missing from './moonlight/Missing.vue'
 
@@ -71,6 +72,13 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
         component: () => import('./moonlight/Gallery.vue'),
       },
       {
+        path: '/desktop',
+        name: 'desktop',
+        component: desktopEnabled
+          ? () => import('./moonlight/desktop/DesktopGallery.vue')
+          : Missing,
+      },
+      {
         path: '/collections',
         name: 'collections',
         component: () => import('./moonlight/Collections.vue'),
@@ -104,6 +112,7 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
     ],
     async scrollBehavior(to, from, saved) {
       if (from.path === to.path && from.fullPath !== to.fullPath) return false
+      if (to.name === 'desktop' && saved && desktopEnabled) await refreshDesktop(true)
       await nextTick()
       if (router.currentRoute.value !== to) return false
       let target: HTMLElement | null = null
