@@ -198,3 +198,16 @@ dialog {
     --duration-reveal: 0s;
   }
 }
+
+/* Underlined panel navigation shared by Saved and the studio. */
+.moon-panels {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.moon-panels > * {
+  outline-offset: -3px;
+}
+.moon-panels > :is([aria-current='page'], [aria-pressed='true']) {
+  color: var(--ink);
+  box-shadow: inset 0 -2px var(--ink);
+}

@@ -14,7 +14,7 @@ function remember() {
 <template>
   <p>Download requests on this device. Your browser manages the files.</p>
   <article v-for="(row, i) in rows" :key="row.time + '-' + i">
-    <RouterLink :to="workLink(byId(row.id))" @click="remember"
+    <RouterLink :id="'request-' + row.time + '-' + i" :to="workLink(byId(row.id))" @click="remember"
       ><img :src="byId(row.id).thumb" loading="lazy" alt="" v-bind="mediaEvents" />
       <div>
         <h3>{{ byId(row.id).title }}</h3>

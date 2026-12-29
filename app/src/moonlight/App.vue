@@ -109,6 +109,7 @@ const menu = computed(
 const route = useRoute(),
   router = useRouter()
 const page = computed(() => (unavailable(route) ? 'missing' : String(route.name)))
+const immersive = computed(() => page.value === 'preview' || page.value === 'avatar')
 const active = computed(() =>
   page.value === 'desktop' && (!wide.value || !available.value)
     ? 'gallery'
@@ -187,7 +188,7 @@ function key(e: KeyboardEvent) {
     return
   if (
     e.key === '/' &&
-    page.value !== 'preview' &&
+    !immersive.value &&
     !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
   ) {
     e.preventDefault()
@@ -199,9 +200,9 @@ onUnmounted(() => window.removeEventListener('keydown', key))
 </script>
 <template>
   <div class="world" :class="'on-' + page" :style="lighting">
-    <Sky v-if="deck.length && page !== 'desktop'" :id="lit" :hero="hero" />
+    <Sky v-if="deck.length && page !== 'desktop' && page !== 'avatar'" :id="lit" :hero="hero" />
     <a class="skip" href="#content" @click.prevent="main?.focus()">Skip to content</a>
-    <header v-if="page !== 'preview'" class="mast">
+    <header v-if="!immersive" class="mast">
       <RouterLink class="brand" to="/home" aria-label="NeuroDreamsVerse"><Brand /></RouterLink>
       <nav class="dock" :class="{ extended: wide && available }" aria-label="Main">
         <RouterLink
@@ -327,3 +328,9 @@ onUnmounted(() => window.removeEventListener('keydown', key))
     </dialog>
   </div>
 </template>
+
+<style scoped>
+.world.on-avatar {
+  --dock: 0px;
+}
+</style>

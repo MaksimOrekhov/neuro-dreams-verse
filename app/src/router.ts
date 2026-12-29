@@ -12,14 +12,18 @@ import { libraryIds, known } from './moonlight/library'
 import { bindRouter, cancelOriginal } from './moonlight/actions'
 import { picked, exposure, visit } from './moonlight/state'
 import { enabled as desktopEnabled, refreshDesktop } from './moonlight/desktop/channel'
+import { avatarEnabled, avatarAvailable, consumeArtworkEntry } from './moonlight/avatarNavigation'
 import Home from './moonlight/Home.vue'
 import Missing from './moonlight/Missing.vue'
 
 const find = (slug: unknown) => works.find((w) => w.slug === slug)
 const collection = (slug: unknown) => collections.find((c) => c.slug === String(slug).toLowerCase())
 export function unavailable(to: RouteLocationNormalized) {
+  if (to.name === 'avatar' && !avatarAvailable()) return true
   if (to.name === 'collection') return !collection(to.params.slug)
-  return (to.name === 'work' || to.name === 'preview') && !find(to.params.slug)
+  return (
+    (to.name === 'work' || to.name === 'preview' || to.name === 'avatar') && !find(to.params.slug)
+  )
 }
 
 export const interrupted = ref('')
@@ -30,7 +34,14 @@ export function resumePage(router: Router) {
   location.reload()
 }
 
-export function createGalleryRouter(history: RouterHistory = createWebHashHistory()) {
+function galleryHistory() {
+  const fromArtwork = avatarEnabled && consumeArtworkEntry()
+  const history = createWebHashHistory()
+  if (fromArtwork) history.replace(history.location, { avatarSource: 'work' })
+  return history
+}
+
+export function createGalleryRouter(history: RouterHistory = galleryHistory()) {
   const focus = new Map<string, string>()
   let clicked = ''
   if (typeof document !== 'undefined') {
@@ -102,6 +113,16 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
         component: () => import('./moonlight/Preview.vue'),
         props: (r) => ({ work: find(r.params.slug) }),
       },
+      ...(avatarEnabled
+        ? [
+            {
+              path: '/avatar/:slug',
+              name: 'avatar',
+              component: () => import('./moonlight/avatar/AvatarStudio.vue'),
+              props: (r: RouteLocationNormalized) => ({ work: find(r.params.slug) }),
+            },
+          ]
+        : []),
       {
         path: '/saved',
         alias: '/favorites',
@@ -111,12 +132,20 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
       { path: '/:pathMatch(.*)*', name: 'missing', component: Missing },
     ],
     async scrollBehavior(to, from, saved) {
-      if (from.path === to.path && from.fullPath !== to.fullPath) return false
+      // Opening/closing a native dialog must preserve its trigger's focus.
+      if (
+        (to.name !== 'avatar' || from.query.preview === to.query.preview) &&
+        from.path === to.path &&
+        from.fullPath !== to.fullPath
+      )
+        return false
       if (to.name === 'desktop' && saved && desktopEnabled) await refreshDesktop(true)
       await nextTick()
       if (router.currentRoute.value !== to) return false
       let target: HTMLElement | null = null
-      const previous = focus.get(to.fullPath)
+      const stored = history.state?.avatarFocus
+      const previous =
+        focus.get(to.fullPath) || (avatarEnabled && typeof stored === 'string' && stored)
       if (saved && previous) target = document.getElementById(previous)
       if (!target && from.name && to.name === 'home' && saved)
         target = document.querySelector('[data-current=true]')
@@ -125,6 +154,7 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
         !document.querySelector('dialog[open]')
       ) {
         const node =
+          (avatarEnabled && target) ||
           (to.name === 'gallery' &&
             to.hash === '#search' &&
             document.querySelector<HTMLElement>('[data-act=search]')) ||
@@ -170,7 +200,7 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
   if (history.location) {
     const start = router.resolve(history.location)
     const art = start.query.art
-    if (typeof art === 'string' && art) {
+    if (start.name !== 'avatar' && typeof art === 'string' && art) {
       const parent = router.resolve({
         path: start.path,
         query: { ...start.query, art: undefined },
@@ -186,8 +216,22 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
   router.beforeEach((to, from) => {
     interrupted.value = ''
     const el = typeof document !== 'undefined' ? document.activeElement : null
-    if (from.path !== to.path && (clicked || (el?.id && el.id !== 'content')))
-      focus.set(from.fullPath, clicked || el!.id)
+    if (
+      (from.path !== to.path ||
+        from.name === 'avatar' ||
+        (avatarEnabled && to.query.panel === 'full')) &&
+      (clicked || (el?.id && el.id !== 'content'))
+    ) {
+      const id = clicked || el!.id
+      focus.set(from.fullPath, id)
+      if (
+        avatarEnabled &&
+        history.location === from.fullPath &&
+        (to.name === 'work' || to.name === 'avatar' || to.name === 'preview')
+      ) {
+        history.replace(from.fullPath, { avatarFocus: id })
+      }
+    }
     clicked = ''
     if (focus.size > 100) focus.delete(focus.keys().next().value!)
     const query = to.query
@@ -196,7 +240,7 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
       ['q', 'theme', 'palette', 'light', 'hair', 'sort'].some((k) => query[k])
     )
       return { path: '/gallery', query }
-    if (typeof query.art === 'string' && query.art) {
+    if (to.name !== 'avatar' && typeof query.art === 'string' && query.art) {
       const parent = router.resolve({ path: to.path, query: { ...query, art: undefined } }).fullPath
       linked = { parent, slug: query.art }
       return { path: to.path, query: { ...query, art: undefined }, replace: true, force: true }
@@ -239,7 +283,10 @@ export function createGalleryRouter(history: RouterHistory = createWebHashHistor
     const name = String(to.name)
     if (typeof document !== 'undefined')
       document.title =
-        (w?.title || c?.title || name[0].toUpperCase() + name.slice(1)) + ' · NeuroDreamsVerse'
+        (w?.title ||
+          c?.title ||
+          (name === 'avatar' ? 'Avatar Studio' : name[0].toUpperCase() + name.slice(1))) +
+        ' · NeuroDreamsVerse'
   })
   bindRouter(router)
   return router

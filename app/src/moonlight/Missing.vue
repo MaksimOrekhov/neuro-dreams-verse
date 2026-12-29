@@ -10,7 +10,7 @@ const title = computed(() =>
     ? 'Desktop wallpapers are unavailable'
     : !works.length
       ? 'The gallery is empty'
-      : route.name === 'work' || route.name === 'preview'
+      : route.name === 'work' || route.name === 'preview' || route.name === 'avatar'
         ? 'Artwork unavailable'
         : route.name === 'collection'
           ? 'Collection unavailable'
