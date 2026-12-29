@@ -1,4 +1,5 @@
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { desktopPreviews } from "./scripts/desktop-previews.mjs";
+import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { publicCatalog } from "./src/content/publicCatalog.ts";
 import history from "./src/content/published.json" with { type: "json" };
 
@@ -7,6 +8,14 @@ const site = process.env.VITE_PUBLIC_SITE;
 if (site !== "https://ndverse.net/")
   throw Error("Unexpected production origin");
 const { works, releases } = publicCatalog(history);
+const previews = process.env.VITE_CATALOG_MODE === "static" ? desktopPreviews() : null;
+for (const name of await readdir("dist/assets", { recursive: true })) {
+  if (!name.endsWith(".webp")) continue;
+  if (!previews) throw Error("Unexpected preview outside the static build");
+  const check = previews.file("assets/" + name);
+  check(await readFile("dist/assets/" + name), true);
+}
+previews?.finish();
 await mkdir("origin");
 for (const path of [
   "assets",

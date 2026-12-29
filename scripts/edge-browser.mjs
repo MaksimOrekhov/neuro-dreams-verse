@@ -93,6 +93,18 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
             await page.reload();
             await heading.waitFor();
           }
+          log("Desktop preview");
+          const viewer = page.getByRole("dialog", { name: /Neon Passage/i });
+          await page.goto(base + "#/desktop?view=neon-passage");
+          await viewer.waitFor();
+          await page.reload();
+          await viewer.getByText(/Preview only/).waitFor();
+          const image = viewer.locator(".frame img").first();
+          await image.evaluate((img) => img.decode());
+          assert.match(await image.getAttribute("src"), /assets\/ndv-neon-passage-[\w-]{8}\.webp$/);
+          assert.equal(await viewer.getByRole("button", { name: /Download/i }).count(), 0);
+          await viewer.getByRole("button", { name: "Back to Desktop" }).click();
+          await page.getByRole("heading", { name: "Desktop previews" }).waitFor();
           if (engine === "chromium") {
             await page
               .context()

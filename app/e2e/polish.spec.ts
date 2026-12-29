@@ -94,7 +94,7 @@ for (const [width, height] of sizes) {
 test.describe('public build', () => {
   test.use({ baseURL: 'http://127.0.0.1:4189/neuro-dreams-verse/' })
   for (const [width, height] of sizes) {
-    test('gallery ' + width + ' @critical', async ({ page, browserName }) => {
+    test('gallery ' + width + ' @critical', async ({ page }) => {
       test.setTimeout(60000)
       await page.setViewportSize({ width, height })
       await page.goto('./#/home')
@@ -165,26 +165,27 @@ test.describe('public build', () => {
         await page.goto('./#/' + path)
         await bounds(page)
       }
-      // Each legacy Preview URL creates several history entries. WebKit limits
-      // pushState and replaceState to 100 calls per tab in a ten-second window.
-      const batchSize = browserName === 'webkit' ? 10 : catalog.works.length
-      for (let start = 0; start < catalog.works.length; start += batchSize) {
-        const tab = start === 0 ? page : await page.context().newPage()
-        try {
-          if (tab !== page) await tab.setViewportSize({ width, height })
-          for (const work of catalog.works.slice(start, start + batchSize)) {
-            await tab.goto('./#/wallpapers?art=' + work.slug)
-            await expect(tab.locator('.editor h1')).toHaveText(work.title)
-            await expect(tab.locator('[data-act=jpg]')).toBeEnabled()
-            await bounds(tab)
-            await button(tab, 'Back from preview').click()
-            await expect(tab.locator('.editor')).toHaveCount(0)
-          }
-        } finally {
-          if (tab !== page) await tab.close()
-        }
-      }
     })
+
+    // Give each group its own page and deadline as the catalog grows.
+    // Ten previews also keep WebKit below its per-tab history limit.
+    const batchSize = 10
+    for (let start = 0; start < catalog.works.length; start += batchSize) {
+      const batch = catalog.works.slice(start, start + batchSize)
+      const range = start + 1 + '-' + (start + batch.length)
+      test('gallery ' + width + ' previews ' + range + ' @critical', async ({ page }) => {
+        test.setTimeout(60000)
+        await page.setViewportSize({ width, height })
+        for (const work of batch) {
+          await page.goto('./#/wallpapers?art=' + work.slug)
+          await expect(page.locator('.editor h1')).toHaveText(work.title)
+          await expect(page.locator('[data-act=jpg]')).toBeEnabled()
+          await bounds(page)
+          await button(page, 'Back from preview').click({ timeout: 7000 })
+          await expect(page.locator('.editor')).toHaveCount(0)
+        }
+      })
+    }
   }
 
   test('public pages pass axe at phone and desktop sizes @critical', async ({ page }) => {

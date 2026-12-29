@@ -26,6 +26,27 @@ flowchart LR
 - The public surface is the generated site, versioned WebP under `/releases/`, hashed resources and social cards, robots, sitemap, revision, logo and notices. No SPA fallback for missing paths. Hash fragments stay in the browser. The canonical host is fixed even when the path contains a second slash or the query contains another URL. One 308 preserves path and query for HTTP on either host and HTTPS on www. Unknown HTTP hosts get 421. Unknown TLS names fail the handshake. Host and SNI must agree.
 - There is **no** backend proxy. A future, separately reviewed allowlist is GET and HEAD only on `/api/v1/catalog`, `/api/v1/works/:slug`, `/api/v1/releases/:slug` and `/media/v1/<work>-<thumb|preview|download>-<version>-<64 lowercase hex>.webp`. Match one canonical slug segment and validate [media names](../../server/src/media/url.ts), verified storage and generation. Require rate limits, same-origin reads, cache isolation, failure and trust-boundary tests first. No wildcard API mount. Keep account, identity, library, author, publication, private review, health, debug, metrics, admin and documentation routes closed.
 
+### Desktop previews on the static origin
+
+The first static release keeps the Pages Desktop gallery at `#/desktop`. Build
+the web image with the default `VITE_CATALOG_MODE=static`. Only this branch uses
+the Pages preview flags and Vite production mode. Migration keeps origin mode.
+A tracked `app/desktop/catalog.json` stops the static build until the first
+published edition and its serving policy have been reviewed together.
+
+The build context lists the 13 reduced NDV-051B WebPs individually. The site
+export and the release archive reader check each slug and SHA-256 against the
+[preview manifest](../../app/src/moonlight/desktop/previews.json). No original
+or Desktop download endpoint is included. The only new public path format is
+`/assets/ndv-<slug>-<8-character Vite hash>.webp`. The nginx previous-assets
+fallback covers these URLs during a compatible upgrade and rollback.
+
+For acceptance, open `#/desktop?view=neon-passage` directly, reload, check
+that the WebP decodes, confirm **Preview only** and the absence of a download
+action, then return to Desktop. Check all 13 HTTPS bodies against the manifest
+before and after rollback. An unhashed preview, the source manifest,
+`/desktop/catalog.json` and `/api/v1/desktop` must return 404.
+
 ## HTTP policy
 
 Caddy terminates TLS and speaks plain HTTP to the fixed upstream `web:8080`. Treat the socket peer as the client. No CDN or trusted incoming proxy ranges. Discard client Forwarded, X-Real-IP, routing overrides and credentials. Replace X-Forwarded-For with the socket address, set X-Forwarded-Proto to HTTPS and pin both Host and X-Forwarded-Host. nginx does not interpret any forwarding header as authorization. Verify source preservation externally on both IP families before using it for abuse controls. Docker NAT or another proxy can obscure the original address. See [Caddy proxy defaults](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
@@ -51,7 +72,7 @@ HSTS is absent. After reliable issuance, renewal, rollback and recovery have bee
 | Files | Policy and checks |
 |---|---|
 | HTML, robots.txt, sitemap.xml, revision.json, logo, notices, licenses, background | no-store. Suppress mtime validators on mutable files to prevent a false 304 across equal-size, same-second releases |
-| Fingerprinted JS, CSS and WOFF2 | public, immutable for one year. nginx ETag and If-None-Match give 304 |
+| Fingerprinted JS, CSS, WOFF2 and approved Desktop preview WebP | public, immutable for one year. nginx ETag and If-None-Match give 304 |
 | Versioned WebP | immutable for one day, ETag and 304. Always increment the version for changed bytes. Preserve published files during compatible upgrades |
 | Social JPEG | content hash, immutable for one year, ETag and 304 |
 | Text negotiation | [Caddy encode](https://caddyserver.com/docs/caddyfile/directives/encode) chooses zstd or gzip for compressible responses. No redundant upstream compression or recompression of WebP and JPEG |
@@ -88,10 +109,17 @@ On 2026-12-26 UTC, read-only queries to `netcup.firstns.cc` and Google Public DN
 
 Authoritative servers were `netcup.firstns.cc`, `netcup.secondns.at`, `netcup.thirdns.de`, `netcup.fourthns.systems` and `netcup.fifthns.com`. Cached NXDOMAIN for www can outlive a reduced A TTL. Allow at least the observed negative lifetime for earlier negative responses. See [Netcup DNS settings](https://www.netcup.com/en/helpcenter/documentation/domain/dns-settings) and [connecting a server](https://www.netcup.com/en/helpcenter/documentation/domain/connecting-domain-server).
 
+A read-only check of the Netcup zone on 2026-12-29 found only the same apex A
+record with TTL 3600 among editable records. The proposed change still covers
+only that row and a new www CNAME. To restore this snapshot, revert the apex A
+and its TTL above and remove the newly added www alias only if it still matches
+the approved change. Use a fresh private snapshot if the zone has changed.
+Keep the independent Pages URL available throughout.
+
 ### First connection checklist after NDV-039
 
-1. **Prepare the host.** Verify Ubuntu 24.04 amd64, updates, clock sync, non-root SSH administration, recovery console, off-host backups, monitored free space and the local Docker daemon and builder. Confirm the assigned addresses and routing in the owner-controlled server panel. Check Netcup and host firewall policy including Docker forwarding. Preserve restricted SSH. Allow inbound TCP 80/443 only for the public site, plus necessary ICMP/ICMPv6. Check that 2019, 3000, 5432, 8080 and 9080 have no public listeners. Require outbound DNS, time and issuer HTTPS. Disable any other HTTP listener before binding.
-2. **Prepare the release.** Record SHA, plain web and edge image IDs, configuration, migration state, paired backup and contact for rollback. Follow [origin commissioning](production.md#first-start-on-a-clean-linux-host) with `dc` and verify the private services. Build on a separate clean Linux host if possible. Transfer reviewed images as described in NDV-040. Run the internal CA workflow on the exact candidate. Keep the Pages URL available and announce the change window.
+1. **Prepare the host.** Verify the actual amd64 host (Debian 13 on Netcup, Ubuntu 24.04 in CI), updates, clock sync, non-root SSH administration, recovery console, off-host backups, monitored free space and the local Docker daemon and builder. Confirm the assigned addresses and routing in the owner-controlled server panel. Check both the host input and Docker forwarding paths. Keep the public bindings IPv4-only until IPv6 has been separately verified and approved. Check Netcup and host firewall policy including Docker forwarding. Preserve restricted SSH. Allow inbound TCP 80/443 only for the public site, plus necessary ICMP/ICMPv6. Check that 2019, 3000, 5432, 8080 and 9080 have no public listeners. Require outbound DNS, time and issuer HTTPS. Disable any other HTTP listener before binding.
+2. **Prepare the release.** Record SHA, plain web and edge image IDs, configuration, migration state, paired backup and contact for rollback. Keep stateful commissioning blocked until the recovery requirements of NDV-045 are met. Follow [origin commissioning](production.md#first-start-on-a-clean-linux-host) with `dc` and verify the private services. Build on a separate clean Linux host if possible. Transfer reviewed images as described in NDV-040. Run the internal CA workflow on the exact candidate. Keep the Pages URL available and announce the change window.
 3. **Snapshot DNS.** In Netcup Customer Control Panel choose Domains, the domain management action for ndverse.net and the DNS tab. Save a dated export or screenshots of the entire zone with host names, types, targets, priorities and TTLs in private operations storage. Record the results of the DNS commands below. Check for aliases, wildcards, delegated names, DNSSEC and restrictive CAA. Verify the previous endpoint will remain available during rollback. Stop on any unexplained difference.
 4. **Get explicit owner approval for the DNS edits, actual public certificate order and traffic window before the first change.** A DNS edit itself can direct visitors to the new host. The owner must accept the brief first-issuance window or choose a separate pre-issuance plan before proceeding. No unattended workflow performs these actions. If permitted by the panel, lower affected positive TTLs to 300 seconds at least one previous TTL ahead, ideally 24–48 hours. If only zone-wide TTL is available, retain it unless the wider change is approved.
 5. **Validate the edge offline.** Use the same project and credentials as the private stack. The first commands below only build and adapt the configuration. Validate with the internal issuer on a separate disposable project. Use the already loaded image instead of building on the VPS when available. Run with the confirmed immutable `NDV_TAG`. A successful adaptation cannot confirm CA reachability.
