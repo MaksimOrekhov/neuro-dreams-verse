@@ -413,7 +413,6 @@ const hasResults = computed(() =>
       <Folder v-if="view === 'folders' || folder" /><Heart v-else />
       <h2>{{ empty }}</h2>
       <button v-if="query" class="button" @click="searchLibrary('')">Clear search</button>
-
       <RouterLink v-else-if="format === 'desktop'" class="button primary" to="/desktop"
         >Explore Desktop</RouterLink
       >

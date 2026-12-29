@@ -474,7 +474,7 @@ for (const [mobile, wide] of [
   [1, 9],
   [10, 92],
 ]) {
-  test('Mixed Saved geometry and counters ' + mobile + '/' + wide, async ({ page }) => {
+  test('Mixed Saved geometry and counters @critical ' + mobile + '/' + wide, async ({ page }) => {
     await mixedLibrary(page, mobile, wide)
     const grid = page.locator('.mixed')
     await expect(grid.locator('article')).toHaveCount(mobile + wide)
@@ -568,7 +568,7 @@ async function selectEverything(page: Page) {
   await button(page, 'Select all').click()
 }
 
-test('Mixed Saved files both formats together, moves, removes and reverts as a group', async ({
+test('Mixed Saved files both formats together, moves, removes and reverts as a group @critical', async ({
   page,
 }) => {
   await mixedLibrary(page, 2, 2)

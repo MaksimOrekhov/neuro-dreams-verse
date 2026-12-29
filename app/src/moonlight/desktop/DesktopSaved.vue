@@ -76,7 +76,7 @@ function remember(event: MouseEvent, work: SavedWork) {
 }
 </script>
 <template>
-  <div ref="grid" class="mixed" :data-layout="layout" :style="{ height: plan.height + 'px' }">
+  <div ref="grid" class="grid mixed" :data-layout="layout" :style="{ height: plan.height + 'px' }">
     <article
       v-for="{ work, id, to, style } in cards"
       :key="work.id"
