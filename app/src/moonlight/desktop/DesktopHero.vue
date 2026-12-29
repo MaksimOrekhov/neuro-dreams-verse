@@ -293,7 +293,9 @@ p svg {
   gap: 10px;
 }
 .transport span {
-  flex: 0 0 1.55em;
+  /* The absolutely positioned transport also needs a stable intrinsic width. */
+  flex: none;
+  width: 1.55em;
   text-align: center;
 }
 .transport .plain {

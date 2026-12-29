@@ -49,12 +49,17 @@ async function dimensions(page, selector) {
 async function positions(page) {
   return page.evaluate(async () => {
     await document.fonts.ready
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     return Array.from(
       document.querySelectorAll('.transport button, .command button, .tile'),
-    ).flatMap((el) => {
-      const { x, y, width, height } = el.getBoundingClientRect()
-      return [x, y + scrollY, width, height]
-    })
+      (el) => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return {
+          name: el.id || el.getAttribute('aria-label') || el.textContent.trim(),
+          box: [x, y + scrollY, width, height],
+        }
+      },
+    )
   })
 }
 
@@ -157,16 +162,25 @@ export async function desktopJourney(browser, base, snapshot, disabled) {
     )
     await dimensions(page, '.cinema')
     if (scans) await accessibility(page)
+    // Establish keyboard focus after the last viewport resize. Compare the
+    // same controls before and after the slide change, including their sizes.
+    await page.locator('.cinema').focus()
     const before = await positions(page)
     await page.locator('.cinema').press('ArrowRight')
     await expect(page.locator('.cinema h2')).toHaveText(works[1].title)
     await expect(page.locator('.scene')).toHaveCount(1)
     const after = await positions(page)
-    assert.equal(after.length, before.length)
-    assert.ok(
-      after.every((v, i) => Math.abs(v - before[i]) <= 1),
-      'Hero buttons or cards moved',
+    assert.deepEqual(
+      after.map((el) => el.name),
+      before.map((el) => el.name),
     )
+    for (const [i, { name, box }] of after.entries()) {
+      const initial = before[i].box
+      assert.ok(
+        box.every((v, j) => Math.abs(v - initial[j]) <= 1),
+        engine + ' ' + channel + ' ' + name + ' moved from [' + initial + '] to [' + box + ']',
+      )
+    }
     await page.locator('.cinema').press('ArrowLeft')
     await expect(page.locator('.cinema h2')).toHaveText(works[0].title)
     assert.equal(files().length, 0)
