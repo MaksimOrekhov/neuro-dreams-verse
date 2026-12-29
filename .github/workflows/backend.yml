@@ -257,7 +257,8 @@ jobs:
     needs: backend
     if: "!cancelled() && needs.backend.outputs.scope != 'release' && needs.backend.outputs.scope != 'gallery'"
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Integration, backup and migration run sequentially on one disposable database.
+    timeout-minutes: 25
     services: &test-database
       postgres:
         image: postgres:17-bookworm

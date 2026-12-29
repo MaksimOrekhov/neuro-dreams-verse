@@ -126,6 +126,8 @@ test('legacy sidebar preference, filters and compact grid persist', async ({ pag
 })
 
 test('design system preview uses demo state and audit decodes all artwork', async ({ page }) => {
+  // Decode the complete audit inventory even on a busy CI runner.
+  test.setTimeout(60_000)
   await page.goto('./design-system/')
   await ready(page)
   await button(page, 'View artwork').click()
@@ -140,7 +142,7 @@ test('design system preview uses demo state and audit decodes all artwork', asyn
   await expect(page.getByRole('status')).toContainText(
     count + ' of ' + count + ' originals passed',
     {
-      timeout: 20000,
+      timeout: 45_000,
     },
   )
 })
