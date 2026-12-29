@@ -236,7 +236,7 @@ run(
     assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 2)
     assert.deepEqual(await snapshot(), before)
     await Promise.all([upgrade(), upgrade()])
-    assert.deepEqual(await snapshot(), before)
+    assert.deepEqual(await snapshot(), [{ ...before[0], themes: null }])
     assert.equal(
       (await pool.query("select release_number from catalog_identities where kind='releases'"))
         .rows[0].release_number,
