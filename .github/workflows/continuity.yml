@@ -75,17 +75,21 @@ jobs:
           export PGHOST=127.0.0.1 PGUSER=ndv_ci PGDATABASE=ndv_test NDV_DB_VOLUME="$RUNNER_TEMP"
           export NDV_MEDIA_ROOT="$NDV_LOSS/reserved"
           cluster() {
-            export PGPORT="$2" PGPASSWORD
+            export PGPORT PGPASSWORD
             PGPASSWORD=$(openssl rand -hex 32)
             export POSTGRES_PASSWORD="$PGPASSWORD"
-            docker run -d --name "ndv45-$1" -p "127.0.0.1:$PGPORT:5432" -e POSTGRES_USER=ndv_ci -e POSTGRES_DB=ndv_test -e POSTGRES_PASSWORD postgres:17-bookworm
+            docker run -d --name "ndv45-$1" -p "127.0.0.1::5432" -e POSTGRES_USER=ndv_ci -e POSTGRES_DB=ndv_test -e POSTGRES_PASSWORD postgres:17-bookworm
+            # Keep both disposable databases on loopback. Let Docker reserve a free port atomically.
+            binding=$(docker port "ndv45-$1" 5432/tcp)
+            [[ "$binding" =~ ^127[.]0[.]0[.]1:([1-9][0-9]{0,4})$ ]]
+            PGPORT=${BASH_REMATCH[1]}
             for i in {1..60}; do
               if docker exec "ndv45-$1" pg_isready -h 127.0.0.1 -U ndv_ci -d ndv_test >/dev/null; then return; fi
               sleep 1
             done
             exit 1
           }
-          cluster source 55371
+          cluster source
           volume=$(docker inspect -f '{{(index .Mounts 0).Name}}' ndv45-source)
           test -n "$volume"
           node --import tsx scripts/continuity/loss.mjs source
@@ -93,7 +97,7 @@ jobs:
           if docker volume inspect "$volume" >/dev/null 2>&1; then exit 1; fi
           export NDV_LOST_AT
           NDV_LOST_AT=$(date +%s%3N)
-          cluster target 55372
+          cluster target
           test "$volume" != "$(docker inspect -f '{{(index .Mounts 0).Name}}' ndv45-target)"
           export NDV_IDENTITY_FILE="$NDV_LOSS/key"
           node --import tsx scripts/continuity/loss.mjs target
