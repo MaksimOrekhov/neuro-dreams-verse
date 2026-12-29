@@ -2,9 +2,28 @@ import { desktopComposition, type DesktopWork } from '../../desktopContract'
 import type { loadDesktop } from '../../desktopCatalog'
 
 type Source = NonNullable<Awaited<ReturnType<typeof loadDesktop>>>
-export type Artwork = ReturnType<typeof collection>[number]
+type DisplayWork = Pick<
+  DesktopWork,
+  'id' | 'slug' | 'title' | 'alt' | 'focus' | 'protectedAreas' | 'palette'
+>
+export type Artwork = DisplayWork & {
+  theme: string
+  colors: string[]
+  cover: boolean
+  dimensions: string
+  ratio: string
+  resolutions: string[]
+  image: string
+  thumbnail: string
+  lighting: Record<string, string>
+  text: string
+}
 
-function tone(hex: string) {
+export function illumination(accent: string) {
+  return { '--light': accent, '--ink': 'color-mix(in srgb, ' + accent + ' 48%, white)' }
+}
+
+export function tone(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   const max = Math.max(r, g, b)
   const span = max - Math.min(r, g, b)
@@ -26,7 +45,7 @@ function tone(hex: string) {
             : 'Rose'
 }
 
-export function collection(source: Source) {
+export function collection(source: Source): Artwork[] {
   return [...source.snapshot.editions].reverse().flatMap(({ release, works }) =>
     works.map((work) => {
       const { width, height } = work.downloads.qhd
@@ -44,7 +63,7 @@ export function collection(source: Source) {
         resolutions: ['Full HD', 'QHD', ...(work.downloads.uhd ? ['4K'] : [])],
         image: source.mediaUrl(work.preview),
         thumbnail: source.mediaUrl(work.thumb),
-        lighting: { '--light': accent, '--ink': 'color-mix(in srgb, ' + accent + ' 48%, white)' },
+        lighting: illumination(accent),
         text: [work.title, work.alt, theme, release.title, ...colors].join(' ').toLowerCase(),
       }
     }),
@@ -56,7 +75,7 @@ export function featured(items: Artwork[]) {
   return [...items.filter((w) => w.cover), ...items.filter((w) => !w.cover)].slice(0, 7)
 }
 
-export function placement(work: DesktopWork, width: number, height: number, nav: number) {
+export function placement(work: DisplayWork, width: number, height: number, nav: number) {
   const { focus, protectedAreas, layout } = desktopComposition(work)
   if (layout === 'outside' || !focus || !protectedAreas || !width || !height)
     return { side: 'outside' }

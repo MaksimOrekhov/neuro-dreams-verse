@@ -8,6 +8,12 @@ import { publicEditions } from "../app/src/content/publicCatalog.ts";
 import history from "../app/src/content/published.json" with { type: "json" };
 import { receipt } from "../app/scripts/receipt.ts";
 
+const previews = new Map();
+if (process.env.NDV_DESKTOP_PREVIEW === "true") {
+  const entries = JSON.parse(await readFile("src/moonlight/desktop/previews.json", "utf8"));
+  for (const {slug, sha256} of entries) previews.set(slug, sha256);
+  assert.equal(previews.size, 13);
+}
 const copies = new Set(["logo.svg", "notices.txt", "moonlit-valley.webp", "seal.svg", "devices.json",
   ...["apple-touch-icon.png", "apple-touch-icon.svg", "compact.svg", "favicon.svg",
     "horizontal.svg", "monochrome.svg", "symbol-mono.svg", "symbol.svg"].map(file=>"brand/"+file)]);
@@ -67,7 +73,11 @@ async function scan(dir = "") {
       assert.ok(bytes.equals(await readFile(join("public", file))), file);
       continue;
     }
-    if (!generated.delete(file))
+    const sample = file.match(/^assets\/ndv-([a-z0-9-]+)-[\w-]{8}\.webp$/);
+    if (sample) {
+      assert.equal(createHash("sha256").update(bytes).digest("hex"), previews.get(sample[1]), file);
+      previews.delete(sample[1]);
+    } else if (!generated.delete(file))
       assert.match(file, /^assets\/[\w.-]+-[\w-]{8}\.(css|js|woff2)$/);
     assert.ok(
       !/\/api\/v1|ndv\.public|APPROVE-TEST-|Review Studio|Motion Gallery|Blue Finch|ndv_ci|PGPASSWORD|postgres(?:ql)?:\/\/|BEGIN [\w ]*PRIVATE KEY|github_pat_|ghp_[A-Za-z0-9]{36}|NDV_PRIVATE_CANARY/.test(
@@ -78,7 +88,7 @@ async function scan(dir = "") {
   }
 }
 await scan();
-assert.equal(copies.size + generated.size, 0);
+assert.equal(previews.size + copies.size + generated.size, 0);
 assert.deepEqual(JSON.parse(await readFile("dist/revision.json", "utf8")), {
   revision: process.env.GITHUB_SHA || "local",
   releases: publicEditions(history).map((e) => receipt(e, "public")),

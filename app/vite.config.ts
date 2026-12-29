@@ -56,7 +56,9 @@ export default defineConfig({
       apply: 'build',
       configResolved(config) {
         desktopStage =
-          config.mode !== 'regression' && config.env.VITE_DESKTOP_WALLPAPERS === 'true'
+          config.mode !== 'regression' &&
+          config.env.VITE_DESKTOP_SOURCE !== 'preview' &&
+          config.env.VITE_DESKTOP_WALLPAPERS === 'true'
             ? process.env.NDV_DESKTOP_STAGE
             : undefined
       },

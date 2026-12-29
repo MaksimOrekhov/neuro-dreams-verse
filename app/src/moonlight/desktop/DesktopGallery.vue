@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Grid2X2, Grid3X3, Monitor, SlidersHorizontal, X } from '@lucide/vue'
-import { desktop, refreshDesktop, searchRequest, status } from './channel'
+import { desktop, previews, refreshDesktop, searchRequest, status } from './channel'
 import { collection, featured, type Artwork } from './collection'
 import { useSearch } from '../browseRoute'
 import { useBrowsePage } from '../browsePage'
@@ -13,7 +13,7 @@ import DesktopHero from './DesktopHero.vue'
 const route = useRoute()
 const router = useRouter()
 const { search, change, update } = useSearch()
-const items = computed(() => (desktop.value ? collection(desktop.value) : []))
+const items = computed(() => (desktop.value ? collection(desktop.value) : previews.value))
 const slides = computed(() => featured(items.value))
 const compact = computed(() => route.query.layout === 'compact')
 const options = computed(() => {
@@ -190,7 +190,8 @@ void refreshDesktop(true)
             <span class="legend"
               ><span>{{ art.title }}</span
               ><small
-                ><Monitor />{{ art.dimensions }}<span v-if="art.downloads.uhd"> · 4K</span></small
+                ><Monitor />{{ art.dimensions
+                }}<span v-if="art.resolutions.includes('4K')"> · 4K</span></small
               ></span
             >
           </button>
