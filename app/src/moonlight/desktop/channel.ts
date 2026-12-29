@@ -1,13 +1,13 @@
 import { computed, ref, shallowRef } from 'vue'
-import { desktopEnabled } from '../../content/channels'
 import type { loadDesktop } from '../../desktopCatalog'
 import { snapshot } from '../../snapshot'
 
 // Same loopback-only boundary as the creator links regression fixture.
 const regression = import.meta.env.MODE === 'regression' && location.hostname === '127.0.0.1'
+// Keep the build flag literal so Vite removes the optional route and API chunk from Pages.
 export const enabled = regression
   ? new URLSearchParams(location.search).get('desktop') === 'true'
-  : desktopEnabled()
+  : import.meta.env.VITE_DESKTOP_WALLPAPERS === 'true'
 const dynamic = regression || import.meta.env.DEV || import.meta.env.MODE === 'origin'
 const advertised =
   enabled && typeof document !== 'undefined' && !!document.querySelector('meta[name="ndv-desktop"]')
