@@ -2,7 +2,7 @@
 
 [Локальный импорт, статическая сборка и серверный стенд NDV-052B](desktop-import.md)
 
-Локальный договор для [NS-068D](https://github.com/MaksimOrekhov/NeuroStudio/issues/114). Источник истины в этом репозитории — [типы и исполняемые ограничения](../app/src/desktopContract.ts) вместе с [проверкой файлов](../app/scripts/desktop-check.mjs). Закрепляйте SHA проверяемого коммита сайта. Версия 1 относится к Desktop Edition, отдельно от Mobile Manifest v1, Studio CLI protocol 1 и публичного API. **Приём Desktop в рабочий импортёр закрыт**. Изменения Bridge в NeuroStudio не выполнялись.
+Локальный договор для [NS-068D](https://github.com/MaksimOrekhov/NeuroStudio/issues/114). Источник истины в этом репозитории — [типы и исполняемые ограничения](../app/src/desktopContract.ts) вместе с [проверкой файлов](../app/scripts/desktop-check.mjs). Закрепляйте SHA проверяемого коммита сайта. Версия 1 относится к Desktop Edition, отдельно от Mobile Manifest v1, Studio CLI protocol 1 и публичного API. [NDV-057](ndv-057-studio-integration.md) задаёт профиль приёма Studio CLI. Подключение Bridge в NeuroStudio и первый пилот выполняются отдельно.
 
 ## Проверка со стороны Bridge
 
@@ -42,7 +42,7 @@ node --experimental-strip-types --test tests/desktop-contract.test.mjs tests/des
 | downloads.fullHd | 1920×1080 | png или webp | lanczos3 |
 | downloads.uhd, необязательно | 3840×2160 | png или webp | lanczos3 или RealESRGAN_x4plus_anime_6B-x4-lanczos3 |
 
-Согласно [NS-068A](https://github.com/MaksimOrekhov/NeuroStudio/issues/111) QHD — неизменённый нативный PNG. [NS-068C](https://github.com/MaksimOrekhov/NeuroStudio/issues/113) определяет уменьшение, прямой Classic и AI Enhanced ×4 с последующим Lanczos3 до UHD. UHD всегда увеличенный, метод выбирается для каждой работы. При отказе нет ссылки, подмены или автоматического выбора другого метода. CLI проверяет длину, SHA-256, декодирование, формат, геометрию, количество кадров и ориентацию. Для реального запуска Bridge сверяет QHD с исходным файлом Library и происхождение с журналом обработки.
+Согласно [NS-068A](https://github.com/MaksimOrekhov/NeuroStudio/issues/111) QHD в Library — неизменённый нативный PNG. Для публичного профиля NDV-057 нативным оригиналом считается очищенный QHD с идентичными декодированными пикселями. Только его SHA-256 передаётся как хэш QHD и sourceSha256 производных. [NS-068C](https://github.com/MaksimOrekhov/NeuroStudio/issues/113) определяет уменьшение, прямой Classic и AI Enhanced ×4 с последующим Lanczos3 до UHD. UHD всегда увеличенный, метод выбирается для каждой работы. При отказе нет ссылки, подмены или автоматического выбора другого метода. CLI проверяет длину, SHA-256, декодирование, формат, геометрию, количество кадров и ориентацию. Bridge внутри Studio сверяет канонические RGBA8 с файлом Library и происхождение с журналом обработки. Приватный SHA-256 и свидетельство сравнения остаются в Studio.
 
 ## Автоматическая композиция
 

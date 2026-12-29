@@ -1,4 +1,4 @@
-import { cache, type RecordV1 } from './catalogCache.ts'
+import { desktopCache as cache, type RecordV1 } from './catalogCache.ts'
 import { desktopEnabled } from './content/channels.ts'
 import { live } from './content/live.ts'
 import { validateDesktopCatalog, type DesktopEdition } from './desktopContract.ts'
@@ -45,8 +45,12 @@ export async function loadDesktop({
 }) {
   if (!enabled) return
   signal.throwIfAborted()
-  const url = new URL(mode === 'api' ? '/api/v1/desktop/catalog' : 'desktop/catalog.json', base)
-    .href
+  // Production Pages is static. Keep API discovery in origin and test builds only.
+  const path =
+    import.meta.env?.MODE === 'production' || mode === 'static'
+      ? 'desktop/catalog.json'
+      : '/api/v1/desktop/catalog'
+  const url = new URL(path, base).href
   const source =
     'desktop:v1:' +
     url +

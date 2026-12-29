@@ -10,3 +10,4 @@ coverage
 *.md
 
 .e2e-local
+desktop/catalog.json

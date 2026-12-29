@@ -1,5 +1,7 @@
 # NDV-052B · Локальный приём Desktop
 
+Для приёма через PR действует [профиль NDV-057](ndv-057-studio-integration.md). Описанный здесь локальный импорт остаётся самостоятельным и не выдаёт подтверждения Studio CLI.
+
 Входной формат описан в [Desktop Edition v1](desktop-contract-v1.md). Нужны Node 22.22 и npm ci в app и server. Пример для PowerShell из корня репозитория создаёт отдельную папку во временном каталоге.
 
 ```powershell

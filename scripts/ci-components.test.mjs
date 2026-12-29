@@ -21,6 +21,8 @@ test("PR and main compute the same scope without authorizing a release", () => {
     ["gallery", [ui, "app/src/router.ts", "app/src/moonlight/app.css"]],
     ["integration", [ui, "app/src/desktopContract.ts", "app/package.json"]],
     ["integration", ["server/src/catalog/desktop.ts"]],
+    ["integration", ["app/desktop/catalog.json", "app/desktop/media/" + "a".repeat(64) + ".png"]],
+    ["full", ["app/desktop/media/unverified.png"]],
     ["data", [ui, "server/drizzle/0009.sql", "server/scripts/backup/snapshot.mjs"]],
     ["full", ["production/Caddyfile", ui]],
     ["full", ["scripts/ci-components.mjs"]],
