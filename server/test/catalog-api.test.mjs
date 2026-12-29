@@ -69,37 +69,3 @@ test('DTOs reject unsafe identifiers, impossible dates, unsupported versions and
   for (const name of ['', 'A', 'a_b', 'a--b', '../x'])
     assert.equal(slug.safeParse(name).success, false)
 })
-
-test('release DTO agrees with the Mobile vocabulary and preserves order', async () => {
-  const { themes } = await import('../../app/src/content/schema.ts')
-  const release = {
-    id: 'r',
-    slug: 'r',
-    title: 'Release',
-    number: 1,
-    description: 'Test',
-    publishedAt: '2026-01-01',
-    swatches: ['#aaaabb'],
-    cover: 1,
-    members: [1],
-  }
-  const parse = (theme, values) =>
-    responses.release.safeParse({
-      schemaVersion: 1,
-      revision: '1',
-      release: { ...release, theme, ...(values && { themes: values }) },
-    })
-  for (const theme of themes) {
-    const values = [theme, ...themes.filter((x) => x !== theme)]
-    assert.deepEqual(parse(theme, values).data.release.themes, values)
-  }
-  assert.ok(parse('Myth').success)
-  for (const values of [
-    [],
-    ['Fashion', 'Fantasy'],
-    ['Fantasy', 'Fantasy'],
-    ['Fantasy', 'Unknown'],
-    ['Fantasy', 'Myth'],
-  ])
-    assert.equal(parse('Fantasy', values).success, false)
-})

@@ -31,7 +31,7 @@ const options = computed(() => {
   if (props.collection) available.theme = []
   return available
 })
-const filter = computed(() => readFilters(route.query, options.value))
+const filter = computed(() => readFilters(route.query, options.value, !props.collection))
 const results = computed(() =>
   filterWorks(pool.value, search.value, filter.value, Boolean(props.collection)),
 )

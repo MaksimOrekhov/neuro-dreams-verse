@@ -11,6 +11,7 @@ import {
   type Filterable,
 } from '../filters'
 import { snapshot } from '../snapshot'
+import { themes } from '../content/schema'
 
 export const colors: Record<string, string> = paletteColors
 export const sorts = {
@@ -51,17 +52,20 @@ function criteria(filter: Filters): Criteria {
     sort: sorts[filter.sort],
   }
 }
-export function readFilters(query: LocationQuery, options: Options): Filters {
+export function readFilters(query: LocationQuery, options: Options, fullGallery = false): Filters {
   const params = new URLSearchParams()
   for (const [key, values] of Object.entries(query)) {
     const value = Array.isArray(values) ? values[0] : values
     if (value) params.set(key, value.toLowerCase())
   }
   if (params.get('theme') === 'myth') params.set('theme', 'mythology')
+  // A bookmarked category can become empty when an edition is reclassified.
+  // Keep the filter until it is cleared, without adding empty options to the menu.
+  const allowed = fullGallery ? themes : options.theme
   const { hair, light, palette } = readCriteria(params)
   const sort = params.get('sort') || ''
   return {
-    theme: options.theme.find((value) => value.toLowerCase() === params.get('theme')) ?? '',
+    theme: allowed.find((value) => value.toLowerCase() === params.get('theme')) ?? '',
     hair,
     light,
     palette,
@@ -171,7 +175,7 @@ export function sourceOrder(
   return filterWorks(
     pool,
     typeof query.q === 'string' ? query.q : '',
-    readFilters(query, options),
+    readFilters(query, options, !group),
     !!group,
   ).map((w) => w.id)
 }

@@ -96,6 +96,7 @@ function apply() {
         v-for="key in dropdowns"
         :key="key"
         :model-value="filter[key]"
+        :placeholder="filter[key]"
         :options="choices(key)"
         :label="labels[key]"
         :data-act="key === 'theme' ? 'filter' : key"
@@ -167,6 +168,7 @@ function apply() {
         >{{ labels[key] }}
         <MoonSelect
           v-model="draft[key]"
+          :placeholder="draft[key]"
           :options="choices(key)"
           :label="labels[key]"
           :data-act="'draft-' + key"
