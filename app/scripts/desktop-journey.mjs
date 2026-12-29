@@ -218,6 +218,10 @@ export async function desktopJourney(browser, base, snapshot, disabled) {
       }
       await button(view, 'Back to artwork').click()
       await button(view, 'Back to Desktop').click()
+      // router.back() schedules a history traversal. Do not race it with the
+      // next card or navigation to Saved, especially in WebKit.
+      await expect(view).toHaveCount(0)
+      await expect(page.locator('#desktop-' + w.id)).toBeFocused()
     }
     await page.goto(base + '#/favorites')
     await expect(page.locator('.formats span')).toHaveText(['3', '1', '2'])
