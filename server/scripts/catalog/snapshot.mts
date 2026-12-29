@@ -29,6 +29,8 @@ const textKeys: Record<string, string[]> = {
   release_swatches: ['release_id'],
   media_files: ['object_key'],
   catalog_identities: ['kind', 'public_id'],
+  desktop_identities: ['kind', 'public_id'],
+  desktop_media: ['sha256'],
   login_identities: ['provider', 'subject'],
   library_versions: ['entity'],
   release_bookmarks: ['release_id'],

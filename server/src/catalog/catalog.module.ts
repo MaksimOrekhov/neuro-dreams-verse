@@ -13,16 +13,10 @@ import type { Config } from '../bootstrap'
 import { MediaModule } from '../media/media.module'
 import { paths, slug, type Resource } from './contract'
 import { CatalogRepository } from './repository'
+import { DesktopController } from './desktop.controller'
+import { matches } from '../http/matches'
+export { matches } from '../http/matches'
 import { CatalogService } from './service'
-
-export function matches(header: string | undefined, tag: string) {
-  if (!header) return false
-  if (header.trim() === '*') return true
-  // Commas inside quoted opaque tags are not list delimiters.
-  return [...header.matchAll(/(?:^|,)\s*(?:W\/)?("[^"]*")\s*(?=,|$)/g)].some(
-    (match) => match[1] === tag,
-  )
-}
 
 @Controller()
 class CatalogController {
@@ -62,7 +56,7 @@ export class CatalogModule {
     return {
       module: CatalogModule,
       imports: [MediaModule.register(config)],
-      controllers: [CatalogController],
+      controllers: [CatalogController, DesktopController],
       providers: [CatalogRepository, CatalogService],
     }
   }

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import {
   pgTable,
+  customType,
   jsonb,
   uuid,
   pgEnum,
@@ -493,5 +494,52 @@ export const receipts = pgTable(
       'valid_receipt',
       sql`revision>=0 and fingerprint ~ '^[0-9a-f]{64}$' and jsonb_typeof(inverse)='array' and jsonb_typeof(result)='object'`,
     ),
+  ],
+)
+
+export const desktopPublication = pgTable(
+  'desktop_publication',
+  {
+    singleton: boolean().default(true).primaryKey(),
+    revision: bigint({ mode: 'bigint' }).notNull(),
+    snapshot: jsonb().notNull(),
+  },
+  (t) => [
+    check('desktop_singleton', sql`${t.singleton}`),
+    check(
+      'desktop_revision',
+      sql`${t.revision}>0 AND ${t.snapshot}->>'revision' = ${t.revision}::text`,
+    ),
+  ],
+)
+
+const binary = customType<{ data: Buffer }>({ dataType: () => 'bytea' })
+export const desktopMedia = pgTable(
+  'desktop_media',
+  {
+    sha256: text().primaryKey(),
+    format: text().notNull(),
+    bytes: binary().notNull(),
+  },
+  (t) => [
+    check('desktop_integrity', sql`encode(sha256(${t.bytes}),'hex') = ${t.sha256}`),
+    check('desktop_hash', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    check('desktop_format', sql`${t.format} in ('png','webp')`),
+  ],
+)
+
+export const desktopIdentities = pgTable(
+  'desktop_identities',
+  {
+    owner: text(),
+    kind: text().notNull(),
+    publicId: text('public_id').notNull(),
+    slug: text().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.publicId] }),
+    unique().on(t.kind, t.slug),
+    check('desktop_owner', sql`(${t.kind}='works') = (${t.owner} IS NOT NULL)`),
+    check('desktop_kind', sql`${t.kind} in ('works','releases')`),
   ],
 )

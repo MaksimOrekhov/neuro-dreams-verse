@@ -15,6 +15,7 @@ import {
   cookieName,
 } from '../dist/identity/contract.js'
 import { paths, responses, slug } from '../dist/catalog/contract.js'
+import { desktopPath, desktopName, desktopCatalog } from '../dist/catalog/desktop.js'
 import { mediaPath, pattern } from '../dist/media/url.js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
@@ -123,6 +124,36 @@ for (const method of ['get', 'head']) {
       304: { description: 'Verified variant unchanged', headers: validators },
     },
   }
+}
+document.components.schemas.DesktopCatalog = schema(desktopCatalog)
+document.paths[desktopPath + 'catalog'] = {
+  get: {
+    operationId: 'getDesktopCatalog',
+    description:
+      'Complete Desktop Edition v1 snapshot. Resolve media paths relative to this URL. A missing publication returns 404. Always revalidate.',
+    parameters: [{ name: 'If-None-Match', in: 'header', schema: { type: 'string' } }],
+    responses: {
+      ...errors,
+      200: {
+        description: 'Verified desktop catalog',
+        headers: validators,
+        content: {
+          'application/json': { schema: { $ref: '#/components/schemas/DesktopCatalog' } },
+        },
+      },
+      304: { description: 'Verified snapshot unchanged', headers: validators },
+    },
+  },
+}
+const desktopMedia = structuredClone(media)
+document.paths[desktopPath + 'media/{name}'] = desktopMedia
+for (const [method, operation] of Object.entries(desktopMedia)) {
+  operation.operationId = method + 'DesktopMedia'
+  operation.parameters[0].schema.pattern = desktopName.source
+  const ok = operation.responses[200]
+  ok.description = 'Verified content-addressed PNG or WebP'
+  ok.headers['Content-Type'].schema.enum.push('image/png')
+  if (ok.content) ok.content['image/png'] = ok.content['image/webp']
 }
 document.components.securitySchemes = {
   viewerCookie: {

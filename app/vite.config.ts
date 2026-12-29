@@ -6,6 +6,7 @@ import editions from './src/content/published.json' with { type: 'json' }
 import type { Edition } from './src/content/live.ts'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+
 import { generate } from './scripts/pages.ts'
 import { site } from './src/publicLinks.ts'
 
@@ -17,6 +18,7 @@ const syncEnabled =
   process.env.NDV_ACCOUNT_SYNC === '1' &&
   process.env.VITE_CATALOG_MODE === 'api'
 let publicSite = site
+let desktopStage: string | undefined
 export default defineConfig({
   resolve: syncEnabled
     ? {
@@ -48,6 +50,25 @@ export default defineConfig({
     : undefined,
   plugins: [
     vue(),
+    {
+      name: 'desktop-editions',
+      apply: 'build',
+      configResolved(config) {
+        desktopStage =
+          config.mode !== 'regression' && config.env.VITE_DESKTOP_WALLPAPERS === 'true'
+            ? process.env.NDV_DESKTOP_STAGE
+            : undefined
+      },
+      async buildStart() {
+        if (!desktopStage) return
+        // Mobile-only Docker and browser fixtures deliberately omit the importer.
+        const moduleUrl = new URL('./scripts/desktop-static.mjs', import.meta.url)
+        const { desktopAssets } = await import(moduleUrl.href)
+        await desktopAssets(desktopStage, (fileName: string, source: Buffer | string) =>
+          this.emitFile({ type: 'asset', fileName, source }),
+        )
+      },
+    },
     {
       // snapshot's regression fallback normally pulls the entire demo manifest into JS.
       // Keep build-time validation on the full history, ship only current editions.

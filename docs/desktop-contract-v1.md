@@ -1,5 +1,7 @@
 # NDV-052A · Desktop Edition v1
 
+[Локальный импорт, статическая сборка и серверный стенд NDV-052B](desktop-import.md)
+
 Локальный договор для [NS-068D](https://github.com/MaksimOrekhov/NeuroStudio/issues/114). Источник истины в этом репозитории — [типы и исполняемые ограничения](../app/src/desktopContract.ts) вместе с [проверкой файлов](../app/scripts/desktop-check.mjs). Закрепляйте SHA проверяемого коммита сайта. Версия 1 относится к Desktop Edition, отдельно от Mobile Manifest v1, Studio CLI protocol 1 и публичного API. **Приём Desktop в рабочий импортёр закрыт**. Изменения Bridge в NeuroStudio не выполнялись.
 
 ## Проверка со стороны Bridge
