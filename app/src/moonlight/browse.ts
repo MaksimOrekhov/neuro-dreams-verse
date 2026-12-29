@@ -8,6 +8,7 @@ import {
   results,
   type Color,
   type Criteria,
+  type Filterable,
 } from '../filters'
 import { snapshot } from '../snapshot'
 
@@ -28,7 +29,8 @@ export type Filters = {
 export type Options = Record<Exclude<keyof Filters, 'sort'>, string[]>
 
 const distinct = (items: string[]) => Array.from(new Set(items.filter(Boolean))).sort()
-export function choices(pool: Work[]): Options {
+export type Searchable = Filterable & { title: string; tags: string[] }
+export function choices(pool: Searchable[]): Options {
   return {
     theme: distinct(pool.map((w) => w.theme)),
     palette: distinct(pool.flatMap((w) => w.palette)),
@@ -77,7 +79,7 @@ export function writeFilters(filter: Filters) {
   }
 }
 const words = (query: string) => query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-const keywords = (work: Work) =>
+const keywords = (work: Searchable) =>
   [work.title, work.theme, work.light, work.hair, ...work.palette, ...work.tags]
     .join(' ')
     .toLowerCase()
@@ -92,7 +94,12 @@ export function findCollections(pool: Collection[], query: string) {
     return terms.every((t) => text.includes(t))
   })
 }
-export function filterWorks(pool: Work[], query: string, filter: Filters, release = false): Work[] {
+export function filterWorks<T extends Searchable>(
+  pool: T[],
+  query: string,
+  filter: Filters,
+  release = false,
+): T[] {
   const terms = words(query)
   const matches = !terms.length
     ? pool
@@ -127,7 +134,7 @@ export const countWorks = (n: number) => n + (n === 1 ? ' artwork' : ' artworks'
 export const dimensions = (w: Work) => w.width + ' × ' + w.height
 export const fileSize = (w: Work) => (w.bytes ? w.bytes.toLocaleString('en') + ' bytes' : '')
 
-export function filterLibrary(pool: Work[], query: string, filter: Filters) {
+export function filterLibrary<T extends Searchable>(pool: T[], query: string, filter: Filters) {
   const result = filterWorks(pool, query, filter)
   if (filter.sort.startsWith('name-')) return result
   const allowed = new Set(result.map((w) => w.id))

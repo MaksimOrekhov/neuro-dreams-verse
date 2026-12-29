@@ -1,4 +1,12 @@
-import type { Wallpaper } from './catalog'
+export type Filterable = {
+  id: number
+  name: string
+  publishedAt: string
+  theme: string
+  palette: string[]
+  hair: string
+  light: string
+}
 
 export const colors = {
   Violet: '#a689ff',
@@ -40,7 +48,7 @@ export function encodeCriteria(args: URLSearchParams, c: Criteria) {
   if (c.hair) args.set('hair', key(c.hair))
   if (c.sort !== sorts[0]) args.set('sort', key(c.sort))
 }
-export function results<T extends Wallpaper>(
+export function results<T extends Filterable>(
   pool: T[],
   tag: string,
   c: Criteria,

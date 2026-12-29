@@ -35,6 +35,7 @@ import { interrupted, resumePage, unavailable } from '../router'
 import { degraded, epoch, mediaPending, retry, refreshing, snapshot } from '../snapshot'
 import Missing from './Missing.vue'
 import Sky from './Sky.vue'
+import { useFavoriteSync } from './desktop/favorites'
 import { useFeedback } from './feedback'
 import FolderPicker from './FolderPicker.vue'
 import { eligible } from '../analytics/policy'
@@ -50,6 +51,8 @@ const AccountKey =
   import.meta.env.DEV && import.meta.env.NDV_ACCOUNT_SYNC
     ? defineAsyncComponent(() => import('../account/views').then((m) => m.AccountKey))
     : undefined
+const desktopSaved = useFavoriteSync()
+const savedCount = computed(() => saved.value.length + (available.value ? desktopSaved.value : 0))
 const offline = ref(typeof navigator !== 'undefined' && !navigator.onLine)
 function connection() {
   offline.value = !navigator.onLine
@@ -209,7 +212,7 @@ onUnmounted(() => window.removeEventListener('keydown', key))
           custom
           ><a :href="href" :aria-current="active === slug ? 'page' : undefined" @click="navigate">
             <component :is="icon" />{{ name
-            }}<span v-if="slug === 'saved' && saved.length">{{ saved.length }}</span>
+            }}<span v-if="slug === 'saved' && savedCount">{{ savedCount }}</span>
           </a></RouterLink
         >
       </nav>

@@ -2,6 +2,7 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import { X, FolderPlus, Check } from '@lucide/vue'
 import { pickFolders, folderSource, closeFolders, announce } from './state'
+import { fileSaved, savedFolders, savedOrder } from './desktop/favorites'
 import { library, folderId, invalidName, known } from './library'
 const dialog = ref<HTMLDialogElement>()
 const draft = ref('')
@@ -23,7 +24,7 @@ watch(pickFolders, async (ids) => {
   if (pickFolders.value === ids) dialog.value?.showModal()
 })
 watch(
-  () => JSON.stringify([library.scopeKey, library.folders, library.saved]),
+  () => JSON.stringify([library.scopeKey, savedFolders.value, library.saved, savedOrder.value]),
   () => {
     if (!dialog.value?.open) return
     dialog.value.close()
@@ -34,11 +35,11 @@ watch(
 function submit() {
   if (invalidName(name.value) || duplicate.value || (!name.value && !chosen.value.length)) return
   const ids = [...pickFolders.value]
-  const folders = library.folders
+  const folders = savedFolders.value
   const source = folders.find((f) => f.id === folderSource.value)
   if (
     !ids.length ||
-    !ids.every((id) => known.has(id)) ||
+    !ids.every((id) => (id < 0 ? savedOrder.value.includes(id) : known.has(id))) ||
     (folderSource.value && !ids.every((id) => source?.ids.includes(id))) ||
     chosen.value.some((id) => !folders.some((f) => f.id === id && id !== folderSource.value))
   ) {
@@ -54,7 +55,7 @@ function submit() {
     announce('Already in the selected folders')
     return
   }
-  const ok = library.file(
+  const ok = fileSaved(
     {
       ids: ids.reverse(),
       from: source?.id,
@@ -80,7 +81,7 @@ function submit() {
         </button>
       </div>
       <label
-        v-for="f in library.folders.filter((f) => f.id !== folderSource)"
+        v-for="f in savedFolders.filter((f) => f.id !== folderSource)"
         :key="f.id"
         class="choice"
         ><input v-model="chosen" type="checkbox" :value="f.id" />{{ f.name }}
