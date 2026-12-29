@@ -111,7 +111,14 @@ test.describe('public build', () => {
       expect(labels.length).toBeGreaterThan(0)
       const mast = page.locator('.mast')
       const nav = mast.getByRole('navigation', { name: 'Main' })
-      await expect(nav.getByRole('link')).toHaveCount(4)
+      const desktop = width >= 741 && process.env.NDV_DESKTOP_PREVIEW === 'true'
+      await expect(nav.getByRole('link')).toHaveText([
+        'Home',
+        'Gallery',
+        ...(desktop ? ['Desktop'] : []),
+        'Collections',
+        'Saved',
+      ])
       // The top navigation replaces the old collapsible rail.
       // Ensure both the compact and desktop layouts remain usable after scrolling.
       await page.locator('.further .grid').first().scrollIntoViewIfNeeded()
