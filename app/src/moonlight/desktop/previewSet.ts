@@ -1,5 +1,12 @@
 import { illumination, tone, type Artwork } from './collection'
-import entries from './previews.json'
+import type manifest from './previews.json'
+
+// The server-rendered mobile pages are built without any preview assets.
+const entries =
+  import.meta.glob<typeof manifest>('./previews.json', {
+    eager: true,
+    import: 'default',
+  })['./previews.json'] ?? []
 
 const urls = import.meta.glob<string>('./previews/*.webp', {
   eager: true,
