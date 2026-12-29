@@ -1135,5 +1135,144 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "seaside-silhouettes",
+      "number": 12,
+      "title": "Seaside Silhouettes",
+      "description": "Sunlight catches ivory folds, coral fabric and shimmering teal. Turquoise doorways, striped awnings and breaking waves frame three coastal portraits.",
+      "theme": "Fashion",
+      "publishedAt": "2026-12-29",
+      "swatches": ["#ffcc76", "#e55164", "#65cd99"],
+      "cover": 10027,
+      "id": "seaside-silhouettes",
+      "members": [10026, 10027, 10028]
+    },
+    "works": [
+      {
+        "id": 10026,
+        "slug": "ivory-at-the-door",
+        "title": "Ivory at the Door",
+        "alt": "A woman with long blonde waves wears an ivory sailor collar dress with gold buttons and buckled straps beside a turquoise doorway.",
+        "theme": "Fashion",
+        "publishedAt": "2026-12-29",
+        "portrait": "50% 32%",
+        "landscape": "50% 8%",
+        "tags": ["Ivory", "Sailor collar", "Gold buttons", "Turquoise", "Sunlight"],
+        "palette": ["Gold", "Silver", "Green"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#4a3826",
+        "variants": {
+          "thumb": {
+            "url": "./releases/seaside-silhouettes/ivory-at-the-door-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22996
+          },
+          "preview": {
+            "url": "./releases/seaside-silhouettes/ivory-at-the-door-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 194826
+          },
+          "download": {
+            "url": "./releases/seaside-silhouettes/ivory-at-the-door-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 464422
+          }
+        }
+      },
+      {
+        "id": 10027,
+        "slug": "coral-and-hibiscus",
+        "title": "Coral and Hibiscus",
+        "alt": "A dark-haired woman in a coral halter top and a dark floral skirt rests her chin near her hand at a turquoise counter beneath a striped awning.",
+        "theme": "Fashion",
+        "publishedAt": "2026-12-29",
+        "portrait": "48% 33%",
+        "landscape": "49% 10%",
+        "tags": ["Coral", "Hibiscus", "Hoop earrings", "Cafe", "Striped awning"],
+        "palette": ["Gold", "Red", "Green"],
+        "hair": "Black",
+        "light": "Bright",
+        "tint": "#53301b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/seaside-silhouettes/coral-and-hibiscus-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 25310
+          },
+          "preview": {
+            "url": "./releases/seaside-silhouettes/coral-and-hibiscus-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 215142
+          },
+          "download": {
+            "url": "./releases/seaside-silhouettes/coral-and-hibiscus-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 509894
+          }
+        }
+      },
+      {
+        "id": 10028,
+        "slug": "midnight-surf",
+        "title": "Midnight Surf",
+        "alt": "A woman with dark hair in a bun, straight bangs and dangling crystal earrings wears a shimmering teal dress beside dark blue breaking waves.",
+        "theme": "Fashion",
+        "publishedAt": "2026-12-29",
+        "portrait": "49% 35%",
+        "landscape": "48% 14%",
+        "tags": ["Teal", "Ocean waves", "Crystal earrings", "Updo", "Iridescence"],
+        "palette": ["Blue", "Gold", "Rose"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#273946",
+        "variants": {
+          "thumb": {
+            "url": "./releases/seaside-silhouettes/midnight-surf-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22022
+          },
+          "preview": {
+            "url": "./releases/seaside-silhouettes/midnight-surf-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 201814
+          },
+          "download": {
+            "url": "./releases/seaside-silhouettes/midnight-surf-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 496548
+          }
+        }
+      }
+    ]
   }
 ]
