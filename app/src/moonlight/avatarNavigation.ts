@@ -3,12 +3,20 @@ import { useRoute, useRouter, type Router } from 'vue-router'
 import { publication, retry } from '../snapshot'
 import type { Work } from './catalog'
 
-// Like Desktop, only the loopback regression fixture can enable this via URL.
+// Pages and the static VPS use production mode. Origin and development stay opt-in.
+const publicBuild =
+  import.meta.env.PROD &&
+  import.meta.env.MODE === 'production' &&
+  (!import.meta.env.VITE_CATALOG_MODE || import.meta.env.VITE_CATALOG_MODE === 'static')
+
+// Only the loopback regression fixture can toggle the feature via URL.
 export const avatarEnabled =
   import.meta.env.MODE === 'regression'
     ? location.hostname === '127.0.0.1' &&
       new URLSearchParams(location.search).get('avatar') === 'true'
-    : import.meta.env.VITE_AVATAR_STUDIO === 'true'
+    : import.meta.env.VITE_AVATAR_STUDIO === undefined
+      ? publicBuild
+      : import.meta.env.VITE_AVATAR_STUDIO === 'true'
 
 // The dev server's emergency demo manifest is not a public catalogue.
 export const avatarAvailable = () =>

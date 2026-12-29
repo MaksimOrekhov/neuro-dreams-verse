@@ -9,20 +9,42 @@ const start = './?avatar=true#/avatar/'
 const pearl = 'pearl-orbit'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-test('Avatar Studio stays off on the public build even with the fixture query', async ({
+test('Avatar Studio @critical is available on the public build and loads on demand', async ({
   page,
 }) => {
-  const base = 'http://127.0.0.1:4189/neuro-dreams-verse/?avatar=true#/'
+  const base = 'http://127.0.0.1:4189/neuro-dreams-verse/'
   const chunks: string[] = []
   page.on('request', (req) => {
     if (req.url().includes('AvatarStudio')) chunks.push(req.url())
   })
-  await page.goto(base + 'work/' + pearl)
+  await page.goto(base + '#/work/' + pearl)
+  const create = page.getByRole('link', { name: 'Create avatar', exact: true })
+  await expect(create).toBeVisible()
+  expect(chunks).toEqual([])
+  await create.click()
+  await expect(page.locator('#portrait')).toBeVisible()
+  expect(chunks.length).toBeGreaterThan(0)
+  await button(page, 'Preview').click()
+  await button(page, '256 px').click()
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    button(page, 'Download PNG').click(),
+  ])
+  expect(await sharp(await file.path()).metadata()).toMatchObject({
+    width: 256,
+    height: 256,
+    format: 'png',
+  })
+  await page.goto(base + '?avatar=false#/avatar/' + pearl)
+  await expect(page.locator('#portrait')).toBeVisible()
+})
+
+test('Avatar Studio stays unavailable on the default regression fixture', async ({ page }) => {
+  await page.goto('./#/work/' + pearl)
   await expect(page.locator('.world.on-work')).toBeVisible()
   await expect(page.locator('[data-act=avatar]')).toHaveCount(0)
-  await page.goto(base + 'avatar/' + pearl)
+  await page.goto('./#/avatar/' + pearl)
   await expect(page.locator('.world.on-missing')).toBeVisible()
-  expect(chunks).toEqual([])
 })
 
 test('Avatar Studio @critical uses the public Mobile catalogue and independent drafts', async ({
