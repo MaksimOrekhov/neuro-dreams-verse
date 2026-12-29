@@ -1,0 +1,61 @@
+# Read-only origin for the static phase. The default has no public listener.
+x-base: &base
+  platform: linux/amd64
+  pull_policy: never
+  restart: unless-stopped
+  stop_grace_period: 35s
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  logging:
+    driver: local
+    options: { max-size: "5m", max-file: "3" }
+
+services:
+  web:
+    <<: *base
+    image: ${WEB_IMAGE:?pin the reviewed nginx image}
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    user: nginx
+    networks: [origin]
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - /var/lib/ndv-public:/content:ro
+    tmpfs: ["/tmp:size=16m,mode=1777,noexec,nosuid"]
+    cpus: 0.30
+    mem_limit: 96m
+    pids_limit: 32
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/revision.json"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+  caddy:
+    <<: *base
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    entrypoint: ["/usr/local/bin/ndv-edge"]
+    command: ["run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    user: "19041:19041"
+    depends_on:
+      web: { condition: service_healthy }
+    environment: { NDV_ISSUER: internal, GOMEMLIMIT: 130MiB, GOMAXPROCS: "2" }
+    networks: [uplink, origin]
+    volumes:
+      - ./ndv-edge:/usr/local/bin/ndv-edge:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /var/lib/ndv-tls/probe/data:/data
+      - /var/lib/ndv-tls/probe/config:/config
+    ports: ["127.0.0.1:18080:80/tcp", "127.0.0.1:18443:443/tcp"]
+    sysctls: { net.ipv4.ip_unprivileged_port_start: "80" }
+    tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid"]
+    cpus: 0.45
+    mem_limit: 192m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9080/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+networks:
+  origin: { internal: true }
+  uplink: {}

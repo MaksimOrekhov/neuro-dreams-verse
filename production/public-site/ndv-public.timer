@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch for successful ndverse.net releases
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=180s
+AccuracySec=15s
+Unit=ndv-public.service
+
+[Install]
+WantedBy=timers.target
