@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import previews from "../app/src/moonlight/desktop/previews.json" with { type: "json" };
 import { fileURLToPath } from "node:url";
 import { scanSite } from "./production-archive.mjs";
 import { command, collect, Failed } from "./production-command.mjs";
@@ -28,6 +30,33 @@ const chunks = (data, n) =>
 const asset = "assets/item-12345678.js";
 const token = "synthetic-" + "a".repeat(55);
 const hash = "0123456789abcdef";
+
+test("static Desktop accepts exactly the approved previews, including split tar entries", async () => {
+  const files = [];
+  for (const { slug } of previews) {
+    const file = "ndv-" + slug;
+    const source = new URL(
+      "../app/src/moonlight/desktop/previews/" + file + ".webp",
+      import.meta.url,
+    );
+    files.push(entry("./assets/" + file + "-aB_4-678.webp", await readFile(source)));
+  }
+  const stream = chunks(Buffer.concat([revision, ...files, end]), 777);
+  assert.equal(await scanSite(stream), 14);
+  for (const bad of [
+    files.slice(1),
+    [...files, files[0]],
+    [entry("assets/ndv-unlisted-12345678.webp", "extra")],
+    [entry("assets/ndv-neon-passage-12345678.webp", "changed")],
+    [entry("assets/ndv-neon-passage.webp", "unversioned")],
+  ]) {
+    await assert.rejects(scanSite([revision, ...bad, end]), /Desktop preview/);
+  }
+  await assert.rejects(
+    scanSite([revision, entry("assets/ndv-neon-passage-12345678.webp", ""), end]),
+    /Invalid or incomplete/,
+  );
+});
 
 test("catalog, paths and text accept whole slugs sharing pilot substrings", async () => {
   for (const slug of [

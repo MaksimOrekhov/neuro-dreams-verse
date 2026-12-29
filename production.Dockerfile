@@ -38,7 +38,17 @@ COPY production/static.mjs ./
 ARG REVISION
 ARG VITE_PUBLIC_SITE=https://ndverse.net/
 ARG VITE_CATALOG_MODE=static
-RUN GITHUB_SHA="$REVISION" ./node_modules/.bin/vite build --mode origin && node --experimental-strip-types static.mjs
+# Reuse the Pages preview channel only for the public static site.
+# A first tracked Desktop edition needs its own reviewed origin policy.
+RUN set -eu; \
+    export GITHUB_SHA="$REVISION"; \
+    if [ "$VITE_CATALOG_MODE" = static ]; then \
+      test ! -f desktop/catalog.json || { echo "Review Desktop publication before replacing previews"; exit 1; }; \
+      VITE_DESKTOP_WALLPAPERS=true VITE_DESKTOP_SOURCE=preview ./node_modules/.bin/vite build --mode production; \
+    else \
+      ./node_modules/.bin/vite build --mode origin; \
+    fi; \
+    node --experimental-strip-types static.mjs
 
 FROM node AS maintenance
 COPY --from=server-build /opt/server /opt/server

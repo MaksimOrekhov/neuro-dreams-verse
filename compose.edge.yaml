@@ -13,7 +13,7 @@ services:
       GOMAXPROCS: "2"
     depends_on:
       web: { condition: service_healthy }
-    ports: ["80:80/tcp", "443:443/tcp"]
+    ports: ["0.0.0.0:80:80/tcp", "0.0.0.0:443:443/tcp"]
     networks: [uplink, origin]
     volumes: [certificates:/data, edgeconfig:/config]
     restart: unless-stopped

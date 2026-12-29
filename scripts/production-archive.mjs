@@ -78,6 +78,7 @@ function checkName(path, directory, required, missing, tokens) {
   )
     throw Error("Forbidden static path");
   if (directory) return;
+  if (name.startsWith("assets/") && name.endsWith(".webp")) return "preview";
   if (required.has(name)) valid(missing.delete(name));
   else
     valid(
@@ -102,7 +103,7 @@ export async function scanSite(stream, { required = [], tokens = [], onFile } = 
     padding = 0,
     ends = 0,
     count = 0;
-  let scanText, longName, longBytes;
+  let scanFile, longName, longBytes, previews;
   for await (const chunk of stream) {
     scanRaw(chunk);
     let offset = 0;
@@ -111,7 +112,7 @@ export async function scanSite(stream, { required = [], tokens = [], onFile } = 
         const n = Math.min(remaining, chunk.length - offset);
         const part = chunk.subarray(offset, offset + n);
         if (longBytes) part.copy(longBytes, longBytes.length - remaining);
-        else scanText?.(part, n === remaining);
+        else scanFile?.(part, n === remaining);
         remaining -= n;
         offset += n;
         if (!remaining && longBytes) {
@@ -153,14 +154,21 @@ export async function scanSite(stream, { required = [], tokens = [], onFile } = 
           count++;
           if (files.has(path.replace(/^\.\//, ""))) valid(size > 0);
         }
-        scanText =
-          directory || binary ? undefined : startText(path.endsWith(".js"));
+        if (binary === "preview") {
+          valid(size > 0);
+          // Prior releases and migration builds have no preview set.
+          previews ??= (await import("../app/scripts/desktop-previews.mjs")).desktopPreviews();
+          scanFile = previews.file(path.replace(/^\.\//, ""));
+        } else {
+          scanFile = directory || binary ? undefined : startText(path.endsWith(".js"));
+        }
       }
     }
   }
   valid(
     ends >= 2 && !filled && !remaining && !padding && longName === undefined,
   );
+  previews?.finish();
   if (missing.size) throw Error("Missing required static file");
   return count;
 }

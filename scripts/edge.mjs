@@ -14,6 +14,7 @@ import { localDocker, owned } from "./acceptance-docker.mjs";
 import { command, collect } from "./production-command.mjs";
 import { planGallery } from "./production-catalog.mjs";
 import history from "../app/src/content/published.json" with { type: "json" };
+import previews from "../app/src/moonlight/desktop/previews.json" with { type: "json" };
 import { client, verify, assets } from "./edge-http.mjs";
 import { benchmark } from "./edge-benchmark.mjs";
 
@@ -161,6 +162,11 @@ async function isolation() {
     services.caddy.ports.map((p) => Number(p.published)).sort((a, b) => a - b),
     [80, 443],
   );
+  for (const port of services.caddy.ports) {
+    assert.equal(port.host_ip, "0.0.0.0");
+    assert.equal(port.protocol, "tcp");
+    assert.equal(Number(port.published), port.target);
+  }
   assert.equal(services.caddy.environment.NDV_ISSUER, "acme");
   assert.deepEqual(Object.keys(services.caddy.networks).sort(), [
     "origin",
@@ -398,6 +404,7 @@ async function forwarded(request) {
 async function release(request) {
   async function inventory(revision) {
     const active = await assets(request, plan, revision);
+    const desktop = [];
     // Include lazy chunks and fonts that the initial HTML does not preload.
     for (const dir of ["assets", "social"]) {
       for (const name of (await exec("web", "ls", "-1", "/srv/" + dir)).split(
@@ -408,9 +415,14 @@ async function release(request) {
         const r = await request(path);
         assert.equal(r.status, 200, path);
         assert.match(r.headers["cache-control"], /immutable/);
+        if (dir === "assets" && name.endsWith(".webp")) {
+          assert.match(r.headers["content-type"], /^image\/webp/);
+          desktop.push(r.digest);
+        }
         active.hashes.set(path, r.digest);
       }
     }
+    assert.deepEqual(desktop.sort(), previews.map((item) => item.sha256).sort());
     return active;
   }
   const baseline = await inventory("baseline");
