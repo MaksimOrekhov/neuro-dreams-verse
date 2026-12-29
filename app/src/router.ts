@@ -12,7 +12,7 @@ import { libraryIds, known } from './moonlight/library'
 import { bindRouter, cancelOriginal } from './moonlight/actions'
 import { picked, exposure, visit } from './moonlight/state'
 import { enabled as desktopEnabled, refreshDesktop } from './moonlight/desktop/channel'
-import { avatarEnabled, avatarAvailable } from './moonlight/avatarNavigation'
+import { avatarEnabled, avatarAvailable, consumeArtworkEntry } from './moonlight/avatarNavigation'
 import Home from './moonlight/Home.vue'
 import Missing from './moonlight/Missing.vue'
 
@@ -34,7 +34,14 @@ export function resumePage(router: Router) {
   location.reload()
 }
 
-export function createGalleryRouter(history: RouterHistory = createWebHashHistory()) {
+function galleryHistory() {
+  const fromArtwork = avatarEnabled && consumeArtworkEntry()
+  const history = createWebHashHistory()
+  if (fromArtwork) history.replace(history.location, { avatarSource: 'work' })
+  return history
+}
+
+export function createGalleryRouter(history: RouterHistory = galleryHistory()) {
   const focus = new Map<string, string>()
   let clicked = ''
   if (typeof document !== 'undefined') {

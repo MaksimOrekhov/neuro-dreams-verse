@@ -16,6 +16,7 @@ import { artOrder, byId, works } from './moonlight/catalog'
 import { workLink } from './moonlight/art'
 import { collectionLink } from './moonlight/browse'
 import { pinia } from './moonlight/library'
+import { artworkAvatarHref, avatarEnabled } from './moonlight/avatarNavigation'
 import { bindRouter, cancelOriginal } from './moonlight/actions'
 import { visit } from './moonlight/state'
 import { interrupted } from './router'
@@ -138,7 +139,12 @@ export function createPages(editions: Edition[] = entries as Edition[]) {
       router.beforeEach((to, from) => {
         interrupted.value = ''
         if (to.path !== entry && to.name !== 'preview') {
-          window.location.assign(publicHref(to.fullPath))
+          const href = publicHref(to.fullPath)
+          window.location.assign(
+            avatarEnabled && work && to.fullPath === '/avatar/' + work.slug
+              ? artworkAvatarHref(href)
+              : href,
+          )
           return false
         }
         if (to.name === 'preview' && from.name !== 'preview') {
