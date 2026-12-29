@@ -1,0 +1,12 @@
+# Owner-approved IPv4 cutover only. Do not share the probe's internal CA.
+services:
+  caddy:
+    environment: { NDV_ISSUER: acme }
+    ports: !override ["0.0.0.0:80:80/tcp", "0.0.0.0:443:443/tcp"]
+    volumes:
+      - /var/lib/ndv-tls/live/data:/data
+      - /var/lib/ndv-tls/live/config:/config
+networks:
+  uplink:
+    driver_opts:
+      com.docker.network.bridge.name: ndv-web
