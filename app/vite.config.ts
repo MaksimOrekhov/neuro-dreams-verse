@@ -20,6 +20,7 @@ const syncEnabled =
 let publicSite = site
 let desktopStage: string | undefined
 let desktopAvailable = false
+let desktopPreview = false
 export default defineConfig({
   resolve: syncEnabled
     ? {
@@ -55,12 +56,18 @@ export default defineConfig({
       name: 'desktop-editions',
       apply: 'build',
       configResolved(config) {
+        const enabled = config.env.VITE_DESKTOP_WALLPAPERS === 'true'
+        desktopPreview =
+          enabled && config.mode === 'production' && config.env.VITE_DESKTOP_SOURCE === 'preview'
         desktopStage =
-          config.mode !== 'regression' &&
-          config.env.VITE_DESKTOP_SOURCE !== 'preview' &&
-          config.env.VITE_DESKTOP_WALLPAPERS === 'true'
+          enabled && config.mode !== 'regression' && !desktopPreview
             ? process.env.NDV_DESKTOP_STAGE
             : undefined
+      },
+      load(id) {
+        // Vite emits glob assets before Rollup removes unused dynamic imports.
+        if (!desktopPreview && id.endsWith('/src/moonlight/desktop/previewSet.ts'))
+          return 'export const samples = []'
       },
       async buildStart() {
         desktopAvailable = false
