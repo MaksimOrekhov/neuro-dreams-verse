@@ -46,7 +46,7 @@ async function show(next: number) {
     if (ticket !== generation) return
     index.value = requested
     displayed.value = item
-    lighting.value = item.lighting
+    if (!props.suspended) lighting.value = item.lighting
     schedule()
   } catch {
     if (ticket !== generation) return
@@ -77,6 +77,7 @@ watch(playing, schedule)
 watch(
   () => props.suspended,
   (value) => {
+    if (!value && displayed.value) lighting.value = displayed.value.lighting
     if (value && displayed.value) {
       ++generation
       requested = index.value
