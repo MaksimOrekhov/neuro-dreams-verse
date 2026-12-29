@@ -134,12 +134,14 @@ const words = computed(() => current.value.title.trim().split(/\s+/))
       :aria-live="playing ? 'off' : 'polite'"
       aria-atomic="true"
     >
-      <h1>{{ previews.length ? 'Desktop previews' : 'Desktop wallpapers' }}</h1>
       <div :key="current.id" class="copy">
-        <h2 :title="current.title" :class="{ small: current.title.length > 23 }">
-          {{ words.slice(0, -1).join(' ') }} <em>{{ words.at(-1) }}</em>
-        </h2>
-        <p><Monitor />{{ current.dimensions }} <span>·</span> {{ current.theme }}</p>
+        <h1>{{ previews.length ? 'Desktop previews' : 'Desktop wallpapers' }}</h1>
+        <div>
+          <h2 :title="current.title" :class="{ small: current.title.length > 23 }">
+            {{ words.slice(0, -1).join(' ') }} <em>{{ words.at(-1) }}</em>
+          </h2>
+          <p><Monitor />{{ current.dimensions }} <span>·</span> {{ current.theme }}</p>
+        </div>
       </div>
     </div>
     <div class="command">
@@ -215,7 +217,7 @@ const words = computed(() => current.value.title.trim().split(/\s+/))
 .scene.outside::after {
   display: none;
 }
-.caption {
+.copy {
   position: absolute;
   left: var(--edge);
   top: var(--nav);
@@ -227,7 +229,7 @@ const words = computed(() => current.value.title.trim().split(/\s+/))
   gap: 14px;
   text-shadow: 0 2px 18px #000b;
 }
-.caption.right {
+.right .copy {
   left: auto;
   right: var(--edge);
   text-align: right;
@@ -290,6 +292,10 @@ p svg {
   font-variant-numeric: tabular-nums;
   gap: 10px;
 }
+.transport span {
+  flex: 0 0 1.55em;
+  text-align: center;
+}
 .transport .plain {
   min-width: 44px;
   margin-inline: -9px;
@@ -312,6 +318,12 @@ i {
 i.lit {
   background: currentColor;
 }
+@media (prefers-reduced-motion: reduce) {
+  /* Override Moonlight's brief button tint when switching slides. */
+  .cinema .command button {
+    transition: none !important;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   h1,
   em,
@@ -329,7 +341,7 @@ i.lit {
     opacity: 0;
   }
   .copy {
-    animation: appear 0.38s 0.22s both;
+    animation: appear 0.32s 0.26s both;
   }
   @keyframes appear {
     from {
@@ -344,7 +356,7 @@ i.lit {
     right: var(--edge);
     transform: none;
   }
-  .caption {
+  .copy {
     width: 37%;
   }
   p {
@@ -379,14 +391,16 @@ i.lit {
   .scene::after {
     display: none;
   }
-  .caption,
-  .caption.right {
+  .caption {
+    order: 2;
+    margin-top: 10px;
+  }
+  .copy,
+  .right .copy {
     position: static;
     width: 100%;
     text-align: left;
     gap: 9px;
-    order: 2;
-    margin-top: 10px;
   }
   h1 {
     font-size: 11px;
