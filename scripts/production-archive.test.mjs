@@ -43,6 +43,9 @@ test("static Desktop accepts exactly the approved previews, including split tar 
   }
   const stream = chunks(Buffer.concat([revision, ...files, end]), 777);
   assert.equal(await scanSite(stream), 14);
+  // Deployment verifies the entire sealed inventory again before activation.
+  const required = previews.map(({ slug }) => "assets/ndv-" + slug + "-aB_4-678.webp");
+  assert.equal(await scanSite([revision, ...files, end], { required }), 14);
   for (const bad of [
     files.slice(1),
     [...files, files[0]],

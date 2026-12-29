@@ -78,14 +78,15 @@ function checkName(path, directory, required, missing, tokens) {
   )
     throw Error("Forbidden static path");
   if (directory) return;
-  if (name.startsWith("assets/") && name.endsWith(".webp")) return "preview";
+  const preview = name.startsWith("assets/") && name.endsWith(".webp");
   if (required.has(name)) valid(missing.delete(name));
-  else
+  else if (!preview)
     valid(
       /^assets\/[\w.-]+-[\w-]{8}\.(css|js|woff2)$|^social\/(collections|wallpapers)-[a-z0-9-]+-[a-f0-9]{16}\.jpg$/.test(
         name,
       ),
     );
+  if (preview) return "preview";
   return /\.(webp|jpg|woff2|png)$/.test(name);
 }
 
