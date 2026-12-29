@@ -67,6 +67,10 @@ runs:
       if: inputs.project == 'chromium'
       shell: bash
       working-directory: app
+      # Build the private comparison with the same navigation as the Pages artifact.
+      env:
+        VITE_DESKTOP_WALLPAPERS: ${{ env.NDV_DESKTOP_PREVIEW }}
+        VITE_DESKTOP_SOURCE: preview
       run: node --experimental-strip-types scripts/check-preview.mjs
     - id: finish
       shell: bash
