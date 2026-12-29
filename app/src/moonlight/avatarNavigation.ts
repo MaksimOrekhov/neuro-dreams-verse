@@ -50,16 +50,31 @@ export function avatarLink(router: Router, work: Work) {
   }
 }
 
-// Generated artwork pages navigate to the hash app in a separate document.
-function fromArtworkPage() {
-  if (!document.referrer || history.state?.back || history.length < 2) return false
-  const ref = new URL(document.referrer)
-  const base = new URL('wallpapers/', document.baseURI)
-  return (
-    ref.origin === base.origin &&
-    ref.pathname.startsWith(base.pathname) &&
-    /^[a-z0-9-]+\/$/.test(ref.pathname.slice(base.pathname.length))
-  )
+// The generated artwork page and hash app are separate documents. Caddy
+// suppresses referrers. A one-use tab marker lets us recognize our own link
+// without trusting arbitrary URLs, storing an artwork ID or sending any query.
+const handoffKey = 'ndv:avatar:entry'
+export function artworkAvatarHref(href: string) {
+  try {
+    const token = crypto.randomUUID()
+    sessionStorage.setItem(handoffKey, token)
+    return href + '?entry=' + token
+  } catch {
+    return href
+  }
+}
+
+export function consumeArtworkEntry() {
+  const match = /^(#\/avatar\/[a-z0-9-]+)\?entry=([a-f0-9-]{36})$/.exec(location.hash)
+  if (!match) return false
+  window.history.replaceState(window.history.state, '', match[1])
+  try {
+    const token = sessionStorage.getItem(handoffKey)
+    sessionStorage.removeItem(handoffKey)
+    return token === match[2] && window.history.length > 1
+  } catch {
+    return false
+  }
 }
 
 export function useAvatarNavigation() {
@@ -73,8 +88,7 @@ export function useAvatarNavigation() {
   watch(
     () => route.fullPath,
     () => {
-      if (!route.query.panel)
-        source.value = state().avatarSource ?? (fromArtworkPage() ? 'work' : undefined)
+      if (!route.query.panel) source.value = state().avatarSource
     },
     { immediate: true },
   )

@@ -110,19 +110,28 @@ test('Avatar @critical direct entry has no list to pop', async ({ page }) => {
 })
 
 // Generated public pages live in the production bundle, outside the hash app.
-// Point this test at the opt-in build to exercise the cross-document return.
+// Exercise the real public document by default and retain the explicit off check.
 test('Avatar @critical respects the flag on the public artwork document', async ({ page }) => {
-  const enabled = process.env.NDV_AVATAR_STATIC_URL
-  const root = enabled || 'http://127.0.0.1:4191/'
+  const root = process.env.NDV_AVATAR_STATIC_URL || 'http://127.0.0.1:4191/'
   const url = new URL('wallpapers/' + slug + '/', root).href
+  await page.route(url, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), 'referrer-policy': 'no-referrer' },
+    })
+  })
   await page.goto(url)
   await expect(page.locator('.world.on-work')).toBeVisible()
   const link = page.locator('#work-avatar')
-  if (!enabled) {
+  if (process.env.VITE_AVATAR_STUDIO === 'false') {
     await expect(link).toHaveCount(0)
     return
   }
   await link.click()
+  await expect(page.locator('#portrait')).toBeVisible()
+  expect(new URL(page.url()).hash).toBe('#/avatar/' + slug)
+  await page.reload()
   await page.locator('#avatar-preview').click()
   await save(page, 'Artwork')
   await expect(page).toHaveURL(url)
