@@ -286,7 +286,7 @@ const hasResults = computed(() =>
     <nav
       ref="tabs"
       aria-label="Saved sections"
-      class="parts"
+      class="parts moon-panels"
       :class="{ leftHint, rightHint }"
       @scroll.passive="edges"
       @keydown="moveTab"
@@ -565,7 +565,6 @@ span.library-owner {
   max-width: 1540px;
 }
 .parts {
-  display: flex;
   flex-wrap: nowrap;
   white-space: nowrap;
   overflow-x: auto;
@@ -581,7 +580,6 @@ span.library-owner {
   column-gap: clamp(14px, 2.1vw, 36px);
   row-gap: 2px;
   margin-block: 24px;
-  border-bottom: 1px solid var(--line);
 }
 .parts.leftHint {
   --edge-left: transparent;
@@ -591,13 +589,8 @@ span.library-owner {
 }
 .parts a {
   flex: none;
-  outline-offset: -3px;
   padding: 9px 0 15px;
   gap: 7px;
-}
-.parts a.active {
-  color: var(--ink);
-  box-shadow: inset 0 -2px var(--ink);
 }
 .count {
   font-size: 14px;

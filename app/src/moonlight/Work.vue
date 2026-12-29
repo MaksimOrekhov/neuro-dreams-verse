@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import {
@@ -9,10 +9,12 @@ import {
   Ellipsis,
   Maximize2,
   Smartphone,
+  Sparkles,
   X,
 } from '@lucide/vue'
 import { artOrder, byId, collections, works, type Work } from './catalog'
 import { previewLink, workLink } from './art'
+import { avatarAvailable, avatarLink } from './avatarNavigation'
 import { collectionLink, relatedTo } from './browse'
 import { back, openFolders } from './state'
 import { publicDocument } from './library'
@@ -28,6 +30,17 @@ import WorkExtras from './WorkExtras.vue'
 defineOptions({ name: 'ArtworkDetails' })
 const props = defineProps<{ work: Work }>()
 const router = useRouter()
+// Capture the source before opening the full-screen panel pushes a history entry.
+const avatar = shallowRef<ReturnType<typeof avatarLink>>()
+if (avatarAvailable()) {
+  watch(
+    () => props.work,
+    (work) => {
+      avatar.value = avatarLink(router, work)
+    },
+    { immediate: true },
+  )
+}
 const viewer = ref<InstanceType<typeof WorkFull>>()
 const mobile = useMediaQuery('(max-width: 740px), (pointer: coarse) and (max-height: 540px)')
 const ready = ref(!publicDocument)
@@ -111,7 +124,12 @@ useEventListener('keydown', (e) => {
     </div>
     <div class="portrait" :style="{ '--ratio': work.width / work.height }">
       <GalleryImage :work="work" eager shared detail />
-      <button class="enlarge" :aria-label="'Enlarge ' + work.title" @click="viewer?.open()">
+      <button
+        :id="avatar ? 'work-full' : undefined"
+        class="enlarge"
+        :aria-label="'Enlarge ' + work.title"
+        @click="viewer?.open()"
+      >
         <span class="round"><Maximize2 /></span>
       </button>
     </div>
@@ -132,6 +150,15 @@ useEventListener('keydown', (e) => {
         <WorkDownload :work="work" />
         <Heart :work="work" />
       </div>
+      <RouterLink
+        v-if="avatar"
+        id="work-avatar"
+        class="plain create-avatar"
+        :to="avatar"
+        data-act="avatar"
+      >
+        <Sparkles />Create avatar
+      </RouterLink>
       <button
         v-if="!ready || phone"
         ref="moreButton"
@@ -171,11 +198,15 @@ useEventListener('keydown', (e) => {
       <h2>Related artworks</h2>
       <Grid :items="related" />
     </section>
-    <WorkFull ref="viewer" :work="work" />
+    <WorkFull ref="viewer" :work="work" :avatar="avatar" />
   </div>
 </template>
 
 <style scoped>
+.create-avatar {
+  color: var(--ink);
+  margin-inline-end: var(--gap-fields);
+}
 .extra {
   display: none;
   min-width: 100px;
