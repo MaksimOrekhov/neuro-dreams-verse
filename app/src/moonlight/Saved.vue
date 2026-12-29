@@ -25,6 +25,9 @@ import {
   ArrowUpRight,
   Layers3,
 } from '@lucide/vue'
+import { available, status } from './desktop/channel'
+import { useMixedWorks, isMobile } from './desktop/mixed'
+import { savedFolders, removeSaved, useDesktopFavorites } from './desktop/favorites'
 import { byId, collections } from './catalog'
 import { library, known, libraryIds } from './library'
 import { matchingRequests } from '../library'
@@ -40,7 +43,7 @@ import FolderEdit from './FolderEdit.vue'
 import HistoryList from './HistoryList.vue'
 
 defineOptions({ name: 'SavedLibrary' })
-const desktopCount = ref(0)
+const { slugs } = useDesktopFavorites()
 const mediaEvents = useMediaEvents()
 const route = useRoute()
 const parts = [
@@ -52,7 +55,7 @@ const parts = [
 ] as const
 const section = computed(() => parts.find(([id]) => id === route.query.view)?.[0])
 const folder = computed(() =>
-  library.folders.find(
+  savedFolders.value.find(
     (f) => f.id === (route.query.folder || (!section.value && route.query.view)),
   ),
 )
@@ -111,7 +114,7 @@ useResizeObserver(tabs, () => reveal())
 const { search: q, change: searchLibrary, update } = useSearch()
 const query = computed(() => q.value.trim().toLowerCase())
 const folders = computed(() =>
-  library.folders.filter((f) => f.name.toLowerCase().includes(query.value)),
+  savedFolders.value.filter((f) => f.name.toLowerCase().includes(query.value)),
 )
 const list = computed(() =>
   collections.filter(
@@ -123,12 +126,54 @@ const hiddenSeries = computed(
 )
 const history = computed(() => view.value === 'recent' || view.value === 'downloads')
 const ids = computed(() => libraryIds(folder.value?.id ?? (history.value ? view.value : '')))
-const pool = computed(() => [...new Set(ids.value)].filter((id) => known.has(id)).map(byId))
+const mobile = computed(() => [...new Set(ids.value)].filter((id) => known.has(id)).map(byId))
+const browsing = computed(() => desktopEnabled && !history.value && view.value !== 'series')
+const { pool, index } = useMixedWorks(mobile, folder, browsing)
+const formats = computed(() => browsing.value && available.value && view.value !== 'folders')
+const format = computed(() => {
+  const value = route.query.format
+  return formats.value && (value === 'mobile' || value === 'desktop') ? value : 'all'
+})
+const pending = computed(
+  () => browsing.value && !!slugs.value.length && status.value === 'loading' && !index.value.size,
+)
+function folderThumb(id: number) {
+  return known.has(id) ? byId(id).thumb : index.value.get(id)?.thumbnail
+}
+const formatPool = computed(() =>
+  format.value === 'all'
+    ? pool.value
+    : pool.value.filter((w) => isMobile(w) === (format.value === 'mobile')),
+)
 const options = computed(() => choices(pool.value))
+const shownOptions = computed(() =>
+  format.value === 'all' ? options.value : choices(formatPool.value),
+)
 const filters = computed(() =>
   view.value === 'downloads' ? blank() : readFilters(route.query, options.value),
 )
-const items = computed(() => filterLibrary(pool.value, q.value, filters.value))
+const matches = computed(() => filterLibrary(pool.value, q.value, filters.value))
+const portraits = computed(() => matches.value.filter(isMobile))
+const landscapes = computed(() => matches.value.filter((w) => !isMobile(w)))
+const items = computed(() =>
+  format.value === 'mobile'
+    ? portraits.value
+    : format.value === 'desktop'
+      ? landscapes.value
+      : matches.value,
+)
+const counts = computed(
+  () =>
+    [
+      ['all', 'All', matches.value.length],
+      ['mobile', 'Mobile', portraits.value.length],
+      ['desktop', 'Desktop', landscapes.value.length],
+    ] as const,
+)
+function switchFormat(value: string) {
+  leave()
+  void update({ format: value === 'all' ? undefined : value })
+}
 const rows = computed(() => matchingRequests(log.value, items.value))
 const refinements = computed(
   () =>
@@ -174,9 +219,8 @@ function act(action: string) {
   const f = folder.value
   if (action === 'file' || action === 'move')
     return openFolders(ids, action === 'move' ? f?.id : '', leave)
-  if (action === 'remove') library.remove(ids)
-  if (action === 'unfile' && f)
-    library.edit({ kind: 'remove', id: f.id, ids }, 'Removed from folder')
+  if (action === 'remove') removeSaved(ids)
+  if (action === 'unfile' && f) removeSaved(ids, f.id)
   leave()
 }
 function clear(unavailable = false) {
@@ -186,25 +230,27 @@ function clear(unavailable = false) {
   else if (unavailable) library.remove(missing.value)
 }
 watch([view, () => folder.value?.id, () => library.scopeKey], leave)
-watch(q, leave)
+watch([q, format], leave)
 // Back, Forward or another tab can change the result set without invoking apply().
 watch(() => items.value.map((w) => w.id).join(','), leave)
 const empty = computed(() =>
   query.value || refinements.value
     ? 'No matches'
-    : folder.value
-      ? 'This folder is empty'
-      : (
-          {
-            all: 'Your favorites will appear here',
-            folders: 'Make your first folder',
-            series: hiddenSeries.value
-              ? 'Saved collections are temporarily unavailable'
-              : 'No collections saved yet',
-            recent: 'No recent views',
-            downloads: 'No downloads yet',
-          } as Record<string, string>
-        )[view.value],
+    : format.value !== 'all'
+      ? 'No ' + format.value + ' wallpapers saved'
+      : folder.value
+        ? 'This folder is empty'
+        : (
+            {
+              all: 'Your favorites will appear here',
+              folders: 'Make your first folder',
+              series: hiddenSeries.value
+                ? 'Saved collections are temporarily unavailable'
+                : 'No collections saved yet',
+              recent: 'No recent views',
+              downloads: 'No downloads yet',
+            } as Record<string, string>
+          )[view.value],
 )
 const hasResults = computed(() =>
   view.value === 'downloads'
@@ -217,7 +263,7 @@ const hasResults = computed(() =>
 )
 </script>
 <template>
-  <section class="wrap library">
+  <section class="wrap library" :class="{ uncropped: formats && format === 'mobile' }">
     <div class="spread">
       <h1>Saved</h1>
       <RouterLink v-if="library.viewer" class="plain library-owner" to="/account">
@@ -259,25 +305,43 @@ const hasResults = computed(() =>
         <button class="plain" @click="edit?.show(folder, true)"><Trash2 />Delete folder</button>
       </div>
     </div>
-    <div class="spread filter">
+    <div class="spread filter" :class="{ mixedTools: formats }">
       <GallerySearch :model-value="q" label="Search library" @update:model-value="searchLibrary" />
-      <div class="actions">
+      <div v-if="!formats || !folder" class="actions">
         <span v-if="view === 'downloads'" aria-live="polite" class="count"
           >{{ rows.length }} {{ rows.length === 1 ? 'request' : 'requests' }}</span
         >
-        <button v-if="view === 'folders' || view === 'all'" class="button" @click="edit?.show()">
-          <FolderPlus />New folder
+        <button
+          v-if="view === 'folders' || view === 'all'"
+          class="button"
+          aria-label="New folder"
+          title="New folder"
+          @click="edit?.show()"
+        >
+          <FolderPlus /><span>New folder</span>
         </button>
         <button v-if="history && pool.length" class="plain" @click="clear()">
           <Trash2 />Clear history
+        </button>
+      </div>
+      <div v-if="formats" class="formats" role="group" aria-label="Format">
+        <button
+          v-for="[key, name, count] in counts"
+          :key="key"
+          class="plain"
+          :data-format="key"
+          :aria-pressed="format === key"
+          @click="switchFormat(key)"
+        >
+          {{ name }} <span>{{ count }}</span>
         </button>
       </div>
     </div>
     <div v-if="pool.length && !['folders', 'series', 'downloads'].includes(view)" class="refine">
       <GalleryFilters
         :filter="filters"
-        :options="options"
-        :pool="pool"
+        :options="shownOptions"
+        :pool="formatPool"
         :query="q"
         :selecting="selecting"
         :selection-label="selecting ? 'Cancel' : 'Select'"
@@ -331,15 +395,11 @@ const hasResults = computed(() =>
         <Trash2 />Remove
       </button>
     </div>
-    <DesktopSaved
-      v-if="DesktopSaved && view === 'all'"
-      :query="query"
-      @count="desktopCount = $event"
-    />
     <h2 v-if="hasResults && !folder && view !== 'series'" class="visually-hidden">
       {{ parts.find((p) => p[0] === view)?.[1] }}
     </h2>
-    <div v-if="unavailable" class="blank empty" role="status">
+    <div v-if="pending" class="blank" role="status">Loading favorites…</div>
+    <div v-else-if="unavailable" class="blank empty" role="status">
       <h2>
         {{
           view === 'downloads'
@@ -349,14 +409,13 @@ const hasResults = computed(() =>
       </h2>
       <p>Unavailable wallpapers can reappear if republished.</p>
     </div>
-    <div
-      v-else-if="!hasResults && !(view === 'all' && desktopCount)"
-      class="blank empty"
-      role="status"
-    >
+    <div v-else-if="!hasResults" class="blank empty" role="status">
       <Folder v-if="view === 'folders' || folder" /><Heart v-else />
       <h2>{{ empty }}</h2>
       <button v-if="query" class="button" @click="searchLibrary('')">Clear search</button>
+      <RouterLink v-else-if="format === 'desktop'" class="button primary" to="/desktop"
+        >Explore Desktop</RouterLink
+      >
       <RouterLink v-else-if="folder" class="button primary" to="/saved"
         >Choose from favorites</RouterLink
       >
@@ -372,8 +431,8 @@ const hasResults = computed(() =>
       <RouterLink v-for="f in folders" :key="f.id" :to="folderLink(f.id)" class="spread">
         <span class="inline"
           ><img
-            v-if="known.has(f.ids[0])"
-            :src="byId(f.ids[0]).thumb"
+            v-if="folderThumb(f.ids[0])"
+            :src="folderThumb(f.ids[0])"
             v-bind="mediaEvents"
             alt=""
           /><Folder v-else />{{ f.name }}</span
@@ -385,12 +444,20 @@ const hasResults = computed(() =>
       <CollectionCard v-for="c in list" :key="c.id" :collection="c" />
     </div>
     <div v-else-if="view === 'downloads'" class="request-log">
-      <HistoryList :items="items" :rows="rows" />
+      <HistoryList :items="portraits" :rows="rows" />
     </div>
-    <Grid
-      v-else-if="items.length"
-      :compact="compact"
+    <DesktopSaved
+      v-else-if="DesktopSaved && formats && format !== 'mobile'"
       :items="items"
+      :selection="selection"
+      :selectable="selecting"
+      :landscape="format === 'desktop'"
+      @toggle="select"
+    />
+    <Grid
+      v-else-if="portraits.length"
+      :compact="compact"
+      :items="portraits"
       :selection="selection"
       :selectable="selecting"
       @toggle="select"
@@ -399,6 +466,87 @@ const hasResults = computed(() =>
   </section>
 </template>
 <style scoped>
+.formats {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #0a101adb;
+  margin-left: auto;
+}
+.formats button {
+  min-height: 44px;
+  gap: 8px;
+  padding: 0 20px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 650;
+  justify-content: center;
+}
+.formats [aria-pressed='true'] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 15%, #0d1523);
+}
+.formats span {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 520;
+}
+@media (max-width: 740px) {
+  .formats {
+    width: 100%;
+    margin: 0;
+  }
+  .formats button {
+    flex: 1 1 auto;
+    padding: 0 5px;
+    font-size: 14px;
+    gap: 5px;
+  }
+}
+@media (max-width: 359px) {
+  .formats button {
+    padding: 0 2px;
+    font-size: 13px;
+    gap: 3px;
+  }
+  .formats span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 980px) {
+  .mixedTools .formats {
+    width: 100%;
+    margin-left: 0;
+  }
+  .mixedTools .formats button {
+    flex: 1 1 auto;
+  }
+  .filter.mixedTools > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .filter.mixedTools .actions button {
+    width: 44px;
+    padding: 0;
+  }
+  .mixedTools .actions span {
+    display: none;
+  }
+}
+@media (max-width: 430px) {
+  .filter.mixedTools {
+    margin-bottom: 12px;
+  }
+}
+.uncropped :deep(.portrait img) {
+  object-fit: contain;
+  object-position: center;
+  transform: none;
+}
 .missing {
   margin-bottom: 20px;
 }
@@ -508,7 +656,7 @@ span.library-owner {
 .folders img {
   width: 50px;
   height: 66px;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 4px 12px;
 }
 .folders svg {

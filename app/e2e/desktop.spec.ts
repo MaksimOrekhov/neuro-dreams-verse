@@ -1,3 +1,5 @@
+import { seed, button } from './helpers'
+import { artworks } from '../src/staticCatalog'
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -440,4 +442,188 @@ test('Desktop does not reuse the Hero order when the next viewer starts on a fil
   await page.locator('.tile').first().click()
   await page.keyboard.press('ArrowRight')
   await expect(page).toHaveURL(/view=desktop-scenery-3$/)
+})
+
+const savedURL = './?desktop=true#/saved'
+const preference = 'preferences.desktop.works.guest'
+const desktopSlug = (i: number) => fixture.works[i % 2].slug + '-' + i
+const mobileIds = artworks
+  .filter((w) => w.size.height > w.size.width)
+  .slice(-10)
+  .map((w) => w.id)
+async function mixedLibrary(page: Page, mobile: number, wide: number) {
+  const saved = mobileIds.slice(0, mobile)
+  const rows: (string | number)[] = []
+  for (let i = 0; i < Math.max(mobile, wide); i++) {
+    if (i < wide) rows.push(desktopSlug(i))
+    if (i < mobile) rows.push(saved[mobile - i - 1])
+  }
+  await serve(page, Math.max(wide, 2))
+  await seed(page, { saved, [preference]: rows })
+  await page.goto(savedURL)
+  await expect(page.locator('.formats span')).toHaveText([
+    String(mobile + wide),
+    String(mobile),
+    String(wide),
+  ])
+}
+
+for (const [mobile, wide] of [
+  [9, 1],
+  [5, 5],
+  [1, 9],
+  [10, 92],
+]) {
+  test('Mixed Saved geometry and counters @critical ' + mobile + '/' + wide, async ({ page }) => {
+    await mixedLibrary(page, mobile, wide)
+    const grid = page.locator('.mixed')
+    await expect(grid.locator('article')).toHaveCount(mobile + wide)
+    const order = await grid
+      .locator('article')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-work')))
+    for (const width of [320, 740, 741, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(grid).toHaveAttribute('data-layout', width <= 740 ? 'masonry' : 'justified')
+      await expect
+        .poll(() =>
+          grid.evaluate((el) => {
+            const boxes = [...el.querySelectorAll('article')].map((c) => c.getBoundingClientRect())
+            const parent = el.getBoundingClientRect()
+            return (
+              document.documentElement.scrollWidth <= innerWidth &&
+              boxes.every(
+                (r, i) =>
+                  r.width > 110 &&
+                  r.left >= parent.left - 1 &&
+                  r.right <= parent.right + 1 &&
+                  boxes
+                    .slice(i + 1)
+                    .every(
+                      (n) =>
+                        n.left >= r.right - 1 ||
+                        r.left >= n.right - 1 ||
+                        n.top >= r.bottom - 1 ||
+                        r.top >= n.bottom - 1,
+                    ),
+              ) &&
+              [...el.querySelectorAll('img')].every(
+                (img) => getComputedStyle(img).objectFit === 'contain',
+              )
+            )
+          }),
+        )
+        .toBe(true)
+    }
+    expect(
+      await grid
+        .locator('article')
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-work'))),
+    ).toEqual(order)
+    await page.locator('[data-format=desktop]').click()
+    await expect(grid.locator('.saved-wide')).toHaveCount(wide)
+    await expect(grid).toHaveAttribute('data-layout', 'landscape')
+    await page.locator('[data-format=mobile]').click()
+    await expect(page.locator('.library .grid article')).toHaveCount(mobile)
+    await page.goBack()
+    await expect(grid.locator('article')).toHaveCount(wide)
+  })
+}
+
+test('Mixed Saved empty and single work', async ({ page }) => {
+  await mixedLibrary(page, 0, 0)
+  await expect(page.locator('.empty')).toContainText('Your favorites will appear here')
+  await page.locator('[data-format=desktop]').click()
+  await expect(page.locator('.empty')).toContainText('No desktop wallpapers saved')
+  await mixedLibrary(page, 0, 1)
+  await expect(page.locator('.mixed article')).toHaveCount(1)
+})
+
+test('Mixed Saved search, tab order and scrolled viewer return', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 752 })
+  await mixedLibrary(page, 8, 8)
+  const search = page.getByRole('searchbox')
+  await search.fill(fixture.works[0].title)
+  await expect(page.locator('.formats span')).toHaveText(['4', '0', '4'])
+  await search.fill('')
+  const links = page.locator('.mixed .target')
+  await expect(links).toHaveCount(16)
+  await links.first().focus()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.mixed .heart').first()).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(links.nth(1)).toBeFocused()
+  await links.nth(10).evaluate((a) => a.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const y = await page.evaluate(() => scrollY)
+  await links.nth(10).click()
+  await expect(page).toHaveURL(/view=desktop-scenery-5$/)
+  await page.getByRole('button', { name: 'Next artwork' }).click()
+  await expect(page).toHaveURL(/view=desktop-character-6$/)
+  await page.getByRole('button', { name: 'Back to Saved' }).click()
+  await expect(links.nth(10)).toBeFocused()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(y, 0)
+})
+
+async function selectEverything(page: Page) {
+  await button(page, 'Select').click()
+  await button(page, 'Select all').click()
+}
+
+test('Mixed Saved files both formats together, moves, removes and reverts as a group @critical', async ({
+  page,
+}) => {
+  await mixedLibrary(page, 2, 2)
+  await selectEverything(page)
+  await button(page, 'Add to folder').click()
+  await page.getByRole('textbox', { name: 'Folder name' }).fill('Evening')
+  await button(page, 'Save 4 artworks').click()
+  await page.locator('.parts [href="#/saved?view=folders"]').click()
+  const folder = page.locator('.folders a').filter({ hasText: 'Evening' })
+  await expect(folder).toContainText('4')
+  await folder.click()
+  await page.reload()
+  await expect(page.locator('.mixed article')).toHaveCount(4)
+  await selectEverything(page)
+  await button(page, 'Move').click()
+  await page.getByRole('textbox', { name: 'Folder name' }).fill('Dawn')
+  await button(page, 'Move 4 artworks').click()
+  await expect(page.locator('.empty')).toContainText('This folder is empty')
+  await button(page, 'Undo').click()
+  await expect(page.locator('.mixed article')).toHaveCount(4)
+  await selectEverything(page)
+  await button(page, 'Remove').click()
+  await expect(page.locator('.formats span')).toHaveText(['0', '0', '0'])
+  await button(page, 'Undo').click()
+  await expect(page.locator('.formats span')).toHaveText(['4', '2', '2'])
+  await page.goto('./#/saved')
+  await expect(page.locator('.formats')).toHaveCount(0)
+  await expect(page.locator('.grid article')).toHaveCount(2)
+  await page.locator('.grid .heart').first().click()
+  await expect(page.locator('.grid article')).toHaveCount(1)
+  await page.goto(savedURL)
+  await expect(page.locator('.formats span')).toHaveText(['3', '1', '2'])
+  await page.locator('.parts [href="#/saved?view=folders"]').click()
+  await expect(folder).toContainText('3')
+})
+
+test('Mixed Saved synchronizes tabs and keeps newer changes on a stale Undo', async ({
+  page,
+  context,
+}) => {
+  await mixedLibrary(page, 1, 3)
+  const other = await context.newPage()
+  await serve(other, 3)
+  await other.goto(savedURL)
+  await expect(other.locator('.formats span')).toHaveText(['4', '1', '3'])
+  const hearts = page.locator('.mixed .heart')
+  await hearts.first().focus()
+  await page.keyboard.press('Enter')
+  await expect(hearts.first()).toBeFocused()
+  await expect(other.locator('.formats span')).toHaveText(['3', '1', '2'])
+  await other.locator('.saved-wide .heart').first().click()
+  await expect(page.locator('.formats span')).toHaveText(['2', '1', '1'])
+  await button(page, 'Undo').click()
+  await expect(page.getByText('Newer changes kept', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.formats span')).toHaveText(['2', '1', '1'])
+  await other.close()
 })

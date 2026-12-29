@@ -3,7 +3,7 @@ import { track } from '../analytics/events'
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { Grid2X2, Grid3X3, SlidersHorizontal, SquareCheck, X } from '@lucide/vue'
-import type { Work } from './catalog'
+import type { Searchable } from './browse'
 import { blank, colors, countWorks, filterWorks, sorts, type Filters, type Options } from './browse'
 import { compact } from './browseRoute'
 import { usePanel } from './browsePanel'
@@ -14,7 +14,7 @@ import GalleryColors from './GalleryColors.vue'
 const props = defineProps<{
   filter: Filters
   options: Options
-  pool: Work[]
+  pool: Searchable[]
   query: string
   selecting: boolean
   selectionLabel?: string
