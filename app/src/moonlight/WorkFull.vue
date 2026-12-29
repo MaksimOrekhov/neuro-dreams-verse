@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { Sparkles, X, ZoomIn, ZoomOut } from '@lucide/vue'
-import type { RouteLocationRaw } from 'vue-router'
+import type { avatarLink } from './avatarNavigation'
 import type { Work } from './catalog'
 import { usePanel } from './browsePanel'
 import GalleryImage from './GalleryImage.vue'
 
-const props = defineProps<{ work: Work; avatar?: RouteLocationRaw }>()
+const props = defineProps<{ work: Work; avatar?: ReturnType<typeof avatarLink> }>()
 // Replace the modal's history entry, keeping the underlying Artwork page.
 const panelEntry = () => history.state?.galleryPanel === 'full'
 const zoom = ref(false)
-const { dialog, close, open, opened } = usePanel('full', () => {
-  zoom.value = false
-})
+const { dialog, close, open, opened } = usePanel(
+  'full',
+  () => {
+    zoom.value = false
+  },
+  () => props.avatar?.state,
+)
 defineExpose({ open })
 
 async function toggle(event?: MouseEvent) {

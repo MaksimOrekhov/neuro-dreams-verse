@@ -1,8 +1,12 @@
 import { onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type HistoryState } from 'vue-router'
 
 // Put a modal in history so native Back and the close button dismiss the same layer.
-export function usePanel(name: string, prepare?: () => void) {
+export function usePanel(
+  name: string,
+  prepare?: () => void,
+  entryState?: () => HistoryState | undefined,
+) {
   const route = useRoute()
   const router = useRouter()
   const dialog = ref<HTMLDialogElement>()
@@ -24,7 +28,7 @@ export function usePanel(name: string, prepare?: () => void) {
     void router.push({
       path: route.path,
       query: { ...route.query, panel: name },
-      state: { galleryPanel: name },
+      state: { ...entryState?.(), galleryPanel: name },
     })
   }
   function close() {

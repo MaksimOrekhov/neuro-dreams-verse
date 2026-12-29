@@ -24,8 +24,18 @@ const sources = {
 // Keep the list entry itself (including sort, filters, scroll and focused tile)
 // in browser history. The URL of a shared avatar must not embed private filters.
 export function avatarLink(router: Router, work: Work) {
-  const back = router.options.history.state.back
-  const source = typeof back === 'string' ? String(router.resolve(back).name) : ''
+  const { back, galleryPanel, avatarSource } = router.options.history.state
+  const parent = typeof back === 'string' ? router.resolve(back) : undefined
+  const route = router.currentRoute.value
+  // The full-screen entry replaces itself with the editor. Its immediate
+  // parent is Artwork, so a reload must recover the list captured on open.
+  const fromPanel =
+    galleryPanel === 'full' &&
+    route.query.panel === 'full' &&
+    parent?.name === 'work' &&
+    parent.path === route.path &&
+    typeof avatarSource === 'string'
+  const source = fromPanel ? avatarSource : String(parent?.name)
   return {
     path: '/avatar/' + work.slug,
     state: { avatarSource: Object.hasOwn(sources, source) ? source : 'work' },
