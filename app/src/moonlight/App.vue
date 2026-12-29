@@ -9,7 +9,7 @@ import {
   refreshDesktop,
   lighting as desktopLighting,
 } from './desktop/channel'
-import { useMediaQuery } from '@vueuse/core'
+import { useMediaQuery, useMounted } from '@vueuse/core'
 import { Monitor, House, Images, Layers3, Heart, Search, X, Copy } from '@lucide/vue'
 import { works, deck, collections } from './catalog'
 import { paint } from './art'
@@ -89,7 +89,10 @@ watch(
     }
   },
 )
-const wide = useMediaQuery('(min-width: 741px)')
+// Generated pages always start with four links. Match that HTML during hydration.
+const mounted = useMounted()
+const wideViewport = useMediaQuery('(min-width: 741px)')
+const wide = computed(() => (!publicDocument || mounted.value) && wideViewport.value)
 const menu = computed(
   () =>
     [
