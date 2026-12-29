@@ -23,7 +23,7 @@ run(
     assert.equal(Math.floor(row.server_version_num / 10000), 17)
     await Promise.all([upgrade(), upgrade(), upgrade()])
     await upgrade()
-    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 10)
+    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 11)
     const api = database(runtime)
     try {
       await assertReady(api, runtime.media)
@@ -92,7 +92,7 @@ run(
     )
     assert.deepEqual(rows, [{ works: null, journal: null }])
     await upgrade()
-    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 10)
+    assert.equal((await pool.query('select * from ndv_migrations')).rowCount, 11)
   },
 )
 
@@ -263,19 +263,23 @@ run(
       actual.releases.map((r) => r.id),
     )
     for (const theme of new Set(works.map((w) => w.theme))) {
-      const expected = buildCatalog({
-        ...live,
-        home: { ...live.home, latestCount: works.length },
-      }).latest.filter((w) => w.theme === theme)
+      // SQL reads the imported values. Editorial corrections are applied by the site.
+      const expected = live.works
+        .filter(
+          (w) =>
+            w.theme === theme ||
+            live.releases.some((r) => r.members.includes(w.id) && r.themes?.includes(theme)),
+        )
+        .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.id - b.id)
       assert.deepEqual(
         (await pool.query(themeQuery, [theme, 3])).rows.map((r) => Number(r.id)),
         expected.slice(0, 3).map((w) => w.id),
       )
     }
     const releases =
-      await list(`select jsonb_build_object('id',id,'slug',slug,'theme',theme,'title',title,'description',description,'publishedAt',published_at,'number',number,'cover',cover,
+      await list(`select jsonb_strip_nulls(jsonb_build_object('id',id,'slug',slug,'theme',theme,'themes',themes,'title',title,'description',description,'publishedAt',published_at,'number',number,'cover',cover,
 'members',array(select work_id from release_members where release_id=r.id order by position),
-'swatches',array(select color from release_swatches where release_id=r.id order by position)) as value from releases r order by number`)
+'swatches',array(select color from release_swatches where release_id=r.id order by position))) as value from releases r order by number`)
     assert.deepEqual(releases, live.releases)
     assert.deepEqual(
       await list(

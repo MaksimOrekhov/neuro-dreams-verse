@@ -52,7 +52,10 @@ export function parsePublic(body: string) {
     }
   }
   for (const release of catalog.releases) {
-    fields(release, 'slug title theme publishedAt id number description swatches cover members')
+    fields(
+      release,
+      'slug title theme themes publishedAt id number description swatches cover members',
+    )
     positive(release.number)
   }
   if ([...catalog.works, ...catalog.releases].some((entry) => entry.publishedAt.startsWith('0000')))

@@ -79,8 +79,13 @@ export const releases = pgTable(
     number: integer().unique().notNull(),
     description: text().notNull(),
     cover: id('cover').notNull(),
+    themes: text().array(),
   },
   (t) => [
+    check(
+      'release_themes',
+      sql`themes is null or (cardinality(themes) between 1 and 12 and array_ndims(themes)=1 and array_lower(themes,1)=1 and themes[1]=theme and array_position(themes, null) is null)`,
+    ),
     unique('release_theme').on(t.id, t.theme),
     check(
       'release_metadata',

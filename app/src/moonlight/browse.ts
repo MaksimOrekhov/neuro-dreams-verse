@@ -32,7 +32,7 @@ const distinct = (items: string[]) => Array.from(new Set(items.filter(Boolean)))
 export type Searchable = Filterable & { title: string; tags: string[] }
 export function choices(pool: Searchable[]): Options {
   return {
-    theme: distinct(pool.map((w) => w.theme)),
+    theme: distinct(pool.flatMap((w) => w.themes ?? [w.theme])),
     palette: distinct(pool.flatMap((w) => w.palette)),
     light: distinct(pool.map((w) => w.light)),
     hair: distinct(pool.map((w) => w.hair)),
@@ -57,6 +57,7 @@ export function readFilters(query: LocationQuery, options: Options): Filters {
     const value = Array.isArray(values) ? values[0] : values
     if (value) params.set(key, value.toLowerCase())
   }
+  if (params.get('theme') === 'myth') params.set('theme', 'mythology')
   const { hair, light, palette } = readCriteria(params)
   const sort = params.get('sort') || ''
   return {
@@ -79,8 +80,8 @@ export function writeFilters(filter: Filters) {
   }
 }
 const words = (query: string) => query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-const keywords = (work: Searchable) =>
-  [work.title, work.theme, work.light, work.hair, ...work.palette, ...work.tags]
+const keywords = (work: Searchable, topics = work.themes ?? [work.theme]) =>
+  [work.title, ...topics, work.light, work.hair, ...work.palette, ...work.tags]
     .join(' ')
     .toLowerCase()
 
@@ -88,7 +89,12 @@ export function findCollections(pool: Collection[], query: string) {
   const terms = words(query)
   if (!terms.length) return pool
   return pool.filter((c) => {
-    const text = [c.title, c.description, c.theme, ...c.members.map((id) => keywords(byId(id)))]
+    const text = [
+      c.title,
+      c.description,
+      ...c.themes,
+      ...c.members.map((id) => keywords(byId(id), [])),
+    ]
       .join(' ')
       .toLowerCase()
     return terms.every((t) => text.includes(t))

@@ -89,9 +89,11 @@ async function legacyReceipt(ctx) {
   await q('insert into catalog_revisions(latest_count,active) values(4,true)')
   const values = {}
   for (const [table, order] of Object.entries(relations)) {
+    // The original receipt predates the optional release themes column.
+    const row = table === 'releases' ? "(to_jsonb(t) - 'themes')" : 'to_jsonb(t)'
     values[table] = (
       await q(
-        `select encode(sha256(convert_to(string_agg(encode(sha256(convert_to(to_jsonb(t)::text,'UTF8')),'hex'),'' order by ${order}),'UTF8')),'hex') as h from ${table} t`,
+        `select encode(sha256(convert_to(string_agg(encode(sha256(convert_to(${row}::text,'UTF8')),'hex'),'' order by ${order}),'UTF8')),'hex') as h from ${table} t`,
       )
     ).rows[0].h
   }

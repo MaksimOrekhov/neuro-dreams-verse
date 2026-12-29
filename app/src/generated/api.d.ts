@@ -527,7 +527,20 @@ export interface operations {
                 slug: string
                 title: string
                 /** @enum {string} */
-                theme: 'Celestial' | 'Gothic' | 'Nature' | 'Myth'
+                theme:
+                  | 'Fantasy'
+                  | 'Mythology'
+                  | 'Celestial'
+                  | 'Gothic'
+                  | 'Nature'
+                  | 'Fashion'
+                  | 'Cyberpunk'
+                  | 'Sci-Fi'
+                  | 'Warriors'
+                  | 'Royalty'
+                  | 'Urban'
+                  | 'Seasonal'
+                  | 'Myth'
                 /** Format: date */
                 publishedAt: string
                 id: number
@@ -576,10 +589,37 @@ export interface operations {
                 slug: string
                 title: string
                 /** @enum {string} */
-                theme: 'Celestial' | 'Gothic' | 'Nature' | 'Myth'
+                theme:
+                  | 'Fantasy'
+                  | 'Mythology'
+                  | 'Celestial'
+                  | 'Gothic'
+                  | 'Nature'
+                  | 'Fashion'
+                  | 'Cyberpunk'
+                  | 'Sci-Fi'
+                  | 'Warriors'
+                  | 'Royalty'
+                  | 'Urban'
+                  | 'Seasonal'
+                  | 'Myth'
                 /** Format: date */
                 publishedAt: string
                 id: string
+                themes?: (
+                  | 'Fantasy'
+                  | 'Mythology'
+                  | 'Celestial'
+                  | 'Gothic'
+                  | 'Nature'
+                  | 'Fashion'
+                  | 'Cyberpunk'
+                  | 'Sci-Fi'
+                  | 'Warriors'
+                  | 'Royalty'
+                  | 'Urban'
+                  | 'Seasonal'
+                )[]
                 number: number
                 description: string
                 swatches: string[]
@@ -742,7 +782,20 @@ export interface operations {
               slug: string
               title: string
               /** @enum {string} */
-              theme: 'Celestial' | 'Gothic' | 'Nature' | 'Myth'
+              theme:
+                | 'Fantasy'
+                | 'Mythology'
+                | 'Celestial'
+                | 'Gothic'
+                | 'Nature'
+                | 'Fashion'
+                | 'Cyberpunk'
+                | 'Sci-Fi'
+                | 'Warriors'
+                | 'Royalty'
+                | 'Urban'
+                | 'Seasonal'
+                | 'Myth'
               /** Format: date */
               publishedAt: string
               id: number
@@ -934,10 +987,37 @@ export interface operations {
               slug: string
               title: string
               /** @enum {string} */
-              theme: 'Celestial' | 'Gothic' | 'Nature' | 'Myth'
+              theme:
+                | 'Fantasy'
+                | 'Mythology'
+                | 'Celestial'
+                | 'Gothic'
+                | 'Nature'
+                | 'Fashion'
+                | 'Cyberpunk'
+                | 'Sci-Fi'
+                | 'Warriors'
+                | 'Royalty'
+                | 'Urban'
+                | 'Seasonal'
+                | 'Myth'
               /** Format: date */
               publishedAt: string
               id: string
+              themes?: (
+                | 'Fantasy'
+                | 'Mythology'
+                | 'Celestial'
+                | 'Gothic'
+                | 'Nature'
+                | 'Fashion'
+                | 'Cyberpunk'
+                | 'Sci-Fi'
+                | 'Warriors'
+                | 'Royalty'
+                | 'Urban'
+                | 'Seasonal'
+              )[]
               number: number
               description: string
               swatches: string[]

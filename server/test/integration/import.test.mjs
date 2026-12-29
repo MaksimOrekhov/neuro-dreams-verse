@@ -9,7 +9,7 @@ import { importCatalog } from '../../scripts/catalog/import.mts'
 import { readSnapshot, fingerprint } from '../../scripts/catalog/snapshot.mts'
 import { publicRoot, verify } from '../../scripts/catalog/source.mts'
 import { live } from '../../../app/src/content/live.ts'
-import { latestQuery, editionOrder } from '../../scripts/catalog-reads.mjs'
+import { latestQuery, editionOrder, themeQuery } from '../../scripts/catalog-reads.mjs'
 import { baseline, baselineRoot } from '../catalog-v1.mjs'
 
 function fixture(name, fn) {
@@ -71,6 +71,39 @@ fixture(
     } finally {
       await api.end()
     }
+  },
+)
+
+fixture(
+  'release themes round-trip and reverting to the old scalar preserves its shape',
+  async ({ run, read, pool, count }) => {
+    const data = structuredClone(baseline)
+    const release = data.releases[0]
+    assert.equal((await run(data)).result, 'applied')
+    assert.deepEqual(await read(), baseline)
+    release.themes = [release.theme, 'Sci-Fi', 'Cyberpunk']
+    const change = await run(data)
+    assert.equal(change.result, 'applied')
+    assert.equal(change.releases.updated, 1)
+    assert.equal(change.works.updated, 0)
+    assert.deepEqual(await read(), data)
+    assert.equal((await run(data)).result, 'unchanged')
+    assert.equal(
+      (await pool.query("select id from themes where id in ('Sci-Fi','Cyberpunk')")).rowCount,
+      2,
+    )
+    assert.deepEqual(
+      (await pool.query(themeQuery, ['Sci-Fi', 100])).rows.map((r) => Number(r.id)).sort(),
+      [...release.members].sort(),
+    )
+    release.themes.reverse()
+    assert.equal((await run(data)).result, 'blocked')
+    release.themes = [release.theme, release.theme]
+    assert.equal((await run(data)).result, 'blocked')
+    assert.equal(await count(), 2)
+    delete release.themes
+    assert.equal((await run(data)).result, 'applied')
+    assert.deepEqual(await read(), baseline)
   },
 )
 

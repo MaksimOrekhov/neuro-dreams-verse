@@ -183,3 +183,41 @@ test('two Gothic releases retain independent routes, search, filters and storage
   await router.push('/wallpapers?theme=gothic&q=midnight')
   assert.deepEqual(sourceOrder(current()), [20])
 })
+
+test('ordered release themes are inherited once without mutating signed input', () => {
+  const data = structuredClone(manifest)
+  const release = data.releases[0]
+  release.themes = [release.theme, 'Sci-Fi', 'Fashion']
+  data.releases.push({
+    ...release,
+    id: 'shared',
+    slug: 'shared',
+    number: 99,
+    themes: [release.theme, 'Fashion', 'Urban'],
+  })
+  const original = structuredClone(data)
+  const catalog = buildCatalog(data)
+  assert.deepEqual(data, original)
+  for (const id of release.members)
+    assert.deepEqual(catalog.byId.get(id).themes, [...release.themes, 'Urban'])
+  for (const theme of ['Sci-Fi', 'Fashion', 'Urban'])
+    assert.deepEqual(
+      ids(results(catalog.artworks, theme, defaults())).sort(),
+      [...release.members].sort(),
+    )
+  for (const values of [
+    [],
+    [release.theme, release.theme],
+    ['Urban', release.theme],
+    [release.theme, 'Myth'],
+    ['Unknown'],
+    null,
+    'Fantasy',
+  ]) {
+    release.themes = values
+    assert.throws(() => buildCatalog(data), /themes/)
+  }
+  delete release.themes
+  data.works[0].themes = ['Urban']
+  assert.throws(() => buildCatalog(data), /themes/)
+})

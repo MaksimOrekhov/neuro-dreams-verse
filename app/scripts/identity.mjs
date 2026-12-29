@@ -97,7 +97,11 @@ function point(pair, key, scene) {
   return pair.map((v) => Math.round(v * 100) + '%').join(' ')
 }
 export async function assign(folder, draft, entries, past) {
-  fields(draft, 'key title description theme publishedAt swatches cover works')
+  fields(
+    draft,
+    'key title description theme publishedAt swatches cover works' +
+      (draft?.themes === undefined ? '' : ' themes'),
+  )
   const keyOK = (k) => typeof k === 'string' && /^[a-zA-Z0-9_-]{1,96}$/.test(k)
   if (!keyOK(draft.key) || !Array.isArray(draft.works) || !draft.works.length)
     reject('INVALID_DRAFT', 'works')
@@ -179,6 +183,7 @@ export async function assign(folder, draft, entries, past) {
     title,
     description,
     theme,
+    ...(draft.themes === undefined ? {} : { themes: draft.themes }),
     publishedAt,
     swatches,
     cover,

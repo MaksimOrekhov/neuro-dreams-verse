@@ -15,7 +15,7 @@ export function buildVolumes({ releases, artworks, byId }: Catalog) {
       .slice(0, 4)
     const keywords = [
       name,
-      release.theme,
+      ...release.themes,
       description,
       ...palette,
       ...works.flatMap((a) => [a.name, ...a.tags]),

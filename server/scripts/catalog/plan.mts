@@ -124,7 +124,12 @@ export async function plan(query: Query, source: Source, prior?: Manifest) {
   const refreshPins = featured || data.home.featured.some((f) => changedMembers.has(f.release))
   const collections = !same(data.home.collections, prior?.home.collections)
   const layout = !prior || !same(order(data), order(prior))
-  const themes = [...new Set(data.works.map((w) => w.theme))]
+  const themes = [
+    ...new Set([
+      ...data.works.map((w) => w.theme),
+      ...data.releases.flatMap((r) => r.themes ?? []),
+    ]),
+  ]
   const beforeThemes = new Set(
     (await query<{ id: string }>('select id from themes')).rows.map((r) => r.id),
   )

@@ -1,0 +1,2 @@
+ALTER TABLE "releases" ADD COLUMN "themes" text[];--> statement-breakpoint
+ALTER TABLE "releases" ADD CONSTRAINT "release_themes" CHECK (themes is null or (cardinality(themes) between 1 and 12 and array_ndims(themes)=1 and array_lower(themes,1)=1 and themes[1]=theme and array_position(themes, null) is null));

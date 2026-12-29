@@ -28,7 +28,7 @@ All requests have exactly version (integer 1), operation (string) and the extra 
 
 | Operation | Extra required fields | Returned data and effects |
 |---|---|---|
-| capabilities | none | themes, colors, lighting, hair, roles, ratios, limits, text and URL rules, operations |
+| capabilities | none | themes, themeDescriptions, collectionThemes, colors, lighting, hair, roles, ratios, limits, text and URL rules, operations |
 | status | none | localOnly, base (HEAD), releases (active editorial IDs), read-only |
 | prepare | draft | candidate and private report, assigns IDs |
 | validate | draft | same full recomputation and private report, no checkout mutation |
@@ -36,7 +36,7 @@ All requests have exactly version (integer 1), operation (string) and the extra 
 | activate | draft, base (reviewed SHA), approval (APPROVE- followed by reviewId) | recomputes from ZIP and writes local files under lock. Adds state, Activated locally or Already active |
 | withdraw | reserved | NOT_ENABLED in v1. Use separately reviewed manual recovery pending #34 |
 
-The [shared fixture](../app/tests/studio/cases.json) contains the complete example draft. Required fields only.
+The [shared fixture](../app/tests/studio/cases.json) contains an example single-theme draft. The only optional draft field is `themes`.
 
 - key is a stable private identifier matching [A-Za-z0-9_-] of length 1–96. title and description are public English copy. theme comes from capabilities. publishedAt is YYYY-MM-DD. swatches is a nonempty distinct list of #RRGGBB colors. cover is a selected work key.
 - works is a nonempty ordered array. Every item has key, scene (positive integer), title, alt, portrait, landscape, tags, palette, hair and light. Choose distinct tags and palette entries, with traits from capabilities. No source path, Best, rating, generation settings, reward or credentials. Public copy starts with a letter or digit and allows ASCII letters, digits, spaces and . , ! ? ' - up to 300 characters. Use titles starting with letters and avoid technical terms, URLs and quality labels.
@@ -63,3 +63,17 @@ Run node tests/studio/fixtures.mjs ABSOLUTE_PRIVATE_DIRECTORY from app to materi
 2. CI checks the merge delta against its first parent, validates history and assets and exercises the real artifact alongside the frozen visual suite. Keep the approved data private. Match the report and PR head to local evidence before merge. CI cannot independently attest to an author's local consent.
 3. Only a successful main deployment with matching revision.json, HTML revision, links and representative download hashes qualifies as verified. Hash routes share one HTML shell. Chromium checks each collection and work before deployment and again on Pages, including the actual WebP link and preview readiness. Post-deploy readback distinguishes superseded, timeout, mismatch and unreachable. Do not infer Live from PR or merge status.
 4. For rollback use the existing Pages recovery procedure. Never force-push. Manual removal and broader lifecycle changes need separate review. Preserve old URLs and saved IDs.
+
+## Mobile collection themes (NDV-054, NS-069)
+
+Read `capabilities.themes` and `themeDescriptions` for the current keys and their editorial meaning. When `collectionThemes.primaryFirst` is true the draft accepts these fields together.
+
+```json
+{ "theme": "Fantasy", "themes": ["Fantasy", "Royalty"] }
+```
+
+- Keep the scalar `theme` required. If supplied, `themes` lists the primary first, then distinct secondary keys in author order. Reject empty, mismatched, repeated and unknown values. A single theme can omit the list. Historical scalar `Myth` and the URL `?theme=myth` resolve to Mythology. Use canonical keys in arrays.
+- Choose themes that describe the series. A circular backdrop on a fashion portrait does not establish a celestial theme. If an older site lacks the capability, send the scalar only for a single supported theme. Block a multi-theme submission until the author resolves it.
+- Carry both fields through prepare, review, validate and activate. The review report displays them in order. Any change requires a fresh approval. Keep the primary on each work. Derive search and filter membership from all releases containing the work, deduplicated by work ID. Desktop categories are independent.
+- For an API deployment apply server migration 0010 and deploy the updated readers before publishing multi-theme data. The optional column on releases stays NULL for scalar records, preserving their original receipt and JSON field set. Existing public editions 6–11 use curated display overrides in the shared catalog projection until explicit lists replace them. The signed publication log and media stay intact.
+- Check with `node --experimental-strip-types --test tests/{catalog,collections,provider,studio}.test.mjs` in app (Bash). The server import suite exercises change, retry, rejection and return to scalar on a disposable PostgreSQL database.

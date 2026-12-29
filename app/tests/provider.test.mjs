@@ -232,3 +232,14 @@ test('reapplying a cached publication retains outstanding failures until actual 
   assert.equal(snapshot.value.mode, 'static')
   provider.dispose()
 })
+
+test('API and static projections share corrections and honor explicit themes', () => {
+  const data = structuredClone(valid)
+  const read = () => parsePublic(JSON.stringify(data)).value
+  assert.deepEqual(read().byId.get(10006).themes, ['Fashion'])
+  const release = data.catalog.releases.find((r) => r.id === 'in-the-round')
+  release.themes = ['Celestial', 'Sci-Fi']
+  assert.deepEqual(read().byId.get(10006).themes, release.themes)
+  release.themes.push('Sci-Fi')
+  assert.throws(read, /themes/)
+})

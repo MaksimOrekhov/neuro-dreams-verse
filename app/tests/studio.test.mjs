@@ -177,3 +177,29 @@ test('read-back retries stale markers and distinguishes corrupt bytes, timeout a
     assert.equal(await verifyLive(expected, site, stale, 1), 'unreachable')
   }
 })
+
+test('optional themes survive review and invalidate approval when changed', async (t) => {
+  const { run, folder, index } = await setup(t)
+  const { data: capabilities } = await run({ version: 1, operation: 'capabilities' })
+  assert.equal(capabilities.themes.length, 12)
+  assert.deepEqual(Object.keys(capabilities.themeDescriptions), capabilities.themes)
+  assert.equal(capabilities.collectionThemes.primaryFirst, true)
+  const q = request(cases[0])
+  q.draft.theme = 'Fashion'
+  q.draft.themes = ['Fashion', 'Urban']
+  const { data } = await run({ ...q, operation: 'review', preview: false })
+  assert.deepEqual(data.entry.release.themes, q.draft.themes)
+  assert.match(await readFile(join(folder, data.report), 'utf8'), /Fashion · Urban/)
+  assert.ok(data.entry.works.every((w) => w.theme === 'Fashion' && !('themes' in w)))
+  const commit = {
+    ...q,
+    operation: 'activate',
+    base: data.base,
+    approval: 'APPROVE-' + data.reviewId,
+  }
+  const change = await run({ ...commit, draft: { ...q.draft, themes: ['Fashion', 'Royalty'] } })
+  assert.equal(change.error.code, 'STALE_REVIEW')
+  assert.deepEqual(JSON.parse(await readFile(index)), before)
+  assert.equal((await run(commit)).ok, true)
+  assert.deepEqual(JSON.parse(await readFile(index)).at(-1).release.themes, q.draft.themes)
+})

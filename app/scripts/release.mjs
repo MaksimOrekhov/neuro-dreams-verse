@@ -38,7 +38,7 @@ async function proof(entry, root) {
     '<h1>' +
       r.title +
       '</h1><p>' +
-      r.theme +
+      (r.themes ?? [r.theme]).join(' · ') +
       ' · ' +
       r.publishedAt +
       ' · ' +
