@@ -20,6 +20,7 @@ export const sorts = {
   'name-a-z': labels[2],
   'name-z-a': labels[3],
 }
+export const sortOptions = Object.entries(sorts).map(([value, label]) => ({ value, label }))
 export type Filters = {
   theme: string
   palette: string[]

@@ -116,6 +116,47 @@ p {
 .button {
   border-radius: var(--radius-button);
 }
+/* Mode, position and format controls share the same states, including counted labels. */
+.moon-segments {
+  display: flex;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #0b0f18;
+  font-size: var(--size-body);
+}
+.moon-segments > button {
+  min-width: var(--target);
+  min-height: var(--target);
+  border-radius: 9px;
+  color: var(--faint);
+  font-weight: 610;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .moon-segments > button:hover {
+    color: var(--text);
+    background-color: var(--surface-hover);
+  }
+}
+.moon-segments > button[aria-pressed='true'] {
+  color: var(--ink);
+  background-color: color-mix(in srgb, var(--light) 26%, #131825);
+}
+.moon-segments > button:focus-visible {
+  outline-offset: -2px;
+}
+@media (orientation: portrait), (max-width: 550px), (max-height: 620px) {
+  .moon-segments {
+    font-size: 14px;
+    padding: 3px;
+  }
+}
+@media (max-height: 620px) {
+  .moon-segments {
+    padding: 1px;
+  }
+}
 .primary {
   background-color: var(--ink);
   color: var(--on-primary);

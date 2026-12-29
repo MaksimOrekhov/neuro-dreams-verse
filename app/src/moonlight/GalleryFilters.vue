@@ -4,7 +4,15 @@ import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { Grid2X2, Grid3X3, SlidersHorizontal, SquareCheck, X } from '@lucide/vue'
 import type { Searchable } from './browse'
-import { blank, colors, countWorks, filterWorks, sorts, type Filters, type Options } from './browse'
+import {
+  blank,
+  colors,
+  countWorks,
+  filterWorks,
+  sortOptions,
+  type Filters,
+  type Options,
+} from './browse'
 import { compact } from './browseRoute'
 import { usePanel } from './browsePanel'
 import MoonSelect from './MoonSelect.vue'
@@ -26,7 +34,6 @@ const dropdowns = computed(() =>
   (['theme', 'light', 'hair'] as const).filter((key) => props.options[key].length),
 )
 const small = useMediaQuery('(max-width: 799px)')
-const orders = Object.entries(sorts).map(([value, label]) => ({ value, label }))
 function choices(key: keyof typeof labels) {
   return [{ value: '', label: any[key] }, ...asOptions(props.options[key])]
 }
@@ -128,7 +135,7 @@ function apply() {
       label="Order"
       data-act="sort"
       :model-value="filter.sort"
-      :options="orders"
+      :options="sortOptions"
       @update:model-value="pick('sort', $event)"
     />
     <button
@@ -144,7 +151,7 @@ function apply() {
       class="plain select"
       :aria-pressed="selecting"
       :aria-label="selectionLabel || 'Select artworks'"
-      title="Select artworks"
+      :title="selectionLabel || 'Select artworks'"
       @click="emit('select')"
     >
       <SquareCheck /><span>{{ selectionLabel || 'Select' }}</span>

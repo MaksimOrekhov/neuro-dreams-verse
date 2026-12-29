@@ -10,18 +10,18 @@ The gallery uses bundled content by default. See [local API mode](../docs/backen
 
 ## Design rules
 
-- theme.css defines canvas, surface, text, muted, accent, divider, radius, gutter and motion tokens.
+- Moonlight 3.0 R2 uses [tokens.css](src/moonlight/tokens.css) and [global.css](src/moonlight/global.css). The standalone local kit at `/design-system/` uses the older `theme.css` and demo components.
 - Use DM Sans for navigation and controls, Cormorant for artwork and section titles.
-- Use Lucide icons with accessible button labels. Use .icon for round controls, .glass for overlays and .primary for the main action.
-- Reuse SearchField, FavoriteButton and WallpaperPreview. Use the Reka single-select toggle group for filters.
-- The hero owns stable controls outside Embla. Respect reduced motion, pauses, manual selection and the 7-second interval.
+- Use Lucide icons with accessible button labels, `.round` for circular controls and `.primary` for the main action.
+- Share `GallerySearch` and `MoonSelect` across catalogs. Use `.moon-segments` on named button groups with `aria-pressed` for preview modes and formats. Keep a minimum 44 px target and use the artwork accent. Use links for navigation between Saved sections.
+- Keep hero controls stable. Respect reduced motion, pauses, manual selection and the 7-second interval.
 - Use the native focus ring replacement on the search wrapper only. Other focus indicators must remain visible.
 
 ## Check before deploying
 
 At 320, 390, 768 and 1366 px, check keyboard focus, sticky navigation, filtering, empty favorites, and the preview.
 Compare the position of Preview across the longest and shortest slide titles. Confirm pause, resume, swipe, and no movement under the open dialog.
-Check sidebar persistence at 960 px and above. Verify links under the GitHub Pages subpath.
+At 1440 px, repeat a click at the center of Windows 11 from Clean. The button must stay under the pointer. Verify links under the GitHub Pages subpath.
 
 ## Library storage and recovery (NDV-014)
 

@@ -6,7 +6,9 @@ import { desktop, previews, refreshDesktop, searchRequest, status } from './chan
 import { collection, featured, type Artwork } from './collection'
 import { useSearch } from '../browseRoute'
 import { useBrowsePage } from '../browsePage'
-import { sorts } from '../browse'
+import { sortOptions } from '../browse'
+import MoonSelect from '../MoonSelect.vue'
+import { asOptions } from '../moonOptions'
 import GallerySearch from '../GallerySearch.vue'
 import DesktopViewer from './DesktopViewer.vue'
 import DesktopHero from './DesktopHero.vue'
@@ -27,6 +29,9 @@ const options = computed(() => {
   }
 })
 const labels = { theme: 'Theme', resolution: 'Resolution', color: 'Color', ratio: 'Ratio' }
+const order = computed(
+  () => sortOptions.find((item) => item.value === route.query.sort)?.value ?? 'newest',
+)
 const filters = computed(() => {
   const read = (key: keyof typeof labels) =>
     options.value[key].find((value) => value === route.query[key])
@@ -61,7 +66,7 @@ const results = computed(() => {
       (!ratio || ratio === w.ratio) &&
       (!phrase || w.text.includes(phrase)),
   )
-  switch (route.query.sort) {
+  switch (order.value) {
     case 'oldest':
       return list.reverse()
     case 'name-a-z':
@@ -80,9 +85,6 @@ const results = computed(() => {
   return list
 })
 const { page, limit, showMore } = useBrowsePage(() => results.value, 48, 'desktop-')
-function value(event: Event) {
-  return (event.target as HTMLSelectElement).value || undefined
-}
 function clear() {
   void update({
     q: undefined,
@@ -188,13 +190,12 @@ void refreshDesktop(true)
             >
               <SlidersHorizontal />Filters{{ count ? ' · ' + count : '' }}
             </button>
-            <select
-              aria-label="Sort wallpapers"
-              :value="route.query.sort || 'newest'"
-              @change="update({ sort: value($event) })"
-            >
-              <option v-for="(label, key) in sorts" :key="key" :value="key">{{ label }}</option>
-            </select>
+            <MoonSelect
+              label="Sort wallpapers"
+              :model-value="order"
+              :options="sortOptions"
+              @update:model-value="update({ sort: $event === 'newest' ? undefined : $event })"
+            />
             <button
               class="button density"
               aria-label="Compact layout"
@@ -213,12 +214,13 @@ void refreshDesktop(true)
           />
           <label v-for="(label, key) in labels" :key="key">
             {{ label }}
-            <select :value="filters[key] || ''" @change="update({ [key]: value($event) })">
-              <option value="">All</option>
-              <option v-for="choice in options[key]" :key="choice" :value="choice">
-                {{ choice }}
-              </option>
-            </select>
+            <MoonSelect
+              :label="label"
+              :model-value="filters[key] ?? ''"
+              :options="[{ value: '', label: 'All' }, ...asOptions(options[key])]"
+              :sheet="options[key].length > 5"
+              @update:model-value="update({ [key]: $event || undefined })"
+            />
           </label>
         </div>
         <div v-if="count" class="summary">
@@ -312,22 +314,25 @@ em,
 .summary button {
   color: var(--ink);
 }
-.controls select,
-.controls button {
-  font-size: var(--size-label);
-  font-weight: 620;
-  height: var(--control);
-  background-color: var(--surface-control);
-  border-radius: var(--radius-button);
+.controls .button {
+  min-height: 46px;
+  min-width: 46px;
 }
-.controls select {
-  min-width: 132px;
+.controls .moon-select {
+  width: 144px;
+}
+@media (max-width: 799px) {
+  .controls .button {
+    min-height: var(--target);
+    min-width: var(--target);
+    font-size: 14px;
+  }
 }
 .controls .density {
   padding: 0;
 }
 .controls button[aria-pressed='true'],
-.controls button[aria-expanded='true'] {
+.controls .button[aria-expanded='true'] {
   color: var(--ink);
   border-color: var(--ink);
 }
@@ -347,10 +352,14 @@ label {
   color: var(--faint);
   font-size: 14px;
 }
-label select {
-  color: var(--text);
+label .moon-select {
   width: 100%;
-  height: 46px;
+}
+@media (min-width: 851px) and (max-width: 1160px) {
+  .desktop-panel {
+    --moon-inset: 8px;
+    --moon-gap: 4px;
+  }
 }
 .summary {
   margin-bottom: 14px;
@@ -454,10 +463,10 @@ small svg {
     padding-inline: 10px;
     gap: 6px;
   }
-  .controls select {
-    min-width: 0;
+  .controls .moon-select {
     flex: 1;
-    padding-inline: 8px;
+    --moon-inset: 8px;
+    --moon-gap: 4px;
   }
   .bar {
     margin-bottom: 18px;

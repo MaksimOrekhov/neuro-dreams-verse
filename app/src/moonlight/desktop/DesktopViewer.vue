@@ -28,6 +28,7 @@ const mode = ref<(typeof modes)[number]>('Clean')
 const side = ref<(typeof sides)[number]>('Left')
 const bar = ref(true)
 function choose(next: (typeof modes)[number]) {
+  if (mode.value === next) return
   mode.value = next
   if (next !== 'Clean') side.value = next === 'macOS' ? 'Right' : 'Left'
 }
@@ -205,8 +206,8 @@ async function download() {
         <div class="panel">
           <div class="kicker">Desktop {{ fitting || !file ? 'preview' : 'wallpaper' }}</div>
           <h1 id="desktop-caption" aria-live="polite"><Title :text="work.title" /></h1>
-          <div v-if="fitting" class="settings">
-            <div class="segment" role="group" aria-label="Preview mode">
+          <template v-if="fitting">
+            <div class="segment moon-segments" role="group" aria-label="Preview mode">
               <button
                 v-for="name in modes"
                 :key="name"
@@ -216,10 +217,10 @@ async function download() {
                 {{ name }}
               </button>
             </div>
-            <template v-if="mode !== 'Clean'">
+            <div class="system-settings" :inert="mode === 'Clean'">
               <div class="icons">
                 <span>Icons</span>
-                <div class="segment" role="group" aria-label="Icon position">
+                <div class="segment moon-segments" role="group" aria-label="Icon position">
                   <button
                     v-for="name in sides"
                     :key="name"
@@ -234,8 +235,8 @@ async function download() {
                 ><input v-model="bar" type="checkbox" />Show
                 {{ mode === 'macOS' ? 'Dock' : 'taskbar' }}</label
               >
-            </template>
-          </div>
+            </div>
+          </template>
           <label v-if="file" class="resolution">
             Resolution
             <select v-model="choice" :disabled="pending">
@@ -319,7 +320,6 @@ async function download() {
 .pager,
 .tools,
 .buttons,
-.segment,
 .icons,
 .bar {
   display: flex;
@@ -420,30 +420,24 @@ h1 {
   padding-inline: 10px;
   font-size: var(--size-label);
 }
-.segment {
+.panel {
+  display: flex;
+  flex-direction: column;
+}
+.icons .segment,
+.segment > button {
   flex: 1;
-  padding: 4px;
-  background: #080e19bf;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  gap: 2px;
 }
-.segment button {
-  border-radius: 8px;
-  min-height: 44px;
-  flex: 1;
-  font-weight: 650;
-  font-size: var(--size-label);
-  white-space: nowrap;
-  padding: 0;
+.system-settings[inert] {
+  display: none;
 }
-.segment button:hover {
-  background: var(--surface-hover);
-}
-.segment button[aria-pressed='true'] {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 15%, transparent);
-  box-shadow: inset 0 -2px var(--ink);
+@media (min-width: 1001px) {
+  /* Center the expanded panel once. Keep the spare space after the actions in Clean. */
+  .system-settings[inert] {
+    display: block;
+    visibility: hidden;
+    order: 1;
+  }
 }
 .icons {
   margin-top: 12px;
@@ -459,8 +453,9 @@ h1 {
   width: 18px;
   height: 18px;
 }
-.settings {
-  margin-bottom: 16px;
+.system-settings + .resolution,
+.system-settings + p {
+  margin-top: 16px;
 }
 p {
   font-size: var(--size-caption);
@@ -506,7 +501,6 @@ p[role='alert'] {
 }
 @media (max-width: 360px) {
   .buttons .button,
-  .segment button,
   .resolution select {
     font-size: 13px;
   }
