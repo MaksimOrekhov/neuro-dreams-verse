@@ -110,6 +110,12 @@ export async function verifyRoutes(browser, url, records = entries) {
       await expect(page.locator('h1')).toHaveText('Gallery')
       await expandGrid(page, '.wrap', entries.flatMap((e) => e.works).length)
     }
+    if (records === entries && process.env.NDV_DESKTOP_PREVIEW === 'true') {
+      await page.locator('#desktop-entry').click()
+      await expect(page.locator('.desktop-page .tile')).toHaveCount(13)
+      await expect(page.locator('.scene img')).toBeVisible()
+      await expect(page.locator('.desktop-page [download]')).toHaveCount(0)
+    }
     for (const { release, works } of records) {
       await page.goto(new URL('#/collections/' + release.slug, url).href)
       await expect(page.locator('h1')).toHaveText(release.title)
