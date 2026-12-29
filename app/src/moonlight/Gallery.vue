@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { FolderPlus, Heart, Search, X } from '@lucide/vue'
+import { available as desktopAvailable } from './desktop/channel'
+import { Monitor, FolderPlus, Heart, Search, X } from '@lucide/vue'
 import { byId, works, type Collection } from './catalog'
 import { library } from './library'
 import { addSaved, openFolders } from './state'
@@ -107,6 +108,13 @@ watch(
     <div class="heading">
       <h2 v-if="collection">Artworks</h2>
       <h1 v-else>Gallery</h1>
+      <RouterLink
+        v-if="!collection && desktopAvailable"
+        id="desktop-entry"
+        class="plain desktop-entry"
+        to="/desktop"
+        ><Monitor />Desktop<span> wallpapers</span></RouterLink
+      >
       <button
         v-if="collection && !filtered"
         class="plain"
@@ -186,6 +194,26 @@ watch(
 </template>
 
 <style scoped>
+.desktop-entry {
+  display: none;
+}
+@media (max-width: 740px) {
+  .desktop-entry {
+    display: inline-flex;
+    color: var(--ink);
+    gap: 0;
+    white-space: pre;
+  }
+  .desktop-entry svg {
+    margin-right: 7px;
+  }
+}
+@media (max-width: 375px) {
+  .desktop-entry span {
+    display: none;
+  }
+}
+
 .heading,
 .summary,
 .selection {

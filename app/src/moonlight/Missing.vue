@@ -6,13 +6,15 @@ import { works } from './catalog'
 import { MoonStar, ArrowRight } from '@lucide/vue'
 const route = useRoute()
 const title = computed(() =>
-  !works.length
-    ? 'The gallery is empty'
-    : route.name === 'work' || route.name === 'preview'
-      ? 'Artwork unavailable'
-      : route.name === 'collection'
-        ? 'Collection unavailable'
-        : '404 · Page not found',
+  route.name === 'desktop'
+    ? 'Desktop wallpapers are unavailable'
+    : !works.length
+      ? 'The gallery is empty'
+      : route.name === 'work' || route.name === 'preview'
+        ? 'Artwork unavailable'
+        : route.name === 'collection'
+          ? 'Collection unavailable'
+          : '404 · Page not found',
 )
 </script>
 <template>
@@ -26,7 +28,10 @@ const title = computed(() =>
           : 'The first release will appear here once it’s published.'
       }}
     </p>
-    <RouterLink v-if="works.length" class="button primary" to="/gallery"
+    <RouterLink v-if="route.name === 'desktop'" class="button primary" to="/gallery"
+      >Back to Gallery<ArrowRight
+    /></RouterLink>
+    <RouterLink v-else-if="works.length" class="button primary" to="/gallery"
       >Explore the gallery<ArrowRight
     /></RouterLink>
     <RouterLink v-else class="button" to="/saved">Open library</RouterLink>
