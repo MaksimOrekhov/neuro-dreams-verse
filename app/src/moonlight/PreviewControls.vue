@@ -84,7 +84,7 @@ watch(
       </template>
       <Title v-else :text="work.title" />
     </h1>
-    <div class="modes" role="group" aria-label="Screen preview">
+    <div class="modes moon-segments" role="group" aria-label="Screen preview">
       <button
         v-for="item in screens"
         :key="item"
@@ -279,24 +279,9 @@ h1 button[aria-expanded='true'] .lucide {
 .modes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  background: #0b0f18;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  padding: 4px;
 }
-.modes button {
-  min-height: 44px;
-  color: var(--faint);
-  border-radius: 9px;
-  font-weight: 610;
-}
-.modes button:hover,
 .position [aria-pressed='true'] {
   color: var(--ink);
-}
-.modes [aria-pressed='true'] {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--light) 26%, #131825);
 }
 .position,
 .adjust {
@@ -428,10 +413,6 @@ output {
   .guide {
     display: none;
   }
-  .modes {
-    font-size: 14px;
-    padding: 3px;
-  }
   .position,
   .adjust {
     gap: 8px;
@@ -480,9 +461,6 @@ output {
   }
 }
 @media (max-height: 620px) {
-  .modes {
-    padding: 1px;
-  }
   .files {
     row-gap: 2px;
   }

@@ -4,8 +4,8 @@ Mobile-first fantasy wallpaper gallery built with Vue 3, TypeScript, Pinia,
 Vue Router and the Moonlight design system.
 
 [Gallery](https://maksimorekhov.github.io/neuro-dreams-verse/) ·
-[Moonlight](https://maksimorekhov.github.io/neuro-dreams-verse/design-system/) ·
-[Export audit](https://maksimorekhov.github.io/neuro-dreams-verse/audit/)
+[Moonlight controls](app/README.md#design-rules) ·
+[Design tokens](app/src/moonlight/tokens.css)
 
 ## Local development
 
@@ -16,6 +16,10 @@ cd app
 npm ci
 npm run dev
 ```
+
+Open the local URL printed by Vite. Use `/design-system/` for the legacy UI kit
+and `/audit/` for the export audit on that server. Both tools stay local.
+Review current controls in the gallery, preview and Saved screens.
 
 For the full Windows verification suite, stop the dev server and run:
 

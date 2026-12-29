@@ -49,6 +49,13 @@ async function serve(page: Page, size: number) {
   })
   return media
 }
+async function pickFilter(page: Page, label: string, value: string) {
+  const trigger = page.getByRole('button', { name: new RegExp('^' + label + ', ') })
+  await trigger.click()
+  await page.getByRole('option', { name: value, exact: true }).click()
+  await expect(trigger).toHaveAccessibleName(label + ', ' + value)
+}
+
 const direct = './?desktop=true#/desktop'
 
 test('Desktop off hides navigation and never reads the channel', async ({ page }) => {
@@ -145,7 +152,7 @@ test('Desktop slides preserve filtered and unfiltered cards, scroll and keyboard
   for (const filter of [false, true]) {
     if (filter) {
       await page.getByRole('button', { name: 'Filters' }).click()
-      await page.getByLabel('Resolution').selectOption('4K')
+      await pickFilter(page, 'Resolution', '4K')
       await expect(page.locator('.tile')).toHaveCount(8)
     }
     const card = page.locator('.tile').nth(4)
@@ -205,14 +212,23 @@ test('Desktop combines filters, switches density and restores a scrolled catalog
   await serve(page, 24)
   await page.goto(direct)
   await page.getByRole('button', { name: 'Filters' }).click()
-  await page.getByLabel('Theme').selectOption('Character')
-  await page.getByLabel('Color').selectOption('Red')
-  await page.getByLabel('Ratio').selectOption('16:9')
-  await page.getByLabel('Resolution').selectOption('4K')
+  await pickFilter(page, 'Theme', 'Character')
+  await pickFilter(page, 'Color', 'Red')
+  await pickFilter(page, 'Ratio', '16:9')
+  await pickFilter(page, 'Resolution', '4K')
   await expect(page.locator('.tile')).toHaveCount(1)
+  await page.reload()
+  const color = button(page, 'Color, Red')
+  await expect(page.locator('.tile')).toHaveCount(1)
+  await color.press('ArrowDown')
+  await expect(page.getByRole('listbox', { name: 'Color' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(color).toBeFocused()
+  await pickFilter(page, 'Color', 'All')
+  await expect(page).not.toHaveURL(/color=/)
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await page.getByRole('button', { name: 'Compact layout' }).click()
-  await page.getByLabel('Sort wallpapers').selectOption('oldest')
+  await pickFilter(page, 'Sort wallpapers', 'Oldest')
   await expect(page.locator('.tile').first()).toContainText('23')
   await expect(page.locator('.landscapes')).toHaveClass(/compact/)
   await page.locator('.tile').nth(15).focus()
@@ -277,6 +293,31 @@ test('Desktop swipe pauses and waits for the next preview before switching', asy
     release()
   }
   await expect(page.locator('.caption h2')).toHaveText(/ 1$/)
+})
+
+test('Desktop fitting keeps the same target under a second click @critical', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await serve(page, 2)
+  await page.goto(direct + '?view=desktop-character-0')
+  await button(page, 'Preview').click()
+  const windows = button(page, 'Windows 11')
+  await expect(windows).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const bounds = () => windows.evaluate((node) => node.getBoundingClientRect().toJSON())
+  const { x, y, width, height } = await bounds()
+  const click = () => page.mouse.click(x + width / 2, y + height / 2)
+  await click()
+  await expect(button(page, 'Left')).toHaveAttribute('aria-pressed', 'true')
+  await click()
+  await expect(button(page, 'Left')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Windows 11')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Off').click()
+  await click()
+  await expect(button(page, 'Off')).toHaveAttribute('aria-pressed', 'true')
+  for (const mode of ['macOS', 'Clean', 'Windows 11']) {
+    await button(page, mode).click()
+    expect((await bounds()).y).toBeCloseTo(y, 0)
+  }
 })
 
 test('Desktop fitting preserves the clean file and the filtered sequence @critical', async ({
@@ -536,6 +577,81 @@ test('Mixed Saved empty and single work', async ({ page }) => {
   await expect(page.locator('.empty')).toContainText('No desktop wallpapers saved')
   await mixedLibrary(page, 0, 1)
   await expect(page.locator('.mixed article')).toHaveCount(1)
+})
+
+for (const empty of ['desktop', 'mobile']) {
+  test(
+    'Saved hides empty filters for ' + empty + ' and preserves the library',
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await mixedLibrary(page, Number(empty === 'desktop'), Number(empty === 'mobile'))
+      const filters = button(page, 'Filters')
+      await expect(filters).toBeVisible()
+      await page.locator('[data-format=' + empty + ']').click()
+      await expect(filters).toHaveCount(0)
+      await page.goto(savedURL + '?format=' + empty + '&panel=filters')
+      await expect(page).not.toHaveURL(/panel=filters/)
+      await expect(page.getByRole('dialog', { name: 'Filters' })).toBeHidden()
+      await expect(page.locator('[data-format=' + empty + ']')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      await page.locator('[data-format=all]').click()
+      await expect(page.locator('.mixed article')).toHaveCount(1)
+      await filters.click()
+      await expect(
+        page.getByRole('region', { name: 'Filter options' }).getByRole('button').first(),
+      ).toBeVisible()
+      await button(page, 'Close filters').click()
+      await expect(filters).toBeFocused()
+    },
+  )
+}
+
+test('Saved keeps an active filter visible and removable in the empty format', async ({ page }) => {
+  await mixedLibrary(page, 0, 1)
+  await button(page, 'Filters').click()
+  await pickFilter(page, 'Theme', 'Character')
+  await button(page, 'Show 1 artwork').click()
+  await page.locator('[data-format=mobile]').click()
+  await expect(page.getByText('Character', { exact: true })).toBeVisible()
+  await expect(button(page, 'Filters')).toHaveCount(0)
+  await button(page, 'Clear filters').click()
+  await expect(page).not.toHaveURL(/theme=/)
+  await expect(page.locator('.empty')).toContainText('No mobile wallpapers saved')
+  await page.locator('[data-format=all]').click()
+  await expect(page.locator('.mixed article')).toHaveCount(1)
+})
+
+test('Saved distinguishes an empty format from a query without results @critical', async ({
+  page,
+}) => {
+  await mixedLibrary(page, 1, 1)
+  const search = page.getByRole('searchbox')
+  const select = button(page, 'Select')
+  const all = button(page, 'Select all')
+  const deselect = button(page, 'Deselect all')
+  await search.fill('no-matches-056')
+  await expect(page.locator('.empty')).toContainText('No matches')
+  await expect(button(page, 'Filters')).toBeVisible()
+  await select.click()
+  await expect(all).toBeDisabled()
+  await expect(deselect).toHaveCount(0)
+  await expect(button(page, 'Cancel')).toHaveAttribute('title', 'Cancel')
+  await search.fill('')
+  await expect(page.locator('.mixed article')).toHaveCount(2)
+  await select.click()
+  await page.locator('.mixed .target').first().click()
+  await expect(all).toBeEnabled()
+  await all.click()
+  await expect(deselect).toBeEnabled()
+  await deselect.click()
+  await expect(all).toBeEnabled()
+  await button(page, 'Cancel').click()
+  await page.locator('[data-format=desktop]').click()
+  await select.click()
+  await all.click()
+  await expect(deselect).toBeEnabled()
 })
 
 test('Mixed Saved search, tab order and scrolled viewer return', async ({ page }) => {

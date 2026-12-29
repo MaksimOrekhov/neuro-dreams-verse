@@ -175,12 +175,20 @@ function switchFormat(value: string) {
   void update({ format: value === 'all' ? undefined : value })
 }
 const rows = computed(() => matchingRequests(log.value, items.value))
-const refinements = computed(
-  () =>
-    filters.value.theme ||
-    filters.value.hair ||
-    filters.value.light ||
-    filters.value.palette.length,
+const refinements = computed(() => {
+  const { theme, hair, light, palette } = filters.value
+  return [theme, hair, light, ...palette].filter(Boolean)
+})
+// A search with no matches still needs the controls for its original format.
+const filterable = computed(
+  () => !['folders', 'series', 'downloads'].includes(view.value) && formatPool.value.length > 0,
+)
+watch(
+  () => route.query.panel === 'filters' && !filterable.value && !pending.value,
+  (emptyPanel) => {
+    if (emptyPanel) void update({ panel: undefined }, true)
+  },
+  { immediate: true },
 )
 function apply(next: Filters, replacePanel = false) {
   leave()
@@ -210,9 +218,11 @@ function select(id: number) {
     ? selection.value.filter((n) => n !== id)
     : [...selection.value, id]
 }
+const allSelected = computed(
+  () => items.value.length > 0 && selection.value.length === items.value.length,
+)
 function selectAll() {
-  selection.value =
-    selection.value.length === items.value.length ? [] : items.value.map((w) => w.id)
+  selection.value = allSelected.value ? [] : items.value.map((w) => w.id)
 }
 function act(action: string) {
   const ids = [...selection.value]
@@ -234,7 +244,7 @@ watch([q, format], leave)
 // Back, Forward or another tab can change the result set without invoking apply().
 watch(() => items.value.map((w) => w.id).join(','), leave)
 const empty = computed(() =>
-  query.value || refinements.value
+  query.value || refinements.value.length
     ? 'No matches'
     : format.value !== 'all'
       ? 'No ' + format.value + ' wallpapers saved'
@@ -324,11 +334,10 @@ const hasResults = computed(() =>
           <Trash2 />Clear history
         </button>
       </div>
-      <div v-if="formats" class="formats" role="group" aria-label="Format">
+      <div v-if="formats" class="formats moon-segments" role="group" aria-label="Format">
         <button
           v-for="[key, name, count] in counts"
           :key="key"
-          class="plain"
           :data-format="key"
           :aria-pressed="format === key"
           @click="switchFormat(key)"
@@ -337,8 +346,9 @@ const hasResults = computed(() =>
         </button>
       </div>
     </div>
-    <div v-if="pool.length && !['folders', 'series', 'downloads'].includes(view)" class="refine">
+    <div v-if="filterable || refinements.length" class="refine">
       <GalleryFilters
+        v-if="filterable"
         :filter="filters"
         :options="shownOptions"
         :pool="formatPool"
@@ -348,9 +358,10 @@ const hasResults = computed(() =>
         @select="selecting ? leave() : (selecting = true)"
         @apply="apply"
       />
-      <button v-if="refinements" class="plain" @click="apply(blank(filters.sort))">
-        Clear filters
-      </button>
+      <div v-if="refinements.length" class="actions applied">
+        <span>{{ refinements.join(' · ') }}</span>
+        <button class="plain" @click="apply(blank(filters.sort))">Clear filters</button>
+      </div>
     </div>
     <div v-if="view === 'series' && hiddenSeries" class="spread missing" role="status">
       <span
@@ -376,8 +387,8 @@ const hasResults = computed(() =>
       </button>
     </div>
     <div v-if="selecting" class="actions pick">
-      <button class="plain" @click="selectAll">
-        <Check />{{ selection.length === items.length ? 'Deselect all' : 'Select all' }}
+      <button class="plain" :disabled="!items.length" @click="selectAll">
+        <Check />{{ allSelected ? 'Deselect all' : 'Select all' }}
       </button>
       <span aria-live="polite">{{ selection.length }} selected</span>
       <button class="button primary" :disabled="!selection.length" @click="act('file')">
@@ -466,51 +477,35 @@ const hasResults = computed(() =>
   </section>
 </template>
 <style scoped>
+.applied {
+  color: var(--faint);
+  font-size: var(--size-label);
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.applied button {
+  color: var(--ink);
+}
 .formats {
-  display: flex;
   width: fit-content;
   max-width: 100%;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  background: #0a101adb;
   margin-left: auto;
 }
 .formats button {
-  min-height: 44px;
-  gap: 8px;
-  padding: 0 20px;
-  border-radius: 9px;
-  font-size: 15px;
-  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-}
-.formats [aria-pressed='true'] {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 15%, #0d1523);
+  gap: 6px;
+  padding-inline: clamp(5px, 1.4vw, 20px);
 }
 .formats span {
-  font-size: 13px;
+  font-size: var(--size-numerals);
   font-variant-numeric: tabular-nums;
   font-weight: 520;
 }
-@media (max-width: 740px) {
-  .formats {
-    width: 100%;
-    margin: 0;
-  }
-  .formats button {
-    flex: 1 1 auto;
-    padding: 0 5px;
-    font-size: 14px;
-    gap: 5px;
-  }
-}
 @media (max-width: 359px) {
   .formats button {
-    padding: 0 2px;
-    font-size: 13px;
+    padding-inline: 2px;
     gap: 3px;
   }
   .formats span {
