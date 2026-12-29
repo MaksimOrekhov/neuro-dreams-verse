@@ -1,6 +1,10 @@
 name: Deployment verification
 on:
   workflow_call:
+    inputs:
+      delegated:
+        type: boolean
+        default: false
   workflow_dispatch:
   push:
     branches: [main]
@@ -13,7 +17,13 @@ concurrency:
   group: deployment-verification-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  infrastructure-scope:
+    uses: ./.github/workflows/infra-route.yml
+    with:
+      delegated: ${{ inputs.delegated == true }}
   package:
+    needs: infrastructure-scope
+    if: needs.infrastructure-scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -38,6 +48,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   historical-r4:
+    needs: infrastructure-scope
+    if: needs.infrastructure-scope.outputs.run == 'true'
     # Build the original NDV-042 release in its own runner. Never upload it.
     runs-on: ubuntu-24.04
     timeout-minutes: 30

@@ -1,6 +1,10 @@
 name: Production Compose
 on:
   workflow_call:
+    inputs:
+      delegated:
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore:
@@ -10,7 +14,13 @@ on:
 permissions:
   contents: read
 jobs:
+  infrastructure-scope:
+    uses: ./.github/workflows/infra-route.yml
+    with:
+      delegated: ${{ inputs.delegated == true }}
   smoke:
+    needs: infrastructure-scope
+    if: needs.infrastructure-scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -33,6 +43,8 @@ jobs:
         run: node --experimental-strip-types scripts/production-smoke.mjs --provision
 
   archive-benchmark:
+    needs: infrastructure-scope
+    if: needs.infrastructure-scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

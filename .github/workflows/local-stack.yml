@@ -1,6 +1,10 @@
 name: Local Docker stack
 on:
   workflow_call:
+    inputs:
+      delegated:
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore:
@@ -12,7 +16,13 @@ permissions:
   contents: read
 
 jobs:
+  infrastructure-scope:
+    uses: ./.github/workflows/infra-route.yml
+    with:
+      delegated: ${{ inputs.delegated == true }}
   compose:
+    needs: infrastructure-scope
+    if: needs.infrastructure-scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

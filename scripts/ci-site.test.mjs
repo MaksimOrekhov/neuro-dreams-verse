@@ -127,7 +127,7 @@ test("one build per route, independent consumers, fail closed before Pages", asy
   for (const job of [database, browser]) {
     assert.match(
       job,
-      /needs: backend\s+if: "!cancelled\(\) && needs.backend.outputs.mode != 'fast'"/,
+      /needs: backend\s+if: "!cancelled\(\) && needs.backend.outputs.scope != 'release' && needs.backend.outputs.scope != 'gallery'"/,
     );
     assert.match(job, /services: [*&]test-database[\s\S]*npm run migrate/);
   }
