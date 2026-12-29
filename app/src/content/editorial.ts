@@ -1,4 +1,4 @@
-import { roles } from './schema.ts'
+import { roles, validateThemes } from './schema.ts'
 import type { Edition } from './live.ts'
 import holly from './holly-archer-v1.assets.ts'
 function check(ok: unknown, reason: string) {
@@ -30,7 +30,12 @@ export function validateEditorial(entries: Edition[]) {
   for (const entry of entries) {
     fields(entry, 'release works')
     const { release: r, works } = entry
-    fields(r, 'slug number title description theme publishedAt swatches cover id members')
+    fields(
+      r,
+      'slug number title description theme publishedAt swatches cover id members' +
+        (r?.themes === undefined ? '' : ' themes'),
+    )
+    validateThemes(r)
     for (const name of [r.title, r.slug, r.description]) safeText(name)
     check(
       r.id === r.slug && r.slug.length <= 60 && /^[a-z]/.test(r.slug),

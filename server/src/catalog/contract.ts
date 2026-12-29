@@ -9,10 +9,24 @@ const text = z.string().regex(/\S/)
 const positive = z.number().int().positive().max(2147483647)
 const color = z.string().regex(/^#[a-fA-F0-9]{6}$/)
 const point = z.string().regex(/^(100|[1-9]?\d)% (100|[1-9]?\d)%$/)
+const topics = [
+  'Fantasy',
+  'Mythology',
+  'Celestial',
+  'Gothic',
+  'Nature',
+  'Fashion',
+  'Cyberpunk',
+  'Sci-Fi',
+  'Warriors',
+  'Royalty',
+  'Urban',
+  'Seasonal',
+] as const
 const entry = {
   slug,
   title: text,
-  theme: z.enum(['Celestial', 'Gothic', 'Nature', 'Myth']),
+  theme: z.enum([...topics, 'Myth']),
   publishedAt: z.iso.date().refine((date) => !date.startsWith('0000-')),
 }
 const variant = z.strictObject({
@@ -37,15 +51,21 @@ export const work = z.strictObject({
   hair: z.enum(['Silver', 'Black', 'Blonde', 'Auburn', 'Violet']),
   variants: z.strictObject({ thumb: variant, preview: variant, download: variant }),
 })
-export const release = z.strictObject({
-  ...entry,
-  id: releaseId,
-  number: positive,
-  description: text,
-  swatches: z.array(color).min(1),
-  cover: id,
-  members: z.array(id).min(1),
-})
+export const release = z
+  .strictObject({
+    ...entry,
+    id: releaseId,
+    themes: z.array(z.enum(topics)).min(1).max(topics.length).optional(),
+    number: positive,
+    description: text,
+    swatches: z.array(color).min(1),
+    cover: id,
+    members: z.array(id).min(1),
+  })
+  .refine(
+    ({ theme, themes }) =>
+      !themes || (themes[0] === theme && new Set(themes).size === themes.length),
+  )
 export const manifest = z.strictObject({
   version: z.literal(1),
   works: z.array(work).min(1),

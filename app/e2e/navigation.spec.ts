@@ -144,3 +144,32 @@ test('design system preview uses demo state and audit decodes all artwork', asyn
     },
   )
 })
+
+test('secondary themes filter Mobile and Saved, with a link back from the work', async ({
+  page,
+}) => {
+  const sample = live.works.find((w) => w.id === 10010)!
+  await seed(page, { saved: [10010, 10006] })
+  await page.goto('./#/gallery')
+  await button(page, 'Filters').click()
+  await page.locator('[data-act=draft-theme]').click()
+  await page.getByRole('option', { name: 'Royalty', exact: true }).click()
+  await page.getByRole('button', { name: /Show \d+ artworks?/ }).click()
+  await expect(page).toHaveURL(/theme=royalty/)
+  await expect(page.getByRole('link', { name: sample.title, exact: true })).toBeVisible()
+  await page.goto('./#/saved?theme=royalty')
+  await expect(page.locator('.grid article')).toHaveCount(1)
+  await expect(page.locator('.grid .target')).toHaveAccessibleName(sample.title)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('./#/work/' + sample.slug)
+  await expect(page.locator('.tags a[href$="theme=royalty"]')).toBeVisible()
+  await page.locator('.tags a[href$="theme=fantasy"]').click()
+  await expect(page).toHaveURL(/gallery\?theme=fantasy/)
+  await page.locator('[data-act=filter]').click()
+  await page.getByRole('option', { name: 'Fashion', exact: true }).click()
+  await expect(page).toHaveURL(/theme=fashion/)
+  await expect(page.getByRole('link', { name: 'Pearl Orbit', exact: true })).toBeVisible()
+  await page.goto('./#/gallery?theme=celestial')
+  await expect(page.getByRole('link', { name: 'Moonveil', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Pearl Orbit', exact: true })).toHaveCount(0)
+})

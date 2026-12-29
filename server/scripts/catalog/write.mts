@@ -30,6 +30,7 @@ function releaseRow(r: Release) {
     title: r.title,
     description: r.description,
     theme: r.theme,
+    themes: r.themes ?? null,
     cover: r.cover,
     published_at: r.publishedAt,
   }

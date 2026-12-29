@@ -9,7 +9,7 @@ import { live } from '../../../app/src/content/live.ts'
 import { buildCatalog } from '../../../app/src/catalog.ts'
 import { buildVolumes } from '../../../app/src/collections.ts'
 import { results, defaults } from '../../../app/src/filters.ts'
-import { validateManifest } from '../../../app/src/content/schema.ts'
+import { themes, validateManifest } from '../../../app/src/content/schema.ts'
 import { createApplication } from '../../src/application.ts'
 import { syncMedia } from '../../scripts/catalog/media.mts'
 import { responses } from '../../src/catalog/contract.ts'
@@ -143,6 +143,7 @@ repeated.releases.push({
   ...repeated.releases[0],
   id: 'Case_Sensitive',
   slug: 'another-edition',
+  themes: [repeated.releases[0].theme, 'Sci-Fi', 'Fashion'],
   number: 6,
   members: [4, 0],
 })
@@ -348,3 +349,36 @@ run(
     assert.equal((await fetch(endpoint, condition(tag))).status, 304)
   },
 )
+
+test('release DTO agrees with the Mobile vocabulary and preserves order', () => {
+  const release = {
+    id: 'r',
+    slug: 'r',
+    title: 'Release',
+    number: 1,
+    description: 'Test',
+    publishedAt: '2026-01-01',
+    swatches: ['#aaaabb'],
+    cover: 1,
+    members: [1],
+  }
+  const parse = (theme, values) =>
+    responses.release.safeParse({
+      schemaVersion: 1,
+      revision: '1',
+      release: { ...release, theme, ...(values && { themes: values }) },
+    })
+  for (const theme of themes) {
+    const values = [theme, ...themes.filter((x) => x !== theme)]
+    assert.deepEqual(parse(theme, values).data.release.themes, values)
+  }
+  assert.ok(parse('Myth').success)
+  for (const values of [
+    [],
+    ['Fashion', 'Fantasy'],
+    ['Fantasy', 'Fantasy'],
+    ['Fantasy', 'Unknown'],
+    ['Fantasy', 'Myth'],
+  ])
+    assert.equal(parse('Fantasy', values).success, false)
+})

@@ -162,7 +162,21 @@
                               "title": { "type": "string", "pattern": "\\S" },
                               "theme": {
                                 "type": "string",
-                                "enum": ["Celestial", "Gothic", "Nature", "Myth"]
+                                "enum": [
+                                  "Fantasy",
+                                  "Mythology",
+                                  "Celestial",
+                                  "Gothic",
+                                  "Nature",
+                                  "Fashion",
+                                  "Cyberpunk",
+                                  "Sci-Fi",
+                                  "Warriors",
+                                  "Royalty",
+                                  "Urban",
+                                  "Seasonal",
+                                  "Myth"
+                                ]
                               },
                               "publishedAt": {
                                 "type": "string",
@@ -380,7 +394,21 @@
                               "title": { "type": "string", "pattern": "\\S" },
                               "theme": {
                                 "type": "string",
-                                "enum": ["Celestial", "Gothic", "Nature", "Myth"]
+                                "enum": [
+                                  "Fantasy",
+                                  "Mythology",
+                                  "Celestial",
+                                  "Gothic",
+                                  "Nature",
+                                  "Fashion",
+                                  "Cyberpunk",
+                                  "Sci-Fi",
+                                  "Warriors",
+                                  "Royalty",
+                                  "Urban",
+                                  "Seasonal",
+                                  "Myth"
+                                ]
                               },
                               "publishedAt": {
                                 "type": "string",
@@ -392,6 +420,28 @@
                                 "minLength": 1,
                                 "maxLength": 2600,
                                 "pattern": "^(?!All$)[A-Za-z0-9][A-Za-z0-9_-]*$"
+                              },
+                              "themes": {
+                                "minItems": 1,
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Fantasy",
+                                    "Mythology",
+                                    "Celestial",
+                                    "Gothic",
+                                    "Nature",
+                                    "Fashion",
+                                    "Cyberpunk",
+                                    "Sci-Fi",
+                                    "Warriors",
+                                    "Royalty",
+                                    "Urban",
+                                    "Seasonal"
+                                  ]
+                                }
                               },
                               "number": {
                                 "type": "integer",
@@ -635,7 +685,21 @@
                         "title": { "type": "string", "pattern": "\\S" },
                         "theme": {
                           "type": "string",
-                          "enum": ["Celestial", "Gothic", "Nature", "Myth"]
+                          "enum": [
+                            "Fantasy",
+                            "Mythology",
+                            "Celestial",
+                            "Gothic",
+                            "Nature",
+                            "Fashion",
+                            "Cyberpunk",
+                            "Sci-Fi",
+                            "Warriors",
+                            "Royalty",
+                            "Urban",
+                            "Seasonal",
+                            "Myth"
+                          ]
                         },
                         "publishedAt": {
                           "type": "string",
@@ -960,7 +1024,21 @@
                         "title": { "type": "string", "pattern": "\\S" },
                         "theme": {
                           "type": "string",
-                          "enum": ["Celestial", "Gothic", "Nature", "Myth"]
+                          "enum": [
+                            "Fantasy",
+                            "Mythology",
+                            "Celestial",
+                            "Gothic",
+                            "Nature",
+                            "Fashion",
+                            "Cyberpunk",
+                            "Sci-Fi",
+                            "Warriors",
+                            "Royalty",
+                            "Urban",
+                            "Seasonal",
+                            "Myth"
+                          ]
                         },
                         "publishedAt": {
                           "type": "string",
@@ -972,6 +1050,28 @@
                           "minLength": 1,
                           "maxLength": 2600,
                           "pattern": "^(?!All$)[A-Za-z0-9][A-Za-z0-9_-]*$"
+                        },
+                        "themes": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Fantasy",
+                              "Mythology",
+                              "Celestial",
+                              "Gothic",
+                              "Nature",
+                              "Fashion",
+                              "Cyberpunk",
+                              "Sci-Fi",
+                              "Warriors",
+                              "Royalty",
+                              "Urban",
+                              "Seasonal"
+                            ]
+                          }
                         },
                         "number": {
                           "type": "integer",

@@ -11,6 +11,7 @@ import {
   type Filterable,
 } from '../filters'
 import { snapshot } from '../snapshot'
+import { themes } from '../content/schema'
 
 export const colors: Record<string, string> = paletteColors
 export const sorts = {
@@ -32,7 +33,7 @@ const distinct = (items: string[]) => Array.from(new Set(items.filter(Boolean)))
 export type Searchable = Filterable & { title: string; tags: string[] }
 export function choices(pool: Searchable[]): Options {
   return {
-    theme: distinct(pool.map((w) => w.theme)),
+    theme: distinct(pool.flatMap((w) => w.themes ?? [w.theme])),
     palette: distinct(pool.flatMap((w) => w.palette)),
     light: distinct(pool.map((w) => w.light)),
     hair: distinct(pool.map((w) => w.hair)),
@@ -51,16 +52,20 @@ function criteria(filter: Filters): Criteria {
     sort: sorts[filter.sort],
   }
 }
-export function readFilters(query: LocationQuery, options: Options): Filters {
+export function readFilters(query: LocationQuery, options: Options, fullGallery = false): Filters {
   const params = new URLSearchParams()
   for (const [key, values] of Object.entries(query)) {
     const value = Array.isArray(values) ? values[0] : values
     if (value) params.set(key, value.toLowerCase())
   }
+  if (params.get('theme') === 'myth') params.set('theme', 'mythology')
+  // A bookmarked category can become empty when an edition is reclassified.
+  // Keep the filter until it is cleared, without adding empty options to the menu.
+  const allowed = fullGallery ? themes : options.theme
   const { hair, light, palette } = readCriteria(params)
   const sort = params.get('sort') || ''
   return {
-    theme: options.theme.find((value) => value.toLowerCase() === params.get('theme')) ?? '',
+    theme: allowed.find((value) => value.toLowerCase() === params.get('theme')) ?? '',
     hair,
     light,
     palette,
@@ -79,8 +84,8 @@ export function writeFilters(filter: Filters) {
   }
 }
 const words = (query: string) => query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-const keywords = (work: Searchable) =>
-  [work.title, work.theme, work.light, work.hair, ...work.palette, ...work.tags]
+const keywords = (work: Searchable, topics = work.themes ?? [work.theme]) =>
+  [work.title, ...topics, work.light, work.hair, ...work.palette, ...work.tags]
     .join(' ')
     .toLowerCase()
 
@@ -88,7 +93,12 @@ export function findCollections(pool: Collection[], query: string) {
   const terms = words(query)
   if (!terms.length) return pool
   return pool.filter((c) => {
-    const text = [c.title, c.description, c.theme, ...c.members.map((id) => keywords(byId(id)))]
+    const text = [
+      c.title,
+      c.description,
+      ...c.themes,
+      ...c.members.map((id) => keywords(byId(id), [])),
+    ]
       .join(' ')
       .toLowerCase()
     return terms.every((t) => text.includes(t))
@@ -165,7 +175,7 @@ export function sourceOrder(
   return filterWorks(
     pool,
     typeof query.q === 'string' ? query.q : '',
-    readFilters(query, options),
+    readFilters(query, options, !group),
     !!group,
   ).map((w) => w.id)
 }

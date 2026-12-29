@@ -54,12 +54,19 @@ const revisionHash = rowHash.replace(
   'to_jsonb(t)',
   `jsonb_set(to_jsonb(t),'{created_at}',to_jsonb((to_jsonb(t.created_at at time zone 'UTC') #>> '{}') || '+00:00'))`,
 )
+// The original release columns are all NOT NULL. A missing column before 0010
+// and a NULL list after upgrade must produce the exact same receipt.
+const releaseHash = rowHash.replace('to_jsonb(t)', 'jsonb_strip_nulls(to_jsonb(t))')
+function tableHash(table: string) {
+  if (table === 'releases') return releaseHash
+  return table === 'catalog_revisions' ? revisionHash : rowHash
+}
 function aggregate(legacy: boolean) {
   return entries
     .map(
       ([table, order]) =>
         `select '${table}' as name,${table === 'work_allocator' ? 'case when count(*)=1 and min(next_id)=0 then 0 else 1 end' : 'count(*)::int'} as n,
- encode(sha256(convert_to(string_agg(${table === 'catalog_revisions' ? revisionHash : rowHash},'' order by ${legacy ? order : technicalOrder(table, order)}),'UTF8')),'hex') as h
+ encode(sha256(convert_to(string_agg(${tableHash(table)},'' order by ${legacy ? order : technicalOrder(table, order)}),'UTF8')),'hex') as h
  from ${table} t`,
     )
     .join(' union all ')
@@ -97,7 +104,7 @@ async function replay(query: Query, rows: Summary[], proof: Proof) {
       throw new ImportError('Invalid catalog permutation')
     const result = await query<{ h: string | null }>(
       `select encode(sha256(convert_to(string_agg(h,'' order by ord),'UTF8')),'hex') as h
- from (select row_number() over(order by ${technicalOrder(table, keys)}) as pos,${rowHash} as h from ${table} t) ranked
+ from (select row_number() over(order by ${technicalOrder(table, keys)}) as pos,${tableHash(table)} as h from ${table} t) ranked
  join unnest($1::int[]) with ordinality as sequence(pos,ord) using(pos)`,
       [ranks],
     )
@@ -192,7 +199,7 @@ export async function readManifest(query: Query, layout: Order): Promise<Manifes
   const releases = (
     await query<{ entry: Release }>(
       `select jsonb_build_object('id',r.id,'slug',slug,'theme',theme,'title',title,'description',description,
- 'publishedAt',published_at,'number',number,'cover',cover,'members',members,'swatches',swatches) as entry
+ 'publishedAt',published_at,'number',number,'cover',cover,'members',members,'swatches',swatches) || case when r.themes is null then '{}'::jsonb else jsonb_build_object('themes',r.themes) end as entry
  from unnest($1::text[]) with ordinality ord(id,pos) join releases r using(id)
  join (select release_id,array_agg(work_id order by position) members from release_members group by release_id) m on m.release_id=r.id
  join (select release_id,array_agg(color order by position) swatches from release_swatches group by release_id) s on s.release_id=r.id

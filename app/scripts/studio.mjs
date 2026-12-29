@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, realpath, readFile, writeFile, rm, copyFile } from 'nod
 import { join, relative, isAbsolute, resolve, basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { text } from 'node:stream/consumers'
-import { themes, roles } from '../src/content/schema.ts'
+import { themes, themeDescriptions, roles } from '../src/content/schema.ts'
 import { fields } from '../src/content/editorial.ts'
 import { manifest } from '../src/content/manifest.ts'
 import { combine } from '../src/content/live.ts'
@@ -17,6 +17,14 @@ import { validateAssets } from './validateAssets.ts'
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 const capabilities = {
   themes,
+  themeDescriptions,
+  collectionThemes: {
+    field: 'themes',
+    primary: 'theme',
+    primaryFirst: true,
+    unique: true,
+    legacy: { Myth: 'Mythology' },
+  },
   colors,
   lighting,
   hair,

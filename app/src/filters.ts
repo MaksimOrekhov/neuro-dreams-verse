@@ -3,6 +3,7 @@ export type Filterable = {
   name: string
   publishedAt: string
   theme: string
+  themes?: string[]
   palette: string[]
   hair: string
   light: string
@@ -56,7 +57,7 @@ export function results<T extends Filterable>(
 ) {
   const list = pool.filter(
     (item) =>
-      (tag === 'All' || item.theme === tag) &&
+      (tag === 'All' || (item.themes ?? [item.theme]).includes(tag)) &&
       (!c.palette.length || c.palette.some((tone) => item.palette.includes(tone))) &&
       (!c.light || c.light === item.light) &&
       (!c.hair || c.hair === item.hair),

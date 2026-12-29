@@ -4,7 +4,10 @@ import type { Work } from './catalog'
 import { workLink } from './art'
 import { colors, dimensions } from './browse'
 import WorkShare from './WorkShare.vue'
-defineProps<{ work: Work; phone?: boolean }>()
+const props = defineProps<{ work: Work; phone?: boolean }>()
+function isTag(tag: string) {
+  return !props.work.themes.some((theme) => theme.toLowerCase() === tag.toLowerCase())
+}
 defineEmits<{ folder: []; close: [] }>()
 </script>
 <template>
@@ -31,13 +34,17 @@ defineEmits<{ folder: []; close: [] }>()
   </div>
   <div class="tags">
     <RouterLink
-      v-if="work.theme"
-      :to="{ path: '/gallery', query: { theme: work.theme.toLowerCase() } }"
-      >{{ work.theme }}</RouterLink
+      v-for="theme in work.themes"
+      :key="theme"
+      :to="{ path: '/gallery', query: { theme: theme.toLowerCase() } }"
+      >{{ theme }}</RouterLink
     >
-    <RouterLink v-for="tag in work.tags" :key="tag" :to="{ path: '/gallery', query: { q: tag } }">{{
-      tag
-    }}</RouterLink>
+    <RouterLink
+      v-for="tag in work.tags.filter(isTag)"
+      :key="tag"
+      :to="{ path: '/gallery', query: { q: tag } }"
+      >{{ tag }}</RouterLink
+    >
   </div>
 </template>
 <style scoped>

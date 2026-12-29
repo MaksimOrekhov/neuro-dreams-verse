@@ -1,10 +1,9 @@
 import { selectDeck } from './deckSelection'
 import { shallowReactive, shallowRef, watch } from 'vue'
 import { snapshot } from '../snapshot'
-import type { Wallpaper } from '../catalog'
-import type { Release } from '../content/schema'
+import type { Wallpaper, Catalog } from '../catalog'
 
-export type Collection = Release
+export type Collection = Catalog['releases'][number]
 export type Work = Wallpaper & {
   thumb: string
   full: string

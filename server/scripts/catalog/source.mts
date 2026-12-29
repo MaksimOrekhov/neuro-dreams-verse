@@ -51,7 +51,11 @@ function publicFields(data: Manifest) {
   fields(data.home, 'collections featured latestCount')
   for (const slot of data.home.featured) fields(slot, 'work release')
   for (const item of data.releases) {
-    fields(item, 'id number title slug description theme publishedAt swatches cover members')
+    fields(
+      item,
+      'id number title slug description theme publishedAt swatches cover members' +
+        (item?.themes === undefined ? '' : ' themes'),
+    )
     for (const text of [item.title, item.slug, item.description]) safeText(text)
   }
   for (const w of data.works) {

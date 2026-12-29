@@ -4,12 +4,18 @@ import { crc32 } from 'node:zlib'
 import { openPromise } from 'yauzl'
 import { prepare } from './prepare.mjs'
 
+import { validateThemes } from '../src/content/schema.ts'
 import { fields, safeText } from '../src/content/editorial.ts'
 function check(ok, reason) {
   if (!ok) throw Error(reason)
 }
 export function validateSelection(plan) {
-  fields(plan, 'slug number title description theme publishedAt swatches cover works')
+  fields(
+    plan,
+    'slug number title description theme publishedAt swatches cover works' +
+      (plan?.themes === undefined ? '' : ' themes'),
+  )
+  validateThemes(plan)
   check(/^[a-z][a-z0-9-]{0,59}$/.test(plan.slug), 'Invalid release slug')
   for (const value of [plan.slug, plan.title, plan.description]) safeText(value)
   check(Array.isArray(plan.works) && plan.works.length > 0, 'Choose at least one scene')
