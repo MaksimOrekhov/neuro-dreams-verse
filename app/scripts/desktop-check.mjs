@@ -9,7 +9,7 @@ import { validateDesktopCatalog } from '../src/desktopContract.ts'
 const fixture = fileURLToPath(new URL('../fixtures/desktop/edition.json', import.meta.url))
 
 // This only reads files. It must not import the Studio publisher or issue a review receipt.
-export async function checkFile(root, file) {
+export async function checkFile(root, file, inspect) {
   // The contract restricts paths to relative ASCII segments. Reject linked directories too.
   let path = root
   for (const segment of file.path.split('/')) {
@@ -23,6 +23,7 @@ export async function checkFile(root, file) {
   if (createHash('sha256').update(bytes).digest('hex') !== file.sha256)
     throw Error('Invalid SHA-256: ' + file.path)
 
+  inspect?.(bytes, file)
   const image = sharp(bytes, { limitInputPixels: file.width * file.height, failOn: 'warning' })
   const info = await image.metadata()
   if (

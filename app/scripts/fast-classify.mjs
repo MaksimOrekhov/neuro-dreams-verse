@@ -228,6 +228,22 @@ export async function verifyRelease(root, context) {
       'merge-tree',
     )
   }
+  if (paths.some((p) => p.startsWith('app/desktop/'))) {
+    requireProof(
+      !content &&
+        paths.every((p) => /^app\/desktop\/(catalog\.json|media\/[a-f0-9]{64}\.png)$/.test(p)),
+      'desktop-delta',
+    )
+    const main = name === 'push' ? tip : base
+    checkMain(root, context, main)
+    clean(root, tip)
+    const { gateDesktop } = await import('./studio-desktop.mjs')
+    await gateDesktop(root, base, tip, paths)
+    clean(root, tip)
+    checkMain(root, context, main)
+    // Keep all gallery and PostgreSQL jobs. No Mobile fast-path exemption.
+    return full('non-content')
+  }
   if (!content) {
     requireProof(!pr?.head?.ref?.startsWith('release/'), 'missing-release')
     return full('non-content')

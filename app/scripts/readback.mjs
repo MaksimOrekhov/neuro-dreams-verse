@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { chromium, expect } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual as same } from 'node:util'
@@ -8,7 +9,19 @@ import { collectionPath, wallpaperPath } from '../src/publicLinks.ts'
 import { publicEditions } from '../src/content/publicCatalog.ts'
 import history from '../src/content/published.json' with { type: 'json' }
 const entries = publicEditions(history)
-export async function verifyLive(expected, url, request = fetch, attempts = 6, pause = 5000) {
+const source = new URL('../desktop/catalog.json', import.meta.url)
+const published =
+  process.env.NDV_DESKTOP_PREVIEW === 'true' && existsSync(source)
+    ? JSON.parse(readFileSync(source, 'utf8'))
+    : undefined
+export async function verifyLive(
+  expected,
+  url,
+  request = fetch,
+  attempts = 6,
+  pause = 5000,
+  desktop,
+) {
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
       const get = async (path) => {
@@ -42,6 +55,14 @@ export async function verifyLive(expected, url, request = fetch, attempts = 6, p
         // Hash fragments resolve to the same shell over HTTP. Check the real
         // canonical documents and retain verifyRoutes for the client router.
         const checks = []
+        if (desktop) {
+          const catalog = await get('desktop/catalog.json')
+          if ((await catalog.text()) !== JSON.stringify(desktop)) return 'mismatch'
+          for (const { works } of desktop.editions)
+            for (const w of works)
+              for (const f of [w.thumb, w.preview, ...Object.values(w.downloads)])
+                checks.push(() => checkAsset({ ...f, url: 'desktop/' + f.path }))
+        }
         for (const r of expected.releases) {
           for (const link of r.links) {
             const path = link.startsWith('#/collections/')
@@ -111,10 +132,28 @@ export async function verifyRoutes(browser, url, records = entries) {
       await expandGrid(page, '.wrap', entries.flatMap((e) => e.works).length)
     }
     if (records === entries && process.env.NDV_DESKTOP_PREVIEW === 'true') {
-      await page.locator('#desktop-entry').click()
-      await expect(page.locator('.desktop-page .tile')).toHaveCount(13)
-      await expect(page.locator('.scene img')).toBeVisible()
-      await expect(page.locator('.desktop-page [download]')).toHaveCount(0)
+      if (published) {
+        const works = published.editions.flatMap((e) => e.works)
+        if (works.length) {
+          await page.locator('#desktop-entry').click()
+          await expect(page.locator('.desktop-page .tile').first()).toBeVisible()
+          for (const work of works) {
+            await page.goto(new URL('#/desktop?view=' + work.slug, url).href)
+            await expect(page.locator('.detail h1')).toHaveText(work.title)
+            await expect(
+              page.locator('.detail').getByLabel('Resolution').locator('option'),
+            ).toHaveCount(Object.keys(work.downloads).length)
+          }
+          // The viewer temporarily coexists with the gallery heading on navigation.
+          await page.goto(new URL('#/desktop', url).href)
+          await expect(page.locator('.detail')).toHaveCount(0)
+        } else await expect(page.locator('#desktop-entry')).toHaveCount(0)
+      } else {
+        await page.locator('#desktop-entry').click()
+        await expect(page.locator('.desktop-page .tile')).toHaveCount(13)
+        await expect(page.locator('.scene img')).toBeVisible()
+        await expect(page.locator('.desktop-page [download]')).toHaveCount(0)
+      }
     }
     for (const { release, works } of records) {
       await page.goto(new URL('#/collections/' + release.slug, url).href)
@@ -135,7 +174,7 @@ export async function verifyRoutes(browser, url, records = entries) {
   }
 }
 async function checkPages(expected, url) {
-  const status = await verifyLive(expected, url)
+  const status = await verifyLive(expected, url, fetch, 6, 5000, published)
   if (status !== 'verified') return status
   const browser = await chromium.launch()
   try {

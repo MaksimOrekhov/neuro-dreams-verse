@@ -101,6 +101,16 @@ async function run(
   if (op === 'withdraw')
     reject('NOT_ENABLED', 'operation', null, false, 'Use a separately reviewed manual withdrawal.')
   if (!capabilities.operations.includes(op)) reject('UNKNOWN_OPERATION', 'operation')
+  if (Object.hasOwn(q, 'orientation')) {
+    if (q.orientation !== 'desktop') reject('UNSUPPORTED_ORIENTATION', 'orientation')
+    root = await realpath(root)
+    if (!['capabilities', 'status'].includes(op)) {
+      if (!folder || !isAbsolute(folder)) reject('PRIVATE_LOCATION', 'workspace')
+      folder = await outside(root, folder)
+    }
+    const { desktop } = await import('./studio-desktop.mjs')
+    return desktop(q, folder, { root, head, openPreview, operations: capabilities.operations })
+  }
   if (op === 'capabilities') {
     fields(q, 'version operation')
     return capabilities
@@ -172,6 +182,22 @@ export async function handle(request, folder, options) {
   try {
     return { version: 1, ok: true, data: await run(request, folder, options) }
   } catch (e) {
+    if (request?.orientation === 'desktop' && !e.detail) {
+      const busy = e.code === 'EEXIST'
+      return {
+        version: 1,
+        ok: false,
+        error: {
+          code: busy ? 'BUSY' : e.code === 'ENOENT' ? 'MISSING_FILE' : 'INVALID_REQUEST',
+          field: 'desktop',
+          scene: null,
+          retryable: busy,
+          remediation: busy
+            ? 'Wait for the other operation.'
+            : 'Check desktop workspace, catalog and full Git checkout.',
+        },
+      }
+    }
     const code =
       e.code === 'ENOENT' || /missing from ZIP/.test(e.message)
         ? 'MISSING_FILE'
