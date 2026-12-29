@@ -54,12 +54,9 @@ const revisionHash = rowHash.replace(
   'to_jsonb(t)',
   `jsonb_set(to_jsonb(t),'{created_at}',to_jsonb((to_jsonb(t.created_at at time zone 'UTC') #>> '{}') || '+00:00'))`,
 )
-// NULL means an original single-theme row. Hash exactly its pre-migration keys so
-// upgrading a published catalog does not invalidate its existing receipt.
-const releaseHash = rowHash.replace(
-  'to_jsonb(t)',
-  "(case when t.themes is null then to_jsonb(t) - 'themes' else to_jsonb(t) end)",
-)
+// The original release columns are all NOT NULL. A missing column before 0010
+// and a NULL list after upgrade must produce the exact same receipt.
+const releaseHash = rowHash.replace('to_jsonb(t)', 'jsonb_strip_nulls(to_jsonb(t))')
 function tableHash(table: string) {
   if (table === 'releases') return releaseHash
   return table === 'catalog_revisions' ? revisionHash : rowHash
