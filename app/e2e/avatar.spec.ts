@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { compareAvatarPixels } from './avatarPixels'
 import sharp from 'sharp'
 import { publicCatalog } from '../src/content/publicCatalog'
 import type { Edition } from '../src/content/live'
@@ -51,7 +52,7 @@ test('Avatar Studio @critical uses the public Mobile catalogue and independent d
   await expect(page.locator('#work-avatar')).toBeFocused()
 })
 
-test('Avatar Studio @critical keeps the portrait fixed, fits without upscale and saves identical RGBA', async ({
+test('Avatar Studio @critical keeps the portrait fixed, fits without upscale and preserves premultiplied RGBA', async ({
   page,
 }) => {
   await page.goto(start + pearl)
@@ -87,23 +88,50 @@ test('Avatar Studio @critical keeps the portrait fixed, fits without upscale and
   await button(page, 'Undo fit').click()
   await expect(button(page, '1024 px')).toBeDisabled()
   await button(page, '256 px').click()
-  const bytes = await page.locator('[data-avatar-output]').evaluate((node) => {
-    const canvas = node as HTMLCanvasElement
-    const rgba = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
-    let raw = ''
-    for (let i = 0; i < rgba.length; i += 8192)
-      raw += String.fromCharCode(...rgba.subarray(i, i + 8192))
-    return btoa(raw)
-  })
+  const output = page.locator('[data-avatar-output]')
+  const read = () =>
+    output.evaluate((node) => {
+      const canvas = node as HTMLCanvasElement
+      const rgba = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+      let raw = ''
+      for (let i = 0; i < rgba.length; i += 8192)
+        raw += String.fromCharCode(...rgba.subarray(i, i + 8192))
+      return { width: canvas.width, height: canvas.height, rgba: btoa(raw) }
+    })
+  const before = await read()
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     button(page, 'Download PNG').click(),
   ])
   const png = sharp(await file.path())
   expect(await png.metadata()).toMatchObject({ width: 256, height: 256, format: 'png' })
-  const pixels = await png.ensureAlpha().raw().toBuffer()
-  expect(pixels[3]).toBe(0)
-  expect(pixels.equals(Buffer.from(bytes, 'base64'))).toBe(true)
+  const { data, info } = await png.ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  expect(data[3]).toBe(0)
+  const preview = { ...before, data: Buffer.from(before.rgba, 'base64') }
+  const rounded = compareAvatarPixels(preview, { ...info, data })
+  if (rounded) {
+    // Isolate native encoding from app code. A second native encode must match
+    // the downloaded pixels byte for byte, and the canvas must be unchanged.
+    expect(await read()).toEqual(before)
+    const native = await output.evaluate(async (node) => {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        (node as HTMLCanvasElement).toBlob(resolve, 'image/png'),
+      )
+      if (!blob) throw Error('Native PNG encoding failed')
+      const reader = new FileReader()
+      const result = new Promise<string>((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result).split(',')[1])
+        reader.onerror = () => reject(reader.error)
+      })
+      reader.readAsDataURL(blob)
+      return result
+    })
+    const probe = await sharp(Buffer.from(native, 'base64')).ensureAlpha().raw().toBuffer()
+    expect(probe.equals(data)).toBe(true)
+    console.log(
+      `Avatar PNG: ${rounded} rounded pixels, unchanged Canvas, exact native toBlob match`,
+    )
+  }
   await expect(button(page, 'Save again')).toBeVisible()
   await page.goBack()
   await expect(page.locator('#avatar-preview')).toBeFocused()
