@@ -1274,5 +1274,185 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "satin-after-hours",
+      "number": 13,
+      "title": "Satin After Hours",
+      "description": "Rose, ruby, mint and ivory satin catch the light against deep buttoned upholstery. Jewel earrings and sharp shadows lend the portraits a quiet evening glamour.",
+      "theme": "Fashion",
+      "publishedAt": "2026-12-29",
+      "swatches": ["#e55164", "#ffcc76", "#fa92b4"],
+      "cover": 10032,
+      "id": "satin-after-hours",
+      "members": [10029, 10030, 10031, 10032]
+    },
+    "works": [
+      {
+        "id": 10029,
+        "slug": "rose-and-pearl",
+        "title": "Rose and Pearl",
+        "alt": "A woman with dark curls and red drop earrings reclines in a cream tufted chair, wearing a pink satin bodysuit with floral lace panels.",
+        "theme": "Fashion",
+        "publishedAt": "2026-12-29",
+        "portrait": "41% 8%",
+        "landscape": "41% 6%",
+        "tags": ["Rose pink", "Floral lace", "Dark curls", "Drop earrings"],
+        "palette": ["Gold", "Rose", "Silver"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#523021",
+        "variants": {
+          "thumb": {
+            "url": "./releases/satin-after-hours/rose-and-pearl-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 20720
+          },
+          "preview": {
+            "url": "./releases/satin-after-hours/rose-and-pearl-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 205786
+          },
+          "download": {
+            "url": "./releases/satin-after-hours/rose-and-pearl-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 499102
+          }
+        }
+      },
+      {
+        "id": 10030,
+        "slug": "ruby-in-the-sun",
+        "title": "Ruby in the Sun",
+        "alt": "A woman in a burgundy satin dress with lace trim raises one arm behind her dark curls. Her shadow falls across a pale green wall.",
+        "theme": "Fashion",
+        "publishedAt": "2026-12-29",
+        "portrait": "50% 6%",
+        "landscape": "48% 3%",
+        "tags": ["Burgundy", "Satin dress", "Sunlight", "Green wall"],
+        "palette": ["Gold", "Red", "Silver"],
+        "hair": "Black",
+        "light": "Bright",
+        "tint": "#53301b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/satin-after-hours/ruby-in-the-sun-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 18250
+          },
+          "preview": {
+            "url": "./releases/satin-after-hours/ruby-in-the-sun-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 161490
+          },
+          "download": {
+            "url": "./releases/satin-after-hours/ruby-in-the-sun-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 401704
+          }
+        }
+      },
+      {
+        "id": 10031,
+        "slug": "a-hint-of-mint",
+        "title": "A Hint of Mint",
+        "alt": "A woman with a straight silver bob and hoop earrings rests her arm on a burgundy chair. She wears a mint satin set and a sheer matching robe.",
+        "theme": "Fashion",
+        "publishedAt": "2026-12-29",
+        "portrait": "51% 8%",
+        "landscape": "49% 6%",
+        "tags": ["Mint green", "Silver bob", "Sheer robe", "Hoop earrings"],
+        "palette": ["Red", "Rose", "Silver"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#561c2a",
+        "variants": {
+          "thumb": {
+            "url": "./releases/satin-after-hours/a-hint-of-mint-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 19808
+          },
+          "preview": {
+            "url": "./releases/satin-after-hours/a-hint-of-mint-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 185584
+          },
+          "download": {
+            "url": "./releases/satin-after-hours/a-hint-of-mint-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 455854
+          }
+        }
+      },
+      {
+        "id": 10032,
+        "slug": "ivory-on-crimson",
+        "title": "Ivory on Crimson",
+        "alt": "A woman with a pale blonde bob and vivid green hoop earrings reclines diagonally on a crimson tufted sofa, wearing an ivory satin bodysuit.",
+        "theme": "Fashion",
+        "publishedAt": "2026-12-29",
+        "portrait": "39% 8%",
+        "landscape": "38% 6%",
+        "tags": ["Ivory", "Crimson sofa", "Green hoops", "Blonde bob"],
+        "palette": ["Red", "Gold", "Rose"],
+        "hair": "Blonde",
+        "light": "Soft",
+        "tint": "#562321",
+        "variants": {
+          "thumb": {
+            "url": "./releases/satin-after-hours/ivory-on-crimson-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 18488
+          },
+          "preview": {
+            "url": "./releases/satin-after-hours/ivory-on-crimson-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 165880
+          },
+          "download": {
+            "url": "./releases/satin-after-hours/ivory-on-crimson-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 421176
+          }
+        }
+      }
+    ]
   }
 ]
