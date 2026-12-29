@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { avatarEnabled } from './moonlight/avatarNavigation'
 import { createGalleryRouter } from './router'
 import './moonlight/global.css'
 import './moonlight/tokens.css'
@@ -99,7 +100,7 @@ async function boot() {
       window.removeEventListener('focus', refresh)
       window.removeEventListener('online', refresh)
     })
-  } else if (import.meta.env.MODE !== 'regression') {
+  } else if (import.meta.env.MODE !== 'regression' || avatarEnabled) {
     publication.value = prepare(catalogChannels(editions as Edition[]).mobile, 'static')
   }
   const timing = snapshot.value.timing

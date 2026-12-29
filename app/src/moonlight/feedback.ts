@@ -11,10 +11,19 @@ export function useFeedback(
     const content = main.value
     if (!host || !content) return
     const world = content.parentElement!
-    world.style.removeProperty('--feedback-room')
     host.style.removeProperty('justify-items')
     host.style.removeProperty('bottom')
-    if (!host.offsetHeight || getComputedStyle(host).position !== 'fixed') return
+    // The full-height avatar workspace reserves a row below the tools.
+    if (world.classList.contains('on-avatar')) {
+      world.style.setProperty('--feedback-room', host.offsetHeight + 'px')
+      return
+    }
+    // Keep an active notice's space during measurements. Removing it even
+    // briefly clamps the restored scroll position at the bottom of Saved.
+    if (!host.offsetHeight || getComputedStyle(host).position !== 'fixed') {
+      world.style.removeProperty('--feedback-room')
+      return
+    }
     const bounds = host.getBoundingClientRect()
     const width = Math.max(...Array.from(host.children, (el) => el.getBoundingClientRect().width))
     const lift = Math.min(110, innerHeight * 0.13)

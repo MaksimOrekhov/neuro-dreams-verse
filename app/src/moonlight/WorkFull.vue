@@ -1,15 +1,22 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
-import { X, ZoomIn, ZoomOut } from '@lucide/vue'
+import { Sparkles, X, ZoomIn, ZoomOut } from '@lucide/vue'
+import type { avatarLink } from './avatarNavigation'
 import type { Work } from './catalog'
 import { usePanel } from './browsePanel'
 import GalleryImage from './GalleryImage.vue'
 
-const props = defineProps<{ work: Work }>()
+const props = defineProps<{ work: Work; avatar?: ReturnType<typeof avatarLink> }>()
+// Replace the modal's history entry, keeping the underlying Artwork page.
+const panelEntry = () => history.state?.galleryPanel === 'full'
 const zoom = ref(false)
-const { dialog, close, open, opened } = usePanel('full', () => {
-  zoom.value = false
-})
+const { dialog, close, open, opened } = usePanel(
+  'full',
+  () => {
+    zoom.value = false
+  },
+  () => props.avatar?.state,
+)
 defineExpose({ open })
 
 async function toggle(event?: MouseEvent) {
@@ -30,6 +37,16 @@ async function toggle(event?: MouseEvent) {
   <dialog ref="dialog" class="fullscreen" aria-label="Full artwork" @cancel.prevent="close">
     <div v-if="opened" class="zoom" :class="{ active: zoom }">
       <div class="actions">
+        <RouterLink
+          v-if="avatar"
+          id="full-avatar"
+          :to="avatar"
+          :replace="panelEntry()"
+          class="button"
+          data-act="avatar"
+        >
+          <Sparkles />Create avatar
+        </RouterLink>
         <button class="round" :aria-label="zoom ? 'Fit image' : 'Zoom in'" @click="toggle()">
           <component :is="zoom ? ZoomOut : ZoomIn" />
         </button>
@@ -71,6 +88,11 @@ dialog {
   width: min(100%, 100dvh * var(--ratio));
   margin: auto;
   aspect-ratio: var(--ratio);
+}
+.actions .button {
+  color: var(--ink);
+  background-color: var(--surface);
+  padding-inline: var(--gap-actions);
 }
 .viewer button,
 .picture {

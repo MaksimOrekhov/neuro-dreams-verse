@@ -69,6 +69,7 @@ function adjacent(offset: number) {
       <div class="cover">
         <GalleryImage :work="cover" eager detail />
         <RouterLink
+          id="collection-cover"
           :to="workLink(cover)"
           :aria-label="'View ' + cover.title"
           @click="artOrder = collection.members"
