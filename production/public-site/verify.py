@@ -41,6 +41,16 @@ def verify(site, ca=None):
     request("/a?q=42", 308, "www." + HOST)
     for path in ("/api/v1", "/.env", "/ndv-public/current.json", "/private", "/.git/config"):
         request(path, 404)
+    # Refresh must serve the shell on client routes only. Test through Caddy
+    # so a missing edge upgrade cannot silently pass the file inventory.
+    shell = request("/")
+    require(b'<base href="/">' in shell, "missing root base for nested routes")
+    for path in ("/gallery?theme=celestial", "/desktop", "/collections", "/saved",
+                 "/work/example", "/preview/example", "/avatar/example?preview=1"):
+        require(request(path) == shell, ("missing app route", path))
+    for path in ("/assets/missing.js", "/api/gallery", "/work/example.js",
+                 "/avatar/example/extra", "/private/gallery"):
+        request(path, 404)
     revision = json.loads(request("/revision.json"))["revision"]
     require(revision == site.resolve().name, "unexpected revision")
     count = 0

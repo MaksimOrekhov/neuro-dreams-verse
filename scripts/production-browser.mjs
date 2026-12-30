@@ -15,8 +15,9 @@ export async function checkWeb(
   { works, editions, paths, pages, selected },
   tag,
   root = "app/public",
-  { launch = () => chromium.launch(), prepare, firefox = false, catalogApi = false } = {},
+  { launch = () => chromium.launch(), prepare, firefox = false, catalogApi = false, cleanUrls = !catalogApi } = {},
 ) {
+  const app = cleanUrls ? base : base + "#/";
   const site = "https://ndverse.net/";
   const get = async (path) => {
     const response = await fetch(base + path);
@@ -133,7 +134,7 @@ export async function checkWeb(
       await page.locator("#app[data-hydrated=true]").waitFor();
       await checkSharing(path);
       if (release) {
-        await page.goto(base + "#/collections/" + release.slug);
+        await page.goto(app + "collections/" + release.slug);
         await button("Share").waitFor();
         await page.reload();
         await checkSharing(path);
@@ -176,8 +177,9 @@ export async function checkWeb(
       assert.match(jpg.suggestedFilename(), /\.jpg$/i);
       assert.equal((await readFile(await jpg.path())).readUInt16BE(), 0xffd8);
     }
-    await page.goto(base + "#/wallpapers?art=" + selected.work.slug);
+    await page.goto(app + "wallpapers?art=" + selected.work.slug);
     await button("Copy wallpaper link").waitFor();
+    if (cleanUrls) assert.equal(page.url(), base + "preview/" + selected.work.slug);
     await page.reload();
     await page.evaluate(() => sessionStorage.removeItem("copied"));
     await button("Copy wallpaper link").click();

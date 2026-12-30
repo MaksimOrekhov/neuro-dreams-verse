@@ -30,6 +30,7 @@ import {
   downloadOriginal,
 } from './state'
 import { temporary, recovered, library, publicDocument } from './library'
+import { homePath } from '../publicLinks'
 import Brand from './Brand.vue'
 import { interrupted, resumePage, unavailable } from '../router'
 import { degraded, epoch, mediaPending, retry, refreshing, snapshot } from '../snapshot'
@@ -203,13 +204,13 @@ onUnmounted(() => window.removeEventListener('keydown', key))
     <Sky v-if="deck.length && page !== 'desktop' && page !== 'avatar'" :id="lit" :hero="hero" />
     <a class="skip" href="#content" @click.prevent="main?.focus()">Skip to content</a>
     <header v-if="!immersive" class="mast">
-      <RouterLink class="brand" to="/home" aria-label="NeuroDreamsVerse"><Brand /></RouterLink>
+      <RouterLink class="brand" :to="homePath" aria-label="NeuroDreamsVerse"><Brand /></RouterLink>
       <nav class="dock" :class="{ extended: wide && available }" aria-label="Main">
         <RouterLink
           v-for="[slug, name, icon] in menu"
           :key="slug"
           v-slot="{ href, navigate }"
-          :to="'/' + slug"
+          :to="slug === 'home' ? homePath : '/' + slug"
           custom
           ><a :href="href" :aria-current="active === slug ? 'page' : undefined" @click="navigate">
             <component :is="icon" />{{ name

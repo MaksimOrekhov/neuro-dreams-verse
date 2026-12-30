@@ -11,7 +11,7 @@ import { catalogChannels } from './content/channels'
 import type { Edition } from './content/live'
 import entries from './content/published.json'
 import { publication, prepare } from './snapshot'
-import { collectionPath, wallpaperPath } from './publicLinks'
+import { cleanUrls, collectionPath, wallpaperPath } from './publicLinks'
 import { artOrder, byId, works } from './moonlight/catalog'
 import { workLink } from './moonlight/art'
 import { collectionLink } from './moonlight/browse'
@@ -24,11 +24,11 @@ import Work from './moonlight/Work.vue'
 import Collection from './moonlight/Collection.vue'
 
 // Ordinary links leave the document, so every URL gets its own generated head.
-// A copied Preview href also works in a new tab, via the gallery's hash router.
+// A copied Preview href also works in a new tab, via the gallery router.
 function publicHref(view: string) {
   const match = view.match(/^\/(work|collections)\/([a-z0-9-]+)$/)
   if (match) return match[1] === 'work' ? wallpaperPath(match[2]) : collectionPath(match[2])
-  return './#' + view
+  return cleanUrls ? view : './#' + view
 }
 
 // Panels and Preview share the public URL. Keep router state in the browser's

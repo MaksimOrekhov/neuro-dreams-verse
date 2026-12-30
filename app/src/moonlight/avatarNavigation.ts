@@ -1,5 +1,6 @@
 import { computed, shallowRef, watch } from 'vue'
 import { useRoute, useRouter, type Router } from 'vue-router'
+import { cleanUrls } from '../publicLinks'
 import { publication, retry } from '../snapshot'
 import type { Work } from './catalog'
 
@@ -50,7 +51,7 @@ export function avatarLink(router: Router, work: Work) {
   }
 }
 
-// The generated artwork page and hash app are separate documents. Caddy
+// The generated artwork page and gallery are separate documents. Caddy
 // suppresses referrers. A one-use tab marker lets us recognize our own link
 // without trusting arbitrary URLs, storing an artwork ID or sending any query.
 const handoffKey = 'ndv:avatar:entry'
@@ -58,14 +59,18 @@ export function artworkAvatarHref(href: string) {
   try {
     const token = crypto.randomUUID()
     sessionStorage.setItem(handoffKey, token)
-    return href + '?entry=' + token
+    return href + (cleanUrls ? '#entry=' : '?entry=') + token
   } catch {
     return href
   }
 }
 
 export function consumeArtworkEntry() {
-  const match = /^(#\/avatar\/[a-z0-9-]+)\?entry=([a-f0-9-]{36})$/.exec(location.hash)
+  const match = cleanUrls
+    ? /^(\/avatar\/[a-z0-9-]+)#entry=([a-f0-9-]{36})$/.exec(
+        location.pathname + location.search + location.hash,
+      )
+    : /^(#\/avatar\/[a-z0-9-]+)\?entry=([a-f0-9-]{36})$/.exec(location.hash)
   if (!match) return false
   window.history.replaceState(window.history.state, '', match[1])
   try {

@@ -23,3 +23,11 @@ Use a clean amd64 Docker host with the reviewed NDV-039 network policy, Python 3
 Disable ndv-public.timer before manual intervention. The updater keeps one previous revision and switches a symlink atomically. HTTPS failure restores the old selection and holds further updates with a pending link. On an interrupted activation the next sync restores the previous site. Confirm current, previous, pending, the service journal and the served revision. After a fix on main, with the service stopped and the previous site verified, unlink only the pending symlink and run bash host.sh enable. For a manual rollback from a working release run bash host.sh rollback, which leaves the timer disabled. Confirm the corrected release before enabling again.
 
 For a full cutover reversal restore the saved DNS records, allow cached clients to drain and run bash host.sh close. It checks the original firewall backup, takes down only the live project and restores only the ndv table. Keep the TLS directories and release history. Never flush the entire nftables ruleset.
+
+## NDV-058 rollout on an existing VPS
+
+Before merging the new app, deploy the reviewed Caddyfile to the static host. The update timer only replaces content. Do not rerun install.sh. Keep a backup of the installed Caddyfile and verify.py outside the bind mounts. Check the new files against the hashes in the reviewed install.sh. Validate Caddy's config with the live issuer and the same Docker image. Recreate only the live caddy service if the bind-mounted file was replaced. Preserve /data and /config.
+
+Check GET /gallery, /desktop and /avatar/pearl-orbit directly over HTTPS. They must return the same shell bytes as /, while /api/gallery and /assets/missing.js must return 404. Generated wallpaper and collection pages must still contain their own canonical metadata. Until the new app ships the old shell still uses hash navigation.
+
+After the new release is active, use the new verify.py with bash host.sh verify, then open a nested URL in a fresh tab, refresh and check Back/Forward. The receipt in revision.json intentionally remains identical to Pages for Studio verification. On rollback restore the previous app before reverting the edge configuration.

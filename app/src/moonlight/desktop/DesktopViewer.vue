@@ -197,7 +197,7 @@ async function download() {
             </button>
             <button
               class="plain"
-              @click="share(work.title, '#/desktop?view=' + encodeURIComponent(work.slug))"
+              @click="share(work.title, '/desktop?view=' + encodeURIComponent(work.slug))"
             >
               <Share2 /> Share
             </button>

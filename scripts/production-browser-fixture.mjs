@@ -104,7 +104,7 @@ try {
     preview: { host: "127.0.0.1", port: 0 },
   });
   try {
-    await checkWeb(server.resolvedUrls.local[0], plan, "fixture", root);
+    await checkWeb(server.resolvedUrls.local[0], plan, "fixture", root, { cleanUrls: false });
     console.log(
       "Verified synthetic two-edition origin, shared membership and legacy copy",
     );
