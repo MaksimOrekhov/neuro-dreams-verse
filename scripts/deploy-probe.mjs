@@ -26,11 +26,11 @@ export async function tab(port, sha, path) {
     await page.route("**/*", (route) =>
       route.request().url().startsWith(base) ? route.continue() : route.abort(),
     );
-    for (const hash of ["collections", "wallpapers"]) {
-      await page.goto(base + "#/" + hash);
+    for (const section of ["collections", "wallpapers"]) {
+      await page.goto(base + section);
       await page
         .locator("main h1")
-        .filter({ hasText: new RegExp(hash === "wallpapers" ? "Gallery" : hash, "i") })
+        .filter({ hasText: new RegExp(section === "wallpapers" ? "Gallery" : section, "i") })
         .waitFor();
     }
     await page.goto(base + path);

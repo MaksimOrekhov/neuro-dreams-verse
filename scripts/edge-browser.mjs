@@ -71,8 +71,8 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
               window.recordCsp(e.effectiveDirective),
             ),
           );
-          const res = await page.goto("http://www.ndverse.net/#/home");
-          assert.ok(res.ok() && page.url() === base + "#/home");
+          const res = await page.goto("http://www.ndverse.net/");
+          assert.ok(res.ok() && page.url() === base);
           assert.ok(await page.evaluate(() => isSecureContext));
           await page
             .getByRole("button", { name: "Next artwork", exact: true })
@@ -83,9 +83,10 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
               Array.from(document.fonts).some((f) => f.status === "loaded"),
             ),
           );
+          assert.equal(page.url(), base);
           log("routes");
           for (const section of ["collections", "wallpapers"]) {
-            await page.goto(base + "#/" + section);
+            await page.goto(base + section);
             const heading = page
               .locator("main h1")
               .filter({ hasText: new RegExp(section === "wallpapers" ? "Gallery" : section, "i") });
@@ -95,7 +96,7 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
           }
           log("Desktop preview");
           const viewer = page.getByRole("dialog", { name: /Neon Passage/i });
-          await page.goto(base + "#/desktop?view=neon-passage");
+          await page.goto(base + "desktop?view=neon-passage");
           await viewer.waitFor();
           await page.reload();
           await viewer.getByText(/Preview only/).waitFor();

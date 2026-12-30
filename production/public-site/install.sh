@@ -18,7 +18,7 @@ for f in Caddyfile nginx.conf public-site/{host.sh,verify.py,compose.yaml,live.y
 done
 sha256sum -c - <<'HASHES'
 307afb21795befcec438901ced0805286f4547875461188a6e8d4a75eae91e50  Caddyfile
-73cb9f48d49afb3a2e069b80fc036d25ca0a06bd77833e3fa8d1da3d315464b0  nginx.conf
+dbc84cd52a9c4c912b9340c1228fed58b2143af39a07d0cbd057c6c11e309f73  nginx.conf
 cc70846f25d92924505d89817afd8da8027ce407acac52c1725f4161e95e9d01  host.sh
 c96278cc7c4de159bef48c17c73df0941e6184d528ea3d96923598264d365f59  verify.py
 168e7d55c7dca770aec4d5aeca5094bf025bf6f36cdd16ee0883ac3f51e6ff41  compose.yaml
