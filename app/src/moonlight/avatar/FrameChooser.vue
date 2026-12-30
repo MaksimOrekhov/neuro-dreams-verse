@@ -36,17 +36,23 @@ watchPostEffect((cleanup) => {
 function step(box: HTMLElement) {
   return box.children[1].getBoundingClientRect().left - box.children[0].getBoundingClientRect().left
 }
+function boundedLeft(box: HTMLElement, left: number) {
+  return Math.max(0, Math.min(left, box.scrollWidth - box.clientWidth))
+}
 function measure() {
   const box = strip.value
   if (!box) return
   const width = step(box)
-  if (!width || box.scrollWidth <= box.clientWidth + 1) {
+  if (width <= 0 || box.scrollWidth <= box.clientWidth + 1) {
     count.value = names.length
     first.value = 0
     return
   }
-  count.value = Math.round(box.clientWidth / width)
-  first.value = Math.round(box.scrollLeft / width)
+  // WebKit can report positions outside the strip during elastic scrolling.
+  const left = boundedLeft(box, box.scrollLeft)
+  count.value = Math.max(1, Math.min(names.length, Math.round(box.clientWidth / width)))
+  first.value = Math.min(names.length - count.value, Math.round(left / width))
+  if (Math.abs(box.scrollLeft - left) > 1) box.scrollTo({ left, behavior: 'instant' })
 }
 function reveal() {
   const box = strip.value
@@ -54,16 +60,18 @@ function reveal() {
   measure()
   if (count.value < names.length) {
     const pos = names.indexOf(style.value.frame)
-    box.scrollLeft = Math.max(0, pos - Math.floor((count.value - 1) / 2)) * step(box)
+    box.scrollLeft = boundedLeft(box, (pos - Math.floor((count.value - 1) / 2)) * step(box))
     measure()
   }
 }
 useResizeObserver(strip, reveal)
 watch(() => style.value.frame, reveal, { flush: 'post' })
-function page(direction: number) {
-  const box = strip.value!
-  box.scrollBy({
-    left: direction * step(box) * count.value,
+function page(direction: -1 | 1) {
+  const box = strip.value
+  if (!box) return
+  const target = first.value + direction * count.value
+  box.scrollTo({
+    left: boundedLeft(box, target * step(box)),
     behavior: reduced.value === 'reduce' ? 'instant' : 'smooth',
   })
 }
@@ -108,7 +116,7 @@ onBeforeUnmount(() => strip.value?.querySelectorAll('canvas').forEach(release))
         style.frame === 'Original' ? 'No frame' : style.frame
       }}</span>
       <div v-else class="pager">
-        <button aria-label="Previous frames" :disabled="!first" @click="page(-1)">
+        <button aria-label="Previous frames" :disabled="first <= 0" @click="page(-1)">
           <ArrowLeft />
         </button>
         <span>{{ first + 1 }}–{{ first + count }} / {{ names.length }}</span>
@@ -195,7 +203,7 @@ canvas {
     padding: 8px 0 6px;
     overflow: auto;
     scrollbar-width: none;
-    overscroll-behavior-x: contain;
+    overscroll-behavior-x: none;
   }
   .choices button {
     font-size: 13px;
