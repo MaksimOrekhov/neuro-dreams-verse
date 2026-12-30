@@ -1,0 +1,46 @@
+name: Staging checks
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm run lint && npm run format:check
+      - run: npm run typecheck && npm test
+      # After a push the publisher builds the combined tree separately.
+      - name: Check PR build without publishing
+        if: github.event_name == 'pull_request'
+        env:
+          NDV_DESKTOP_PREVIEW: 'true'
+          VITE_DESKTOP_WALLPAPERS: 'true'
+          VITE_DESKTOP_SOURCE: preview
+          PGPASSWORD: NDV_PRIVATE_CANARY
+        run: |
+          npm exec -- vite build
+          node --experimental-strip-types ../scripts/acceptance-pages.mjs
