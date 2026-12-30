@@ -1,5 +1,48 @@
 # GitHub Pages release runbook
 
+## NDV-060 staging and releases
+
+Production is https://ndverse.net/. The public
+[Pages preview](https://maksimorekhov.github.io/neuro-dreams-verse/) uses hash
+routes, a UTC build stamp, a short source SHA and noindex on every HTML page.
+Noindex does not restrict access. Publish public assets only. Analytics eligibility
+is limited to the production origin.
+
+1. Bootstrap once by merging the infrastructure PR into main after review.
+   Wait for quality and Pages readback to pass. Create develop from that main
+   commit. Keep Pages on Actions and its github-pages environment on main.
+   No server edits, new secrets or GitHub write token are needed.
+2. Open feature PRs against develop. Require Staging checks before merging.
+   A successful push to develop triggers Publish staging from the default branch.
+   This fast path runs lint, format, types, unit tests and static checks.
+   Test the badge SHA, mobile layout, navigation and downloads on Pages.
+3. NeuroStudio continues to submit content to main independently. Each main
+   release publishes its own marked preview and runs the existing readback.
+   After green checks on both tips the staging job merges develop into a
+   disposable checkout of main. It never pushes changes to either branch.
+   The main preview may be visible briefly during refresh. A conflict or a
+   catalog mismatch stops publication. Merge main into develop via a reviewed
+   PR to resolve it. The Pages revision.json and ndv-revision identify the
+   main catalog for Studio. The ndv-staging tag identifies the feature source.
+4. After owner acceptance, open a develop → main PR. Check the exact head,
+   refresh acceptance if it changes and use a merge commit to preserve ancestry.
+   Leave develop in place. The normal main gates and VPS publisher still apply.
+   Approval is the owner's merge decision. This workflow does not change
+   branch protections or prevent other authorized writers from pushing to main.
+5. For recovery, revert the feature on develop or rerun Publish staging
+   manually on main after both push checks pass. To roll back production
+   revert the release on main through the usual PR and release gates.
+
+Both publishers use the same Pages deployment lock and check branch tips.
+Only the main quality pipeline builds the VPS payload. Staging restores the
+existing ndv-public descriptor and archive byte for byte, validating revision,
+size, SHA-256 and catalog receipts. The server independently checks main and
+its Actions attestation. An unavailable or stale archive blocks staging.
+Check Publish staging readback and both version markers before acceptance.
+A complete rollout test also needs a develop-only change, an independent
+Studio publication and an approved promotion to main.
+
+
 See [public landing pages](public-pages.md) for generation, canonical URLs,
 domain configuration, social cards and static verification.
 
@@ -12,7 +55,7 @@ can still run on a merge independently of this workflow. The new deployment gate
 protects the Actions publisher only. Do not copy dist to the root or run the
 legacy publish script for new releases.
 
-## What the workflow does
+## Main quality workflow
 
 [Gallery quality and Pages](../.github/workflows/quality.yml) runs for PRs targeting
 main and pushes to main. Dispatch [backend.yml](../.github/workflows/backend.yml)
@@ -26,9 +69,9 @@ Each project verifies the same artifact ID, revision and inventory. The approved
 screenshots use a separate fixed catalog. [Retry and rollback](ci-pipeline.md)
 describes the gates, retained traces and failure recovery.
 
-Only a successful main push with the repository variable `NDV_PAGES_ENABLED`
+In this workflow only a successful main push with the repository variable `NDV_PAGES_ENABLED`
 set to the string `true` can package `app/dist` for Pages. A separate job requires verify,
-the same variable and a non-PR main ref. Only this job receives Pages write and
+the same variable and a non-PR main ref. Only the deploy job in each publisher receives Pages write and
 OIDC permissions. It deploys the workflow's Pages artifact without another checkout
 or rebuild. A PR cannot publish, even from a branch named main in a fork.
 No workflow writes generated files or commits back to the repository.

@@ -253,6 +253,7 @@ jobs:
           docker run --rm --network none --read-only --cap-drop ALL --entrypoint cat "$image" /srv/revision.json | cmp - app/dist/revision.json
           node --experimental-strip-types scripts/seal-public-site.mjs "$RUNNER_TEMP/public-site"
           python3 -IB production/public-site/publish.py check-bundle "$RUNNER_TEMP/public-site"
+          python3 -IB scripts/test_staging.py
           python3 -B -m unittest discover -s production/public-site -p 'test_*.py'
           cd production/public-site
           bash -n install.sh
@@ -272,6 +273,7 @@ jobs:
       - name: Attach public delivery files to a copy of the tested Pages tree
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.NDV_PAGES_ENABLED == 'true'
         run: |
+          python3 -IB ../scripts/staging.py fallback "$GITHUB_SHA" "$GITHUB_SHA"
           cp -a dist "$RUNNER_TEMP/pages-out"
           test ! -e "$RUNNER_TEMP/pages-out/ndv-public"
           mv "$RUNNER_TEMP/public-site" "$RUNNER_TEMP/pages-out/ndv-public"
@@ -284,6 +286,9 @@ jobs:
           retention-days: 7
 
   deploy:
+    concurrency:
+      group: ndv-pages-writer
+      cancel-in-progress: false
     needs: verify
     outputs:
       url: ${{ steps.deployment.outputs.page_url }}
