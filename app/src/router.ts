@@ -1,6 +1,7 @@
 import {
   createRouter,
   createWebHashHistory,
+  createWebHistory,
   type Router,
   type RouterHistory,
   type RouteLocationNormalized,
@@ -13,6 +14,7 @@ import { bindRouter, cancelOriginal } from './moonlight/actions'
 import { picked, exposure, visit } from './moonlight/state'
 import { enabled as desktopEnabled, refreshDesktop } from './moonlight/desktop/channel'
 import { avatarEnabled, avatarAvailable, consumeArtworkEntry } from './moonlight/avatarNavigation'
+import { cleanUrls } from './publicLinks'
 import Home from './moonlight/Home.vue'
 import Missing from './moonlight/Missing.vue'
 
@@ -36,7 +38,7 @@ export function resumePage(router: Router) {
 
 function galleryHistory() {
   const fromArtwork = avatarEnabled && consumeArtworkEntry()
-  const history = createWebHashHistory()
+  const history = cleanUrls ? createWebHistory('/') : createWebHashHistory()
   if (fromArtwork) history.replace(history.location, { avatarSource: 'work' })
   return history
 }

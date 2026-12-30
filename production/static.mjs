@@ -55,5 +55,5 @@ for (const [key, value] of Object.entries({ title, description, image })) {
 }
 await writeFile(
   "origin/index.html",
-  html.replace("</head>", meta.join("\n") + "\n</head>"),
+  html.replace("<head>", '<head><base href="/">').replace("</head>", meta.join("\n") + "\n</head>"),
 );

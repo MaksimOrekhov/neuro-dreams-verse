@@ -17,10 +17,10 @@ for f in Caddyfile nginx.conf public-site/{host.sh,verify.py,compose.yaml,live.y
   curl -fsS --proto '=https' --max-time 40 --retry 2 "$base/$f" -o "${f##*/}"
 done
 sha256sum -c - <<'HASHES'
-1253536b54cd19b942de1fc3df301e04e11833cca235b5c760883ac89f61ff7f  Caddyfile
+307afb21795befcec438901ced0805286f4547875461188a6e8d4a75eae91e50  Caddyfile
 73cb9f48d49afb3a2e069b80fc036d25ca0a06bd77833e3fa8d1da3d315464b0  nginx.conf
 cc70846f25d92924505d89817afd8da8027ce407acac52c1725f4161e95e9d01  host.sh
-883a2087375990bd0d6ff4fcb5bdf623a3e0fdf7b0d0bd9dc30814427842cf30  verify.py
+c96278cc7c4de159bef48c17c73df0941e6184d528ea3d96923598264d365f59  verify.py
 168e7d55c7dca770aec4d5aeca5094bf025bf6f36cdd16ee0883ac3f51e6ff41  compose.yaml
 d6d041af18251c5a10158e06e918b5fcee4afc95522807fd9bf10e15b71a22eb  live.yaml
 8e2717efadc713c30b55671fd765baa234d12c3c84e3f57dc3faed5685f5a1f2  ndv-public.service

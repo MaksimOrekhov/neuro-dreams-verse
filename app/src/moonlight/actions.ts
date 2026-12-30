@@ -1,7 +1,7 @@
 import { track, transferEvent } from '../analytics/events'
 import type { Router } from 'vue-router'
 import { originalFile, saveFile } from '../export'
-import { canonical, collectionPath, wallpaperPath } from '../publicLinks'
+import { canonical, homePath, collectionPath, wallpaperPath } from '../publicLinks'
 import { announce, addDownload, failed, transfer, manualLink, undo } from './state'
 import type { Work } from './catalog'
 import { publicDocument } from './library'
@@ -17,18 +17,17 @@ function fromPublicPage() {
   const path = previous.pathname.slice(base.pathname.length)
   return /^(collections|wallpapers)\/[a-z0-9-]+\/$/.test(path)
 }
-export function back(fallback = '/home') {
+export function back(fallback: string = homePath) {
   if (history.state?.back || fromPublicPage()) router.back()
   else void router.replace(fallback)
 }
 
-function publicURL(path = location.hash) {
-  const route = path.replace(/^#/, '')
+function publicURL(route = router.currentRoute.value.fullPath) {
   const work = route.match(/^\/(?:work|preview)\/([a-z0-9-]+)$/)
   const group = route.match(/^\/collections\/([a-z0-9-]+)$/)
   if (work) return canonical(wallpaperPath(work[1]))
   if (group) return canonical(collectionPath(group[1]))
-  return new URL(path, location.href).href
+  return new URL(router.resolve(route).href, document.baseURI).href
 }
 export async function copyLink(path?: string) {
   const page = router.currentRoute.value.path
