@@ -47,6 +47,48 @@ test('Avatar Studio stays unavailable on the default regression fixture', async 
   await expect(page.locator('.world.on-missing')).toBeVisible()
 })
 
+test('Avatar Studio @critical keeps the mobile frame strip within both ends', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(start + 'a-pearl-at-dusk')
+  await button(page, 'Frames').click()
+  const strip = page.getByRole('group', { name: 'Frame style' })
+  const previous = button(page, 'Previous frames')
+  const next = button(page, 'Next frames')
+  const range = page.locator('.pager span')
+  await expect(range).toHaveText('1–4 / 9')
+  await expect(previous).toBeDisabled()
+  await next.click()
+  await expect(range).toHaveText('5–8 / 9')
+  await next.click()
+  await expect(range).toHaveText('6–9 / 9')
+  await expect(next).toBeDisabled()
+  await expect(button(page, 'Laurel')).toBeInViewport()
+  await previous.click()
+  await expect(range).toHaveText('2–5 / 9')
+  await previous.click()
+  await expect(range).toHaveText('1–4 / 9')
+  await expect(previous).toBeDisabled()
+  await expect(button(page, 'Original')).toBeInViewport()
+
+  // Simulate transient out-of-bounds readings during WebKit overscroll.
+  for (const edge of [-1, 1]) {
+    await strip.evaluate((element, direction) => {
+      Object.defineProperty(element, 'scrollLeft', {
+        configurable: true,
+        value: direction * 23 * (element.clientWidth / 4),
+      })
+      try {
+        element.dispatchEvent(new Event('scroll'))
+      } finally {
+        Reflect.deleteProperty(element, 'scrollLeft')
+      }
+    }, edge)
+    await expect(range).toHaveText(edge < 0 ? '1–4 / 9' : '6–9 / 9')
+    await expect(edge < 0 ? previous : next).toBeDisabled()
+    await expect(button(page, edge < 0 ? 'Original' : 'Laurel')).toBeInViewport()
+  }
+})
+
 test('Avatar Studio @critical uses the public Mobile catalogue and independent drafts', async ({
   page,
 }) => {
