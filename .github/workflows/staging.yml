@@ -1,0 +1,168 @@
+name: Publish staging
+
+on:
+  workflow_run:
+    workflows: [Staging checks, Gallery quality and Pages]
+    types: [completed]
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a Pages deployment in flight. Each run reconciles both tips.
+concurrency:
+  group: reconcile-staging
+  cancel-in-progress: false
+
+jobs:
+  refs:
+    if: >-
+      github.ref == 'refs/heads/main' && vars.NDV_PAGES_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      head: ${{ steps.refs.outputs.head }}
+    steps:
+      - id: refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          head=$(gh api "$api/git/matching-refs/heads/develop" --jq '.[] | select(.ref=="refs/heads/develop") | .object.sha')
+          if [[ -z "$head" ]]; then
+            echo "No develop branch yet. Using the main preview." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]]
+          # The other branch can still be building. Its completion will retry.
+          passed() {
+            gh api "$api/actions/workflows/$1.yml/runs?branch=$2&event=push&head_sha=$3&per_page=1" --jq '.workflow_runs[0].conclusion'
+          }
+          quality=$(passed quality main "$GITHUB_SHA")
+          checks=$(passed staging-checks develop "$head")
+          if [[ "$quality" == success && "$checks" == success ]]; then
+            echo "head=$head" >> "$GITHUB_OUTPUT"
+          else
+            echo "Waiting for green tips. main=$quality develop=$checks" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build:
+    needs: refs
+    if: needs.refs.outputs.head != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Combine approved catalog and feature tree locally
+        env:
+          HEAD_SHA: ${{ needs.refs.outputs.head }}
+        run: |
+          git merge-base --is-ancestor "$HEAD_SHA" HEAD && exit 0
+          git -c user.name=Staging -c user.email=staging@example.invalid merge --no-edit "$HEAD_SHA"
+          git diff --exit-code "$GITHUB_SHA" HEAD -- app/src/content/published.json app/desktop/catalog.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Check the combined site without deployment permissions
+        working-directory: app
+        env:
+          NDV_DESKTOP_PREVIEW: 'true'
+          VITE_DESKTOP_WALLPAPERS: 'true'
+          VITE_DESKTOP_SOURCE: preview
+          PGPASSWORD: NDV_PRIVATE_CANARY
+        run: |
+          npm ci --no-fund
+          npm run typecheck
+          npm test
+          npm exec -- vite build
+          node --experimental-strip-types ../scripts/acceptance-pages.mjs
+      - id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-site-${{ github.run_attempt }}
+          path: app/dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  package:
+    needs: [refs, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      name: ${{ steps.name.outputs.name }}
+    steps:
+      # Only main's code can package the site. Never execute the downloaded files.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: app/dist
+      - id: name
+        env:
+          HEAD_SHA: ${{ needs.refs.outputs.head }}
+        run: |
+          python3 -IB scripts/staging.py compose "$GITHUB_SHA" "$HEAD_SHA"
+          echo "name=staging-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: app/dist
+          retention-days: 1
+
+  deploy:
+    needs: [refs, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: ndv-pages-writer
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Refuse superseded builds inside the shared Pages lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.refs.outputs.head }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/git/ref/heads"
+          test "$(gh api "$api/main" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "$api/develop" --jq .object.sha)" = "$HEAD_SHA"
+      - id: deployment
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.package.outputs.name }}
+
+  readback:
+    needs: [refs, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - env:
+          HEAD_SHA: ${{ needs.refs.outputs.head }}
+        run: python3 -IB scripts/staging.py readback "$GITHUB_SHA" "$HEAD_SHA"
