@@ -12,20 +12,26 @@ import { track, connect, transferEvent } from '../src/analytics/events.ts'
 const random = () => crypto.randomUUID()
 const id = random()
 const now = Date.now()
-const site = 'https://maksimorekhov.github.io/neuro-dreams-verse/'
+const site = 'https://ndverse.net/'
 const key = 'phc_' + 'a'.repeat(44)
-test('only the production Pages site accepts a public project token', () => {
+test('only the production ndverse.net origin accepts a public project token', () => {
   for (const mode of ['development', 'origin', 'regression'])
     assert.equal(eligible(mode, new URL(site), key), undefined)
   for (const url of [
     'https://maksimorekhov.github.io/other/',
     'http://127.0.0.1:4189',
-    'https://ndverse.net/',
+    'https://maksimorekhov.github.io/neuro-dreams-verse/',
+    'http://ndverse.net/',
+    'https://www.ndverse.net/',
+    'https://ndverse.net:8443/',
+    'https://ndverse.net.example.org/',
+    'blob:https://ndverse.net/uuid',
   ])
     assert.equal(eligible('production', new URL(url), key), undefined)
   for (const k of ['', 'phx_' + key])
     assert.equal(eligible('production', new URL(site), k), undefined)
-  assert.equal(eligible('production', new URL(site), key), 'eu')
+  for (const path of ['', 'gallery?q=private', 'wallpapers/pearl-orbit/', 'avatar/pearl-orbit'])
+    assert.equal(eligible('production', new URL(path, site), key), 'eu')
 })
 test('untrusted URLs reduce to a known channel and public campaign', () => {
   const slugs = new Set(['silver-and-thorn'])

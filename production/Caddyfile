@@ -40,7 +40,7 @@ https://www.ndverse.net {
 https://ndverse.net {
 	header {
 		-Server
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: https://eu.i.posthog.com/i/v0/e/; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
 		Referrer-Policy no-referrer
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), web-share=(self), clipboard-write=(self)"
 		X-Content-Type-Options nosniff
