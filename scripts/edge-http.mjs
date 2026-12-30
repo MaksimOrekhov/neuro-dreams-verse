@@ -221,6 +221,10 @@ export async function verify(opts, plan, secret) {
   assert.equal(h["x-frame-options"], "DENY");
   assert.equal(h["x-content-type-options"], "nosniff");
   assert.match(h["content-security-policy"], /frame-ancestors 'none'/);
+  assert.deepEqual(
+    h["content-security-policy"].split(";").map((s) => s.trim()).filter((s) => s.startsWith("connect-src ")),
+    ["connect-src 'self' blob: https://eu.i.posthog.com/i/v0/e/"],
+  );
   assert.match(h["permissions-policy"], /web-share=\(self\)/);
   console.log("Private routes, methods, body cap and headers passed");
   const { js, css, hashes } = await assets(request, plan, "baseline");

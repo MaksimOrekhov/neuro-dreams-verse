@@ -14,8 +14,8 @@ export function eligible(mode: string, url: URL, key: string) {
     return 'fixture'
   if (
     mode === 'production' &&
-    url.origin === 'https://maksimorekhov.github.io' &&
-    url.pathname.startsWith('/neuro-dreams-verse/') &&
+    url.origin === 'https://ndverse.net' &&
+    url.protocol === 'https:' &&
     /^phc_[a-zA-Z0-9]{20,100}$/.test(key)
   )
     return 'eu'

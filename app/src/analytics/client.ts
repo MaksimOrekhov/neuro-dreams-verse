@@ -46,11 +46,15 @@ export function start(
         'collection',
         'collections',
         'saved',
+        'desktop',
+        'avatar',
         'preview',
         'missing',
       ].includes(page)
     )
       return
+    // Only count page views in the new editors. Do not send editor state or inputs.
+    if ((page === 'desktop' || page === 'avatar') && intent.event !== 'page_view') return
     const id = 'id' in intent ? intent.id : undefined
     const work = id
       ? works.find((w) => w.id === id)
