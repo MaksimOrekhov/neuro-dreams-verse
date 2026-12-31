@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Grid2X2, Grid3X3, Monitor, SlidersHorizontal, X } from '@lucide/vue'
-import { desktop, previews, refreshDesktop, searchRequest, status } from './channel'
+import { desktop, refreshDesktop, searchRequest, status } from './channel'
 import { collection, featured, type Artwork } from './collection'
 import { useSearch } from '../browseRoute'
 import { useBrowsePage } from '../browsePage'
@@ -16,7 +16,7 @@ import DesktopHero from './DesktopHero.vue'
 const route = useRoute()
 const router = useRouter()
 const { search, change, update } = useSearch()
-const items = computed(() => (desktop.value ? collection(desktop.value) : previews.value))
+const items = computed(() => (desktop.value ? collection(desktop.value) : []))
 const slides = computed(() => featured(items.value))
 const compact = computed(() => route.query.layout === 'compact')
 const options = computed(() => {

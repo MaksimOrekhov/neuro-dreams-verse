@@ -21,6 +21,11 @@ def stamp(root, main, head):
                      and not item.name.startswith("."), "unsafe Pages tree")
     prod.require(not (root / "ndv-public").exists(), "reserved delivery path")
     prod.require((root / "index.html").is_file(), "missing entry point")
+    # The legacy design fixtures are needed by local tests only.
+    for i in range(8):
+        (root / f"art{i}.webp").unlink(missing_ok=True)
+        for size in ("thumb", "preview"):
+            (root / "media" / f"art{i}-v1-{size}.webp").unlink(missing_ok=True)
     when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     label = f"STAGING · {head[:8]} · {when}"
     badge = ('<aside style="position:fixed;bottom:env(safe-area-inset-bottom,0);'

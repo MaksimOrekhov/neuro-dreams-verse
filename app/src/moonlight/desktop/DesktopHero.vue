@@ -4,7 +4,7 @@ import { useDocumentVisibility, useElementSize, useMediaQuery, useSwipe } from '
 import { ArrowLeft, ArrowRight, ArrowUpRight, Monitor, Pause, Play } from '@lucide/vue'
 import { pad } from '../art'
 import { type Artwork, placement } from './collection'
-import { lighting, previews } from './channel'
+import { lighting } from './channel'
 
 const props = defineProps<{ slides: Artwork[]; suspended: boolean }>()
 const emit = defineEmits<{ open: [art: Artwork] }>()
@@ -135,7 +135,7 @@ const words = computed(() => current.value.title.trim().split(/\s+/))
       aria-atomic="true"
     >
       <div :key="current.id" class="copy">
-        <h1>{{ previews.length ? 'Desktop previews' : 'Desktop wallpapers' }}</h1>
+        <h1>Desktop wallpapers</h1>
         <div>
           <h2 :title="current.title" :class="{ small: current.title.length > 23 }">
             {{ words.slice(0, -1).join(' ') }} <em>{{ words.at(-1) }}</em>

@@ -16,15 +16,9 @@ const desktop = new Map();
 const catalog = "desktop/catalog.json";
 const { pinned } = ledger(process.cwd(), "HEAD");
 await inspectTree("desktop", pinned);
-if (existsSync(catalog) && process.env.NDV_DESKTOP_PREVIEW === "true") {
+if (existsSync(catalog) && process.env.NDV_DESKTOP_ENABLED === "true") {
   desktop.set(catalog, Buffer.from(JSON.stringify(pinned)));
   for (const file of pinned.editions.flatMap(files)) desktop.set("desktop/" + file.path, file);
-}
-const previews = new Map();
-if (!desktop.size && process.env.NDV_DESKTOP_PREVIEW === "true") {
-  const entries = JSON.parse(await readFile("src/moonlight/desktop/previews.json", "utf8"));
-  for (const {slug, sha256} of entries) previews.set(slug, sha256);
-  assert.equal(previews.size, 13);
 }
 const copies = new Set(["logo.svg", "notices.txt", "moonlit-valley.webp", "seal.svg", "devices.json",
   ...["apple-touch-icon.png", "apple-touch-icon.svg", "compact.svg", "favicon.svg",
@@ -99,11 +93,7 @@ async function scan(dir = "") {
       assert.ok(bytes.equals(await readFile(join("public", file))), file);
       continue;
     }
-    const sample = file.match(/^assets\/ndv-([a-z0-9-]+)-[\w-]{8}\.webp$/);
-    if (sample) {
-      assert.equal(createHash("sha256").update(bytes).digest("hex"), previews.get(sample[1]), file);
-      previews.delete(sample[1]);
-    } else if (!generated.delete(file))
+    if (!generated.delete(file))
       assert.match(file, /^assets\/[\w.-]+-[\w-]{8}\.(css|js|woff2)$/);
     assert.ok(
       !/\/api\/v1|ndv\.public|APPROVE-TEST-|Review Studio|Motion Gallery|Blue Finch|ndv_ci|PGPASSWORD|postgres(?:ql)?:\/\/|BEGIN [\w ]*PRIVATE KEY|github_pat_|ghp_[A-Za-z0-9]{36}|NDV_PRIVATE_CANARY/.test(
@@ -114,7 +104,7 @@ async function scan(dir = "") {
   }
 }
 await scan();
-assert.equal(desktop.size + previews.size + copies.size + generated.size, 0);
+assert.equal(desktop.size + copies.size + generated.size, 0);
 assert.deepEqual(JSON.parse(await readFile("dist/revision.json", "utf8")), {
   revision: process.env.GITHUB_SHA || "local",
   releases: publicEditions(history).map((e) => receipt(e, "public")),
