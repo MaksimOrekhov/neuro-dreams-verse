@@ -26,26 +26,12 @@ flowchart LR
 - The public surface is the generated site, versioned WebP under `/releases/`, hashed resources and social cards, robots, sitemap, revision, logo and notices. No SPA fallback for missing paths. Hash fragments stay in the browser. The canonical host is fixed even when the path contains a second slash or the query contains another URL. One 308 preserves path and query for HTTP on either host and HTTPS on www. Unknown HTTP hosts get 421. Unknown TLS names fail the handshake. Host and SNI must agree.
 - There is **no** backend proxy. A future, separately reviewed allowlist is GET and HEAD only on `/api/v1/catalog`, `/api/v1/works/:slug`, `/api/v1/releases/:slug` and `/media/v1/<work>-<thumb|preview|download>-<version>-<64 lowercase hex>.webp`. Match one canonical slug segment and validate [media names](../../server/src/media/url.ts), verified storage and generation. Require rate limits, same-origin reads, cache isolation, failure and trust-boundary tests first. No wildcard API mount. Keep account, identity, library, author, publication, private review, health, debug, metrics, admin and documentation routes closed.
 
-### Desktop previews on the static origin
+### Desktop on the static origin
 
-The first static release keeps the Pages Desktop gallery at `#/desktop`. Build
-the web image with the default `VITE_CATALOG_MODE=static`. Only this branch uses
-the Pages preview flags and Vite production mode. Migration keeps origin mode.
-A tracked `app/desktop/catalog.json` stops the static build until the first
-published edition and its serving policy have been reviewed together.
-
-The build context lists the 13 reduced NDV-051B WebPs individually. The site
-export and the release archive reader check each slug and SHA-256 against the
-[preview manifest](../../app/src/moonlight/desktop/previews.json). No original
-or Desktop download endpoint is included. The only new public path format is
-`/assets/ndv-<slug>-<8-character Vite hash>.webp`. The nginx previous-assets
-fallback covers these URLs during a compatible upgrade and rollback.
-
-For acceptance, open `#/desktop?view=neon-passage` directly, reload, check
-that the WebP decodes, confirm **Preview only** and the absence of a download
-action, then return to Desktop. Check all 13 HTTPS bodies against the manifest
-before and after rollback. An unhashed preview, the source manifest,
-`/desktop/catalog.json` and `/api/v1/desktop` must return 404.
+Open `/desktop` and reload. The empty state links back to Gallery and makes no
+requests for sample images. The build rejects WebP files in bundled assets.
+Test the catalog serving policy before publishing the first Desktop edition.
+The historical proxy patterns support previous releases during rollback.
 
 ## HTTP policy
 

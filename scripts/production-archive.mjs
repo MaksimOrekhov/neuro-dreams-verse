@@ -78,15 +78,14 @@ function checkName(path, directory, required, missing, tokens) {
   )
     throw Error("Forbidden static path");
   if (directory) return;
-  const preview = name.startsWith("assets/") && name.endsWith(".webp");
+  valid(!(name.startsWith("assets/") && name.endsWith(".webp")));
   if (required.has(name)) valid(missing.delete(name));
-  else if (!preview)
+  else
     valid(
       /^assets\/[\w.-]+-[\w-]{8}\.(css|js|woff2)$|^social\/(collections|wallpapers)-[a-z0-9-]+-[a-f0-9]{16}\.jpg$/.test(
         name,
       ),
     );
-  if (preview) return "preview";
   return /\.(webp|jpg|woff2|png)$/.test(name);
 }
 
@@ -104,7 +103,7 @@ export async function scanSite(stream, { required = [], tokens = [], onFile } = 
     padding = 0,
     ends = 0,
     count = 0;
-  let scanFile, longName, longBytes, previews;
+  let scanFile, longName, longBytes;
   for await (const chunk of stream) {
     scanRaw(chunk);
     let offset = 0;
@@ -155,21 +154,13 @@ export async function scanSite(stream, { required = [], tokens = [], onFile } = 
           count++;
           if (files.has(path.replace(/^\.\//, ""))) valid(size > 0);
         }
-        if (binary === "preview") {
-          valid(size > 0);
-          // Prior releases and migration builds have no preview set.
-          previews ??= (await import("../app/scripts/desktop-previews.mjs")).desktopPreviews();
-          scanFile = previews.file(path.replace(/^\.\//, ""));
-        } else {
-          scanFile = directory || binary ? undefined : startText(path.endsWith(".js"));
-        }
+        scanFile = directory || binary ? undefined : startText(path.endsWith(".js"));
       }
     }
   }
   valid(
     ends >= 2 && !filled && !remaining && !padding && longName === undefined,
   );
-  previews?.finish();
   if (missing.size) throw Error("Missing required static file");
   return count;
 }

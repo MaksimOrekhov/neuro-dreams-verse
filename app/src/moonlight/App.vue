@@ -5,6 +5,7 @@ import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onUnmo
 import { useRouter, useRoute } from 'vue-router'
 import {
   available,
+  showDesktop,
   searchRequest,
   refreshDesktop,
   lighting as desktopLighting,
@@ -102,7 +103,7 @@ const menu = computed(
     [
       ['home', 'Home', House],
       ['gallery', 'Gallery', Images],
-      ...(wide.value && available.value ? [['desktop', 'Desktop', Monitor] as const] : []),
+      ...(wide.value && showDesktop.value ? [['desktop', 'Desktop', Monitor] as const] : []),
       ['collections', 'Collections', Layers3],
       ['saved', 'Saved', Heart],
     ] as const,
@@ -112,7 +113,7 @@ const route = useRoute(),
 const page = computed(() => (unavailable(route) ? 'missing' : String(route.name)))
 const immersive = computed(() => page.value === 'preview' || page.value === 'avatar')
 const active = computed(() =>
-  page.value === 'desktop' && (!wide.value || !available.value)
+  page.value === 'desktop' && (!wide.value || !showDesktop.value)
     ? 'gallery'
     : page.value === 'collection'
       ? 'collections'

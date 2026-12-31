@@ -28,7 +28,6 @@ try {
     "index.html",
     "landing.html",
     "vite.config.ts",
-    "scripts/desktop-previews.mjs",
     "scripts/pages.ts",
     "scripts/receipt.ts",
     "scripts/validateAssets.ts",

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { available as desktopAvailable } from './desktop/channel'
+import { showDesktop as desktopAvailable } from './desktop/channel'
 import { Monitor, FolderPlus, Heart, Search, X } from '@lucide/vue'
 import { byId, works, type Collection } from './catalog'
 import { library } from './library'

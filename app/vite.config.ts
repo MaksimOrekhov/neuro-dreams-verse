@@ -21,7 +21,6 @@ const syncEnabled =
 let publicSite = site
 let desktopStage: string | undefined
 let desktopAvailable = false
-let desktopPreview = false
 const catalogDir = fileURLToPath(new URL('./desktop/', import.meta.url))
 const tracked = existsSync(catalogDir + 'catalog.json')
 let publicDesktop = false
@@ -37,9 +36,6 @@ export default defineConfig({
     : undefined,
   base: './',
   define: {
-    ...(tracked && !process.env.NDV_DESKTOP_STAGE
-      ? { 'import.meta.env.VITE_DESKTOP_SOURCE': JSON.stringify('catalog') }
-      : {}),
     'import.meta.env.NDV_ACCOUNT_SYNC': JSON.stringify(syncEnabled),
     'import.meta.env.VITE_CATALOG_SOURCE': JSON.stringify(
       createHash('sha256')
@@ -66,20 +62,8 @@ export default defineConfig({
         const enabled = config.env.VITE_DESKTOP_WALLPAPERS === 'true'
         publicDesktop =
           enabled && tracked && config.mode === 'production' && !process.env.NDV_DESKTOP_STAGE
-        desktopPreview =
-          enabled &&
-          !publicDesktop &&
-          config.mode === 'production' &&
-          config.env.VITE_DESKTOP_SOURCE === 'preview'
         desktopStage =
-          enabled && config.mode !== 'regression' && !desktopPreview
-            ? process.env.NDV_DESKTOP_STAGE
-            : undefined
-      },
-      load(id) {
-        // Vite emits glob assets before Rollup removes unused dynamic imports.
-        if (!desktopPreview && id.endsWith('/src/moonlight/desktop/previewSet.ts'))
-          return 'export const samples = []'
+          enabled && config.mode !== 'regression' ? process.env.NDV_DESKTOP_STAGE : undefined
       },
       async buildStart() {
         desktopAvailable = false

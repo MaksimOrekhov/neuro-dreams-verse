@@ -3,14 +3,14 @@ import { useEventListener } from '@vueuse/core'
 import type { Filing } from '../../libraryActions'
 import { library, read, temporary, write } from '../library'
 import { announce } from '../state'
-import { desktop, enabled, previewMode, previews } from './channel'
+import { desktop, enabled } from './channel'
 
 // The account journal only understands mobile work IDs. Keep Desktop additions
 // on this device, isolated by account and source, even when the flag is off.
 const key = computed(() => {
   const account = library.viewer
   const owner = !account || account.guestMode ? 'guest' : account.sync?.owner
-  return enabled && owner ? 'desktop.' + (previewMode ? 'samples.' : 'works.') + owner : ''
+  return enabled && owner ? 'desktop.works.' + owner : ''
 })
 type Favorite = { slug: string; folders: string[] }
 // Numbers are ordering anchors only. They never add a favorite to the library.
@@ -91,7 +91,7 @@ const ordered = computed(() => {
 // mobile store, analytics, history or account commands.
 export const handle = (work: { id: number }) => -Math.abs(work.id)
 const handles = computed(() => {
-  const works = desktop.value?.snapshot.editions.flatMap((e) => e.works) ?? previews.value
+  const works = desktop.value?.snapshot.editions.flatMap((e) => e.works) ?? []
   return new Map(works.map((w) => [w.slug, handle(w)]))
 })
 export const savedOrder = computed(() =>

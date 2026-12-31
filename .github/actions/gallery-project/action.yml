@@ -69,8 +69,7 @@ runs:
       working-directory: app
       # Build the private comparison with the same navigation as the Pages artifact.
       env:
-        VITE_DESKTOP_WALLPAPERS: ${{ env.NDV_DESKTOP_PREVIEW }}
-        VITE_DESKTOP_SOURCE: preview
+        VITE_DESKTOP_WALLPAPERS: ${{ env.NDV_DESKTOP_ENABLED }}
       run: node --experimental-strip-types scripts/check-preview.mjs
     - id: finish
       shell: bash

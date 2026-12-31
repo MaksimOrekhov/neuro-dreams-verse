@@ -31,7 +31,6 @@ export async function previewFiles({ root, entries = [], result, desktop }) {
     ...(desktop && {
       define: {
         'import.meta.env.VITE_DESKTOP_WALLPAPERS': '"true"',
-        'import.meta.env.VITE_DESKTOP_SOURCE': '"catalog"',
         'import.meta.env.VITE_CATALOG_MODE': '"static"',
       },
     }),
@@ -45,11 +44,7 @@ export async function previewFiles({ root, entries = [], result, desktop }) {
         name: 'pending-edition',
         enforce: 'pre',
         load(id) {
-          if (desktop) {
-            if (id.endsWith('/src/moonlight/desktop/previewSet.ts'))
-              return 'export const samples=[]'
-            return
-          }
+          if (desktop) return
           if (id.endsWith('/src/content/published.json')) return JSON.stringify(next)
         },
       },

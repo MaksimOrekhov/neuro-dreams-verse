@@ -7,9 +7,9 @@ on:
     branches: [main]
   workflow_call:
 
-# Temporary NDV-051B samples. Switch off when the first Desktop edition is ready.
+# Keep Desktop reachable even before the first public edition.
 env:
-  NDV_DESKTOP_PREVIEW: 'true'
+  NDV_DESKTOP_ENABLED: 'true'
 
 permissions:
   contents: read
@@ -45,8 +45,7 @@ jobs:
       - name: Build once for browser tests and Pages
         working-directory: app
         env:
-          VITE_DESKTOP_WALLPAPERS: ${{ env.NDV_DESKTOP_PREVIEW }}
-          VITE_DESKTOP_SOURCE: preview
+          VITE_DESKTOP_WALLPAPERS: ${{ env.NDV_DESKTOP_ENABLED }}
           PGPASSWORD: NDV_PRIVATE_CANARY
         run: npm exec -- vite build
       - name: Verify static artifact boundaries

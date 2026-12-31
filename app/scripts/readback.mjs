@@ -11,7 +11,7 @@ import history from '../src/content/published.json' with { type: 'json' }
 const entries = publicEditions(history)
 const source = new URL('../desktop/catalog.json', import.meta.url)
 const published =
-  process.env.NDV_DESKTOP_PREVIEW === 'true' && existsSync(source)
+  process.env.NDV_DESKTOP_ENABLED === 'true' && existsSync(source)
     ? JSON.parse(readFileSync(source, 'utf8'))
     : undefined
 export async function verifyLive(
@@ -131,28 +131,27 @@ export async function verifyRoutes(browser, url, records = entries) {
       await expect(page.locator('h1')).toHaveText('Gallery')
       await expandGrid(page, '.wrap', entries.flatMap((e) => e.works).length)
     }
-    if (records === entries && process.env.NDV_DESKTOP_PREVIEW === 'true') {
-      if (published) {
-        const works = published.editions.flatMap((e) => e.works)
-        if (works.length) {
-          await page.locator('#desktop-entry').click()
-          await expect(page.locator('.desktop-page .tile').first()).toBeVisible()
-          for (const work of works) {
-            await page.goto(new URL('#/desktop?view=' + work.slug, url).href)
-            await expect(page.locator('.detail h1')).toHaveText(work.title)
-            await expect(
-              page.locator('.detail').getByLabel('Resolution').locator('option'),
-            ).toHaveCount(Object.keys(work.downloads).length)
-          }
-          // The viewer temporarily coexists with the gallery heading on navigation.
-          await page.goto(new URL('#/desktop', url).href)
-          await expect(page.locator('.detail')).toHaveCount(0)
-        } else await expect(page.locator('#desktop-entry')).toHaveCount(0)
+    if (records === entries && process.env.NDV_DESKTOP_ENABLED === 'true') {
+      const works = published?.editions.flatMap((e) => e.works) ?? []
+      if (works.length) {
+        await page.locator('#desktop-entry').click()
+        await expect(page.locator('.desktop-page .tile').first()).toBeVisible()
+        for (const work of works) {
+          await page.goto(new URL('#/desktop?view=' + work.slug, url).href)
+          await expect(page.locator('.detail h1')).toHaveText(work.title)
+          await expect(
+            page.locator('.detail').getByLabel('Resolution').locator('option'),
+          ).toHaveCount(Object.keys(work.downloads).length)
+        }
+        // The viewer temporarily coexists with the gallery heading on navigation.
+        await page.goto(new URL('#/desktop', url).href)
+        await expect(page.locator('.detail')).toHaveCount(0)
       } else {
         await page.locator('#desktop-entry').click()
-        await expect(page.locator('.desktop-page .tile')).toHaveCount(13)
-        await expect(page.locator('.scene img')).toBeVisible()
-        await expect(page.locator('.desktop-page [download]')).toHaveCount(0)
+        await expect(page.getByText('The first desktop release will appear here.')).toBeVisible()
+        await expect(
+          page.locator('.desktop-page .tile, .scene img, .desktop-page [download]'),
+        ).toHaveCount(0)
       }
     }
     for (const { release, works } of records) {

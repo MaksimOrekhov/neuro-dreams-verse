@@ -2,7 +2,7 @@ import { computed, watch, type ComputedRef } from 'vue'
 import { type Work } from '../catalog'
 import { type Searchable } from '../browse'
 import { type Folder } from '../library'
-import { desktop, previews, refreshDesktop } from './channel'
+import { desktop, refreshDesktop } from './channel'
 import { collection, type Artwork } from './collection'
 import { savedOrder, handle, useDesktopFavorites } from './favorites'
 
@@ -25,7 +25,7 @@ export function useMixedWorks(
     { immediate: true },
   )
   const index = computed(() => {
-    const list = desktop.value ? collection(desktop.value) : previews.value
+    const list = desktop.value ? collection(desktop.value) : []
     return new Map(list.map((work) => [handle(work), work]))
   })
   const pool = computed<SavedWork[]>(() => {

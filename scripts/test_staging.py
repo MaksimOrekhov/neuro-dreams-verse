@@ -68,6 +68,17 @@ class Staging(unittest.TestCase):
         with patch.object(staging.prod, "fetch", side_effect=[html.encode(), self.raw]):
             staging.readback(MAIN, HEAD)
 
+    def test_remove_prototype_only(self):
+        media = self.root / "media"
+        media.mkdir()
+        (self.root / "art0.webp").touch()
+        (media / "art7-v1-preview.webp").touch()
+        (media / "published.webp").touch()
+        staging.stamp(self.root, MAIN, HEAD)
+        self.assertFalse((self.root / "art0.webp").exists())
+        self.assertFalse((media / "art7-v1-preview.webp").exists())
+        self.assertTrue((media / "published.webp").exists())
+
     def test_reserved_path(self):
         (self.root / "ndv-public").mkdir()
         with self.assertRaises(ValueError):
