@@ -127,11 +127,8 @@ jobs:
             # The required static inventory, binary formats and browser selectors
             # describe the tested image, not the age of its host controller.
             cp scripts/{production-catalog,production-archive,deploy-probe}.mjs .local/baseline/scripts/
-            # Match the candidate's port bindings, preview verifier and approved hashes.
+            # Match the candidate's port bindings.
             cp compose.edge.yaml .local/baseline/
-            mkdir -p .local/baseline/app/src/moonlight/desktop
-            cp app/scripts/desktop-previews.mjs .local/baseline/app/scripts/
-            cp app/src/moonlight/desktop/previews.json .local/baseline/app/src/moonlight/desktop/
             mkdir -p .local/baseline/.local
             # Compare controllers against the same release. The historical
             # checkout predates newer editions and cannot describe their WebP.

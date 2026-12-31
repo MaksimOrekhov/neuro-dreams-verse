@@ -111,7 +111,7 @@ test.describe('public build', () => {
       expect(labels.length).toBeGreaterThan(0)
       const mast = page.locator('.mast')
       const nav = mast.getByRole('navigation', { name: 'Main' })
-      const desktop = width >= 741 && process.env.NDV_DESKTOP_PREVIEW === 'true'
+      const desktop = width >= 741 && process.env.NDV_DESKTOP_ENABLED === 'true'
       await expect(nav.getByRole('link')).toHaveText([
         'Home',
         'Gallery',

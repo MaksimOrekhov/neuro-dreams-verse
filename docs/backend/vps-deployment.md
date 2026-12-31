@@ -92,8 +92,7 @@ useradd --system --create-home --shell /usr/sbin/nologin ndv-probe
 install -d -o root -g root -m 0755 /var/empty/ndv /opt/ndv/control
 install -d -o root -g root -m 0700 /etc/ndv /var/lib/ndv /var/lib/ndv/releases
 git archive HEAD scripts production compose.production.yaml compose.edge.yaml \
-  app/package.json app/package-lock.json app/scripts/desktop-previews.mjs \
-  app/src/moonlight/desktop/previews.json | tar -x -C /opt/ndv/control
+  app/package.json app/package-lock.json | tar -x -C /opt/ndv/control
 install -m 0755 production/deploy-force.sh /usr/local/sbin/ndv-force
 install -m 0755 production/deploy-operation.sh /usr/local/sbin/ndv-operation
 cd /opt/ndv/control/app
@@ -101,7 +100,7 @@ npm ci --ignore-scripts --no-fund
 PLAYWRIGHT_BROWSERS_PATH=/opt/ndv/browsers npm exec -- playwright install --with-deps --only-shell chromium
 ```
 
-Проверка статического архива на сервере использует модуль и манифест превью NDV-051B из проверенной ревизии control. Сами WebP для этой проверки поступают из образа web. При переходе на опубликованные выпуски Desktop проверьте совместимость со старым архивом при откате.
+Новые архивы не должны содержать демонстрационные WebP в assets. Перед выпуском первого каталога Desktop проверьте политику раздачи файлов.
 
 Установите проверенные файлы в неизменяемые для обоих пользователей каталоги. Запретите парольную и интерактивную авторизацию deployment-пользователя. Не назначайте ему группы docker, sudo и 19040. Оставьте login shell для запуска forced command. Запись ключа в /etc/ssh/ndv-deploy.keys, root:root 0644, одна строка:
 

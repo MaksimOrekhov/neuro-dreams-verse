@@ -94,18 +94,17 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
             await page.reload();
             await heading.waitFor();
           }
-          log("Desktop preview");
-          const viewer = page.getByRole("dialog", { name: /Neon Passage/i });
-          await page.goto(base + "desktop?view=neon-passage");
-          await viewer.waitFor();
+          log("Empty Desktop");
+          await page.goto(base + "desktop");
+          const empty = page.getByText("The first desktop release will appear here.");
+          await empty.waitFor();
           await page.reload();
-          await viewer.getByText(/Preview only/).waitFor();
-          const image = viewer.locator(".frame img").first();
-          await image.evaluate((img) => img.decode());
-          assert.match(await image.getAttribute("src"), /assets\/ndv-neon-passage-[\w-]{8}\.webp$/);
-          assert.equal(await viewer.getByRole("button", { name: /Download/i }).count(), 0);
-          await viewer.getByRole("button", { name: "Back to Desktop" }).click();
-          await page.getByRole("heading", { name: "Desktop previews" }).waitFor();
+          await empty.waitFor();
+          assert.equal(await page.locator(".desktop-page .tile, .scene img, .desktop-page [download]").count(), 0);
+          await page.goto(base + "desktop?view=neon-passage");
+          await page.getByRole("heading", { name: "Artwork unavailable" }).waitFor();
+          await page.getByRole("button", { name: "Back to Desktop" }).click();
+          await empty.waitFor();
           if (engine === "chromium") {
             await page
               .context()

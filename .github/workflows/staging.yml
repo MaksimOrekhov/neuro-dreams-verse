@@ -80,9 +80,8 @@ jobs:
       - name: Check the combined site without deployment permissions
         working-directory: app
         env:
-          NDV_DESKTOP_PREVIEW: 'true'
+          NDV_DESKTOP_ENABLED: 'true'
           VITE_DESKTOP_WALLPAPERS: 'true'
-          VITE_DESKTOP_SOURCE: preview
           PGPASSWORD: NDV_PRIVATE_CANARY
         run: |
           npm ci --no-fund

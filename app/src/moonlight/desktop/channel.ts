@@ -1,6 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
 import type { loadDesktop } from '../../desktopCatalog'
-import type { Artwork } from './collection'
 import { snapshot } from '../../snapshot'
 
 // Same loopback-only boundary as the creator links regression fixture.
@@ -9,11 +8,6 @@ const regression = import.meta.env.MODE === 'regression' && location.hostname ==
 export const enabled = regression
   ? new URLSearchParams(location.search).get('desktop') === 'true'
   : import.meta.env.VITE_DESKTOP_WALLPAPERS === 'true'
-export const previewMode =
-  enabled &&
-  import.meta.env.MODE === 'production' &&
-  import.meta.env.VITE_DESKTOP_SOURCE === 'preview'
-export const previews = shallowRef<Artwork[]>([])
 const dynamic = regression || import.meta.env.DEV || import.meta.env.MODE === 'origin'
 const advertised =
   enabled && typeof document !== 'undefined' && !!document.querySelector('meta[name="ndv-desktop"]')
@@ -21,11 +15,14 @@ export const desktop = shallowRef<Awaited<ReturnType<typeof loadDesktop>>>()
 export const status = ref<'idle' | 'loading' | 'ready' | 'empty' | 'error'>('idle')
 export const available = computed(
   () =>
-    previewMode ||
-    (enabled &&
-      (desktop.value
-        ? desktop.value.snapshot.editions.length > 0
-        : advertised && status.value !== 'empty')),
+    enabled &&
+    (desktop.value
+      ? desktop.value.snapshot.editions.length > 0
+      : advertised && status.value !== 'empty'),
+)
+// Static navigation stays visible before the first release. Saved and search still need works.
+export const showDesktop = computed(
+  () => (enabled && import.meta.env.MODE === 'production') || available.value,
 )
 export const lighting = ref<Record<string, string>>({})
 let pending: Promise<void> | undefined
@@ -33,23 +30,6 @@ let pending: Promise<void> | undefined
 // Static Home has a build-time presence bit, not a catalog request. Live API
 // installations discover availability from validated metadata only.
 export function refreshDesktop(explicit = false) {
-  if (previewMode) {
-    if (!explicit || previews.value.length) return
-    if (pending) return pending
-    status.value = 'loading'
-    pending = import('./previewSet')
-      .then(({ samples }) => {
-        previews.value = samples
-        status.value = 'ready'
-      })
-      .catch(() => {
-        status.value = 'error'
-      })
-      .finally(() => {
-        pending = undefined
-      })
-    return pending
-  }
   if (!enabled || (!dynamic && !advertised)) {
     status.value = 'empty'
     return

@@ -37,9 +37,8 @@ jobs:
       - name: Check PR build without publishing
         if: github.event_name == 'pull_request'
         env:
-          NDV_DESKTOP_PREVIEW: 'true'
+          NDV_DESKTOP_ENABLED: 'true'
           VITE_DESKTOP_WALLPAPERS: 'true'
-          VITE_DESKTOP_SOURCE: preview
           PGPASSWORD: NDV_PRIVATE_CANARY
         run: |
           npm exec -- vite build

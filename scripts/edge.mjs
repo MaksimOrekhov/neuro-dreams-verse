@@ -14,7 +14,6 @@ import { localDocker, owned } from "./acceptance-docker.mjs";
 import { command, collect } from "./production-command.mjs";
 import { planGallery } from "./production-catalog.mjs";
 import history from "../app/src/content/published.json" with { type: "json" };
-import previews from "../app/src/moonlight/desktop/previews.json" with { type: "json" };
 import { client, verify, assets } from "./edge-http.mjs";
 import { benchmark } from "./edge-benchmark.mjs";
 
@@ -404,7 +403,6 @@ async function forwarded(request) {
 async function release(request) {
   async function inventory(revision) {
     const active = await assets(request, plan, revision);
-    const desktop = [];
     // Include lazy chunks and fonts that the initial HTML does not preload.
     for (const dir of ["assets", "social"]) {
       for (const name of (await exec("web", "ls", "-1", "/srv/" + dir)).split(
@@ -415,14 +413,10 @@ async function release(request) {
         const r = await request(path);
         assert.equal(r.status, 200, path);
         assert.match(r.headers["cache-control"], /immutable/);
-        if (dir === "assets" && name.endsWith(".webp")) {
-          assert.match(r.headers["content-type"], /^image\/webp/);
-          desktop.push(r.digest);
-        }
+        if (dir === "assets") assert.ok(!name.endsWith(".webp"), path);
         active.hashes.set(path, r.digest);
       }
     }
-    assert.deepEqual(desktop.sort(), previews.map((item) => item.sha256).sort());
     return active;
   }
   const baseline = await inventory("baseline");
