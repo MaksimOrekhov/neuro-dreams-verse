@@ -2379,5 +2379,144 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "petals-after-dark",
+      "number": 20,
+      "title": "Petals After Dark",
+      "description": "Crimson gloss, pale lilac folds and midnight velvet catch the light. Flowers echo the colors of each dress, from deep red blooms to black lilies.",
+      "theme": "Fashion",
+      "publishedAt": "2027-01-01",
+      "swatches": ["#e55164", "#ffcc76"],
+      "cover": 10053,
+      "id": "petals-after-dark",
+      "members": [10053, 10054, 10055]
+    },
+    "works": [
+      {
+        "id": 10053,
+        "slug": "crimson-in-bloom",
+        "title": "Crimson in Bloom",
+        "alt": "A woman with long dark brown hair raises one arm behind her head, wearing a glossy red dress and gold drop earrings against deep red flowers.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "45% 32%",
+        "landscape": "51% 2%",
+        "tags": ["Crimson", "Gloss", "Red flowers", "Gold earrings", "Dark hair"],
+        "palette": ["Red", "Gold"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#562321",
+        "variants": {
+          "thumb": {
+            "url": "./releases/petals-after-dark/crimson-in-bloom-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 21124
+          },
+          "preview": {
+            "url": "./releases/petals-after-dark/crimson-in-bloom-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 194888
+          },
+          "download": {
+            "url": "./releases/petals-after-dark/crimson-in-bloom-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 463340
+          }
+        }
+      },
+      {
+        "id": 10054,
+        "slug": "the-lilac-chair",
+        "title": "The Lilac Chair",
+        "alt": "A woman with dark curls and sparkling drop earrings sits on a tufted lavender chair in a pleated lilac dress with flowers at the shoulders.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "47% 34%",
+        "landscape": "53% 5%",
+        "tags": ["Lilac", "Pleats", "Dark curls", "Drop earrings", "Tufted chair"],
+        "palette": ["Rose", "Silver", "Gold"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#4b2440",
+        "variants": {
+          "thumb": {
+            "url": "./releases/petals-after-dark/the-lilac-chair-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22772
+          },
+          "preview": {
+            "url": "./releases/petals-after-dark/the-lilac-chair-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 187858
+          },
+          "download": {
+            "url": "./releases/petals-after-dark/the-lilac-chair-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 432696
+          }
+        }
+      },
+      {
+        "id": 10055,
+        "slug": "black-lily-lapel",
+        "title": "Black Lily Lapel",
+        "alt": "A woman with a platinum blonde bob wears a dark velvet dress with purple lapels, a black flower and a jeweled belt. Black lilies flank her against purple curtains.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 33%",
+        "landscape": "49% 5%",
+        "tags": ["Velvet", "Purple lapels", "Black lilies", "Blonde bob", "Jeweled belt"],
+        "palette": ["Rose", "Gold"],
+        "hair": "Blonde",
+        "light": "Dark",
+        "tint": "#532332",
+        "variants": {
+          "thumb": {
+            "url": "./releases/petals-after-dark/black-lily-lapel-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 16110
+          },
+          "preview": {
+            "url": "./releases/petals-after-dark/black-lily-lapel-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 142526
+          },
+          "download": {
+            "url": "./releases/petals-after-dark/black-lily-lapel-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 356226
+          }
+        }
+      }
+    ]
   }
 ]
