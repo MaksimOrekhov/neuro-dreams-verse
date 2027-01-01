@@ -1593,5 +1593,186 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "wings-after-dusk",
+      "number": 15,
+      "title": "Wings After Dusk",
+      "description": "Four fairies unfold luminous wings among oversized blossoms and quiet lily ponds. Jewel tones give way to pale turquoise in the moonlight.",
+      "theme": "Fantasy",
+      "themes": ["Fantasy", "Nature", "Fashion"],
+      "publishedAt": "2027-01-01",
+      "swatches": ["#fa92b4", "#e55164", "#ffcc76"],
+      "cover": 10037,
+      "id": "wings-after-dusk",
+      "members": [10036, 10037, 10038, 10039]
+    },
+    "works": [
+      {
+        "id": 10036,
+        "slug": "amethyst-flutter",
+        "title": "Amethyst Flutter",
+        "alt": "A dark-haired fairy with pointed ears wears a gold forehead chain and a purple petal-shaped bikini against broad blue and violet butterfly wings.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 31%",
+        "landscape": "50% 2%",
+        "tags": ["Butterfly", "Violet wings", "Pointed ears", "Gold circlet", "Petal bikini"],
+        "palette": ["Rose", "Violet", "Blue"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#4c1d42",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-after-dusk/amethyst-flutter-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 23384
+          },
+          "preview": {
+            "url": "./releases/wings-after-dusk/amethyst-flutter-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 216068
+          },
+          "download": {
+            "url": "./releases/wings-after-dusk/amethyst-flutter-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 626238
+          }
+        }
+      },
+      {
+        "id": 10037,
+        "slug": "a-seat-in-bloom",
+        "title": "A Seat in Bloom",
+        "alt": "A fairy with short pink curls and translucent wings sits on a giant pink flower. She wears a crimson bikini with gold chains and dangling red jewels.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 34%",
+        "landscape": "49% 12%",
+        "tags": ["Pink curls", "Giant flower", "Crimson", "Gemstones", "Translucent wings"],
+        "palette": ["Rose", "Red", "Gold"],
+        "hair": "Auburn",
+        "light": "Soft",
+        "tint": "#541c35",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-after-dusk/a-seat-in-bloom-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 22854
+          },
+          "preview": {
+            "url": "./releases/wings-after-dusk/a-seat-in-bloom-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 207764
+          },
+          "download": {
+            "url": "./releases/wings-after-dusk/a-seat-in-bloom-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 572544
+          }
+        }
+      },
+      {
+        "id": 10038,
+        "slug": "still-water-glass-wings",
+        "title": "Still Water, Glass Wings",
+        "alt": "A fairy with pale turquoise hair and four clear wings kneels in a dark pond among white water lilies. Her outstretched fingers skim the rippling water.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 37%",
+        "landscape": "49% 27%",
+        "tags": ["Water lilies", "Dragonfly wings", "Turquoise hair", "Ripples", "Moonlight"],
+        "palette": ["Green", "Silver", "Blue"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#1b3e3d",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-after-dusk/still-water-glass-wings-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 20976
+          },
+          "preview": {
+            "url": "./releases/wings-after-dusk/still-water-glass-wings-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 199800
+          },
+          "download": {
+            "url": "./releases/wings-after-dusk/still-water-glass-wings-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 562008
+          }
+        }
+      },
+      {
+        "id": 10039,
+        "slug": "the-ivory-night-bloom",
+        "title": "The Ivory Night Bloom",
+        "alt": "A dark-haired fairy sits on a broad leaf beside a large ivory flower. Pale wings patterned with dark eyespots frame her black bikini and blue pendant.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "47% 35%",
+        "landscape": "49% 17%",
+        "tags": ["Moth wings", "Ivory flower", "Eyespots", "Black bikini", "Blue pendant"],
+        "palette": ["Gold", "Silver", "Blue"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#4a3826",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-after-dusk/the-ivory-night-bloom-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 21748
+          },
+          "preview": {
+            "url": "./releases/wings-after-dusk/the-ivory-night-bloom-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 201882
+          },
+          "download": {
+            "url": "./releases/wings-after-dusk/the-ivory-night-bloom-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 570648
+          }
+        }
+      }
+    ]
   }
 ]
