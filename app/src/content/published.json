@@ -1454,5 +1454,144 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "dressed-in-light",
+      "number": 14,
+      "title": "Dressed in Light",
+      "description": "Sunlight catches crimson embroidery, piano lights glint on midnight velvet, and a yellow skirt fans out beneath the stage lights.",
+      "theme": "Fashion",
+      "publishedAt": "2027-01-01",
+      "swatches": ["#e55164", "#ffcc76"],
+      "cover": 10033,
+      "id": "dressed-in-light",
+      "members": [10033, 10034, 10035]
+    },
+    "works": [
+      {
+        "id": 10033,
+        "slug": "crimson-and-ivory",
+        "title": "Crimson and Ivory",
+        "alt": "A woman with blonde waves and green drop earrings wears a red embroidered cape over an ivory satin bodice beneath a sunlit arch.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 32%",
+        "landscape": "50% 6%",
+        "tags": ["Crimson", "Embroidery", "Satin", "Cape", "Green earrings"],
+        "palette": ["Red", "Gold"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#562321",
+        "variants": {
+          "thumb": {
+            "url": "./releases/dressed-in-light/crimson-and-ivory-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 20650
+          },
+          "preview": {
+            "url": "./releases/dressed-in-light/crimson-and-ivory-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 197498
+          },
+          "download": {
+            "url": "./releases/dressed-in-light/crimson-and-ivory-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 587458
+          }
+        }
+      },
+      {
+        "id": 10034,
+        "slug": "velvet-nocturne",
+        "title": "Velvet Nocturne",
+        "alt": "A dark-haired woman in a navy velvet gown with silver stars sits on a blue tufted bench beside a grand piano.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "60% 33%",
+        "landscape": "62% 9%",
+        "tags": ["Navy velvet", "Piano", "Silver stars", "Jeweled headband", "Evening gown"],
+        "palette": ["Blue", "Silver"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/dressed-in-light/velvet-nocturne-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 19142
+          },
+          "preview": {
+            "url": "./releases/dressed-in-light/velvet-nocturne-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 176326
+          },
+          "download": {
+            "url": "./releases/dressed-in-light/velvet-nocturne-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 522170
+          }
+        }
+      },
+      {
+        "id": 10035,
+        "slug": "marigold-twirl",
+        "title": "Marigold Twirl",
+        "alt": "A woman with a short blonde bob lifts the hem of a yellow floral dress and kicks one cream lace-up boot behind her on a lit stage.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 35%",
+        "landscape": "49% 2%",
+        "tags": ["Yellow dress", "Floral border", "Dance", "Stage lights", "Lace-up boots"],
+        "palette": ["Gold"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#523718",
+        "variants": {
+          "thumb": {
+            "url": "./releases/dressed-in-light/marigold-twirl-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 22384
+          },
+          "preview": {
+            "url": "./releases/dressed-in-light/marigold-twirl-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 209176
+          },
+          "download": {
+            "url": "./releases/dressed-in-light/marigold-twirl-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 592774
+          }
+        }
+      }
+    ]
   }
 ]
