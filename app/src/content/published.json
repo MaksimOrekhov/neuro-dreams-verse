@@ -2518,5 +2518,159 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "neon-and-satin",
+      "number": 21,
+      "title": "Neon and Satin",
+      "description": "Glossy teal, vivid orange and hot pink catch the light in three fashion portraits, from a neon studio to a palm-lined waterfront at sunset.",
+      "theme": "Fashion",
+      "themes": ["Fashion", "Urban"],
+      "publishedAt": "2027-01-01",
+      "swatches": ["#ffcc76", "#7cb7ff"],
+      "cover": 10056,
+      "id": "neon-and-satin",
+      "members": [10056, 10057, 10058]
+    },
+    "works": [
+      {
+        "id": 10056,
+        "slug": "teal-afterglow",
+        "title": "Teal Afterglow",
+        "alt": "A woman with long black hair wears gold-trimmed headphones, a quilted teal corset and a dark skirt while reclining in a cream chair.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 31%",
+        "landscape": "50% 8%",
+        "tags": ["Teal", "Headphones", "Quilted corset", "Gold hoops", "Sunset", "Waterfront"],
+        "palette": ["Gold", "Blue"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#443827",
+        "variants": {
+          "thumb": {
+            "url": "./releases/neon-and-satin/teal-afterglow-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 26534
+          },
+          "preview": {
+            "url": "./releases/neon-and-satin/teal-afterglow-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 252814
+          },
+          "download": {
+            "url": "./releases/neon-and-satin/teal-afterglow-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 568228
+          }
+        }
+      },
+      {
+        "id": 10057,
+        "slug": "orange-frequency",
+        "title": "Orange Frequency",
+        "alt": "A woman with her hair in a bun poses beside a mixing console in an orange mesh jacket, glossy white zippered top and silver cargo trousers.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 32%",
+        "landscape": "48% 8%",
+        "tags": [
+          "Orange mesh",
+          "Cargo trousers",
+          "Neon rings",
+          "Mixing console",
+          "High bun",
+          "Silver chain"
+        ],
+        "palette": ["Violet", "Red", "Gold"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#401f4b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/neon-and-satin/orange-frequency-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 27532
+          },
+          "preview": {
+            "url": "./releases/neon-and-satin/orange-frequency-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 291470
+          },
+          "download": {
+            "url": "./releases/neon-and-satin/orange-frequency-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 636494
+          }
+        }
+      },
+      {
+        "id": 10058,
+        "slug": "pink-on-the-promenade",
+        "title": "Pink on the Promenade",
+        "alt": "A woman with windswept blonde hair and gold drop earrings wears a bright pink suit over a black lace bodice on a waterfront terrace.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 31%",
+        "landscape": "49% 8%",
+        "tags": [
+          "Pink suit",
+          "Black lace",
+          "Gold earrings",
+          "Windblown hair",
+          "Palm trees",
+          "City skyline"
+        ],
+        "palette": ["Red", "Rose", "Silver"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#561c2a",
+        "variants": {
+          "thumb": {
+            "url": "./releases/neon-and-satin/pink-on-the-promenade-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22764
+          },
+          "preview": {
+            "url": "./releases/neon-and-satin/pink-on-the-promenade-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 210456
+          },
+          "download": {
+            "url": "./releases/neon-and-satin/pink-on-the-promenade-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 498222
+          }
+        }
+      }
+    ]
   }
 ]
