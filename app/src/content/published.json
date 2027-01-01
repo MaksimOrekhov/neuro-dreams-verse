@@ -1955,5 +1955,103 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "gold-and-midnight",
+      "number": 17,
+      "title": "Gold and Midnight",
+      "description": "Warm light glints off overlapping gold discs. In the cool violet shadows, strands of dark beads trace the curve of a shoulder above a midnight blue dress.",
+      "theme": "Fashion",
+      "publishedAt": "2027-01-01",
+      "swatches": ["#ffcc76"],
+      "cover": 10044,
+      "id": "gold-and-midnight",
+      "members": [10044, 10045]
+    },
+    "works": [
+      {
+        "id": 10044,
+        "slug": "gilded-glance",
+        "title": "Gilded Glance",
+        "alt": "A woman with long black hair and amber eyes poses with one arm raised, wearing a gold disc outfit, a broad engraved collar and matching cuffs.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "48% 19%",
+        "landscape": "51% 2%",
+        "tags": ["Gold discs", "Amber eyes", "Black hair", "Hoop earrings", "Warm light"],
+        "palette": ["Gold"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#523718",
+        "variants": {
+          "thumb": {
+            "url": "./releases/gold-and-midnight/gilded-glance-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 18690
+          },
+          "preview": {
+            "url": "./releases/gold-and-midnight/gilded-glance-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 194596
+          },
+          "download": {
+            "url": "./releases/gold-and-midnight/gilded-glance-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 478108
+          }
+        }
+      },
+      {
+        "id": 10045,
+        "slug": "violet-over-the-shoulder",
+        "title": "Violet Over the Shoulder",
+        "alt": "A woman looks back over her shoulder in a glossy dark blue backless dress. Violet light outlines her black hair, and dark beads drape across her upper arm.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 19%",
+        "landscape": "47% 2%",
+        "tags": ["Midnight blue", "Violet light", "Beaded chains", "Silver belt", "Backless dress"],
+        "palette": ["Violet", "Rose", "Blue"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#3f1f51",
+        "variants": {
+          "thumb": {
+            "url": "./releases/gold-and-midnight/violet-over-the-shoulder-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 17896
+          },
+          "preview": {
+            "url": "./releases/gold-and-midnight/violet-over-the-shoulder-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 176208
+          },
+          "download": {
+            "url": "./releases/gold-and-midnight/violet-over-the-shoulder-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 409320
+          }
+        }
+      }
+    ]
   }
 ]
