@@ -2240,5 +2240,144 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "silk-and-sea-light",
+      "number": 19,
+      "title": "Silk and Sea Light",
+      "description": "Sunlight glints on golden swimwear and peacock embroidery. By moonrise, ivory satin catches the light above a quiet harbor.",
+      "theme": "Fashion",
+      "publishedAt": "2027-01-01",
+      "swatches": ["#ffcc76"],
+      "cover": 10050,
+      "id": "silk-and-sea-light",
+      "members": [10050, 10051, 10052]
+    },
+    "works": [
+      {
+        "id": 10050,
+        "slug": "marigold-tide",
+        "title": "Marigold Tide",
+        "alt": "A woman with a high golden ponytail wears a yellow halter swimsuit, gold hoop earrings and a wide cuff beside turquoise water.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 36%",
+        "landscape": "49% 16%",
+        "tags": ["Yellow swimsuit", "Ponytail", "Gold hoops", "Turquoise water", "Sunlight"],
+        "palette": ["Gold"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#523718",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silk-and-sea-light/marigold-tide-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 21528
+          },
+          "preview": {
+            "url": "./releases/silk-and-sea-light/marigold-tide-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 193166
+          },
+          "download": {
+            "url": "./releases/silk-and-sea-light/marigold-tide-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 454626
+          }
+        }
+      },
+      {
+        "id": 10051,
+        "slug": "peacock-in-the-shade",
+        "title": "Peacock in the Shade",
+        "alt": "A dark-haired woman in a teal wrap dress embroidered with peacock feathers reclines on a tufted red seat beneath a cream parasol.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "45% 32%",
+        "landscape": "44% 0%",
+        "tags": ["Teal satin", "Peacock feathers", "Drop earrings", "Parasol", "Red leather"],
+        "palette": ["Red", "Blue", "Gold"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#482330",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silk-and-sea-light/peacock-in-the-shade-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 24184
+          },
+          "preview": {
+            "url": "./releases/silk-and-sea-light/peacock-in-the-shade-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 223452
+          },
+          "download": {
+            "url": "./releases/silk-and-sea-light/peacock-in-the-shade-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 490678
+          }
+        }
+      },
+      {
+        "id": 10052,
+        "slug": "ivory-after-dark",
+        "title": "Ivory After Dark",
+        "alt": "A woman in an ivory satin gown and long gloves rests a hand near her chin on a balcony overlooking a moonlit harbor.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 35%",
+        "landscape": "48% 11%",
+        "tags": ["Ivory gown", "Opera gloves", "Crystal earrings", "Moonlight", "Harbor"],
+        "palette": ["Gold", "Blue", "Silver"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#443827",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silk-and-sea-light/ivory-after-dark-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22312
+          },
+          "preview": {
+            "url": "./releases/silk-and-sea-light/ivory-after-dark-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 197506
+          },
+          "download": {
+            "url": "./releases/silk-and-sea-light/ivory-after-dark-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 473084
+          }
+        }
+      }
+    ]
   }
 ]
