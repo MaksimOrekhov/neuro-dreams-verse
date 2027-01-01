@@ -2053,5 +2053,192 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "velvet-in-orbit",
+      "number": 18,
+      "title": "Velvet in Orbit",
+      "description": "Turquoise light spills across glossy orange, icy blue and ivory. Beyond the windows, distant planets turn against the dark, while a velvet booth catches the glow of the night.",
+      "theme": "Sci-Fi",
+      "themes": ["Sci-Fi", "Fashion", "Celestial"],
+      "publishedAt": "2027-01-01",
+      "swatches": ["#7cb7ff", "#d5deef", "#fa92b4"],
+      "cover": 10047,
+      "id": "velvet-in-orbit",
+      "members": [10046, 10047, 10048, 10049]
+    },
+    "works": [
+      {
+        "id": 10046,
+        "slug": "the-midnight-mix",
+        "title": "The Midnight Mix",
+        "alt": "A woman with short blonde hair wears glowing headphones and a glossy orange jumpsuit, resting one hand on a turquoise turntable with planets visible behind her.",
+        "theme": "Sci-Fi",
+        "publishedAt": "2027-01-01",
+        "portrait": "47% 22%",
+        "landscape": "48% 18%",
+        "tags": ["Space DJ", "Headphones", "Orange", "Turntables", "Planets"],
+        "palette": ["Gold", "Red", "Blue"],
+        "hair": "Blonde",
+        "light": "Dark",
+        "tint": "#53301b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/velvet-in-orbit/the-midnight-mix-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 28764
+          },
+          "preview": {
+            "url": "./releases/velvet-in-orbit/the-midnight-mix-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 271010
+          },
+          "download": {
+            "url": "./releases/velvet-in-orbit/the-midnight-mix-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 587674
+          }
+        }
+      },
+      {
+        "id": 10047,
+        "slug": "above-the-blue-horizon",
+        "title": "Above the Blue Horizon",
+        "alt": "A woman with silver curls floats inside a luminous circular hatch above a blue planet. Her pale blue outfit has pleated panels that fan out at the hips.",
+        "theme": "Sci-Fi",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 19%",
+        "landscape": "50% 2%",
+        "tags": ["Spaceflight", "Silver curls", "Pleats", "Blue planet", "Porthole"],
+        "palette": ["Blue", "Silver", "Rose"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/velvet-in-orbit/above-the-blue-horizon-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 27544
+          },
+          "preview": {
+            "url": "./releases/velvet-in-orbit/above-the-blue-horizon-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 255308
+          },
+          "download": {
+            "url": "./releases/velvet-in-orbit/above-the-blue-horizon-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 597216
+          }
+        }
+      },
+      {
+        "id": 10048,
+        "slug": "burgundy-after-hours",
+        "title": "Burgundy After Hours",
+        "alt": "A dark-haired woman in a burgundy velvet dress sits in a curved red leather booth. A wide gold choker and blue drop earrings catch the light.",
+        "theme": "Sci-Fi",
+        "publishedAt": "2027-01-01",
+        "portrait": "55% 19%",
+        "landscape": "55% 5%",
+        "tags": ["Velvet", "Burgundy", "Gold choker", "Drop earrings", "Night lounge"],
+        "palette": ["Gold", "Red", "Rose"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#53301b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/velvet-in-orbit/burgundy-after-hours-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 20708
+          },
+          "preview": {
+            "url": "./releases/velvet-in-orbit/burgundy-after-hours-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 177774
+          },
+          "download": {
+            "url": "./releases/velvet-in-orbit/burgundy-after-hours-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 407848
+          }
+        }
+      },
+      {
+        "id": 10049,
+        "slug": "ivory-and-the-rings",
+        "title": "Ivory and the Rings",
+        "alt": "A woman with a platinum bob and a gold mechanical arm wears a belted white blazer dress. A ringed planet stretches diagonally across the window behind her.",
+        "theme": "Sci-Fi",
+        "publishedAt": "2027-01-01",
+        "portrait": "47% 20%",
+        "landscape": "49% 6%",
+        "tags": [
+          "Mechanical arm",
+          "Ivory suit",
+          "Ringed planet",
+          "Platinum bob",
+          "Turquoise earrings"
+        ],
+        "palette": ["Blue", "Silver", "Gold"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/velvet-in-orbit/ivory-and-the-rings-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22828
+          },
+          "preview": {
+            "url": "./releases/velvet-in-orbit/ivory-and-the-rings-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 185684
+          },
+          "download": {
+            "url": "./releases/velvet-in-orbit/ivory-and-the-rings-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 419728
+          }
+        }
+      }
+    ]
   }
 ]
