@@ -1774,5 +1774,186 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "horned-tides",
+      "number": 16,
+      "title": "Horned Tides",
+      "description": "Four horned figures emerge from pools of firelit black, glacial blue and vivid green. Scales and jewels catch the light beneath curling horns.",
+      "theme": "Fantasy",
+      "themes": ["Fantasy", "Fashion"],
+      "publishedAt": "2027-01-01",
+      "swatches": ["#65cd99", "#ffcc76"],
+      "cover": 10042,
+      "id": "horned-tides",
+      "members": [10040, 10041, 10042, 10043]
+    },
+    "works": [
+      {
+        "id": 10040,
+        "slug": "ember-bath",
+        "title": "Ember Bath",
+        "alt": "A dark-haired woman with ridged horns and pointed ears wears red swimwear and gold scales beside dark water reflecting orange light.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 34%",
+        "landscape": "50% 9%",
+        "tags": ["Embers", "Red swimwear", "Gold scales", "Dark water"],
+        "palette": ["Gold", "Red"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#53301b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/horned-tides/ember-bath-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 20224
+          },
+          "preview": {
+            "url": "./releases/horned-tides/ember-bath-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 191570
+          },
+          "download": {
+            "url": "./releases/horned-tides/ember-bath-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 530214
+          }
+        }
+      },
+      {
+        "id": 10041,
+        "slug": "crystal-grotto",
+        "title": "Crystal Grotto",
+        "alt": "A silver-haired woman with crystalline horns and blue eyes stands in pale turquoise water beneath icicles, wearing white swimwear and a blue crystal necklace.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 36%",
+        "landscape": "50% 21%",
+        "tags": ["Ice cave", "Crystal horns", "Silver hair", "Blue jewels"],
+        "palette": ["Blue", "Silver"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/horned-tides/crystal-grotto-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 21938
+          },
+          "preview": {
+            "url": "./releases/horned-tides/crystal-grotto-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 199824
+          },
+          "download": {
+            "url": "./releases/horned-tides/crystal-grotto-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 569716
+          }
+        }
+      },
+      {
+        "id": 10042,
+        "slug": "coins-in-the-shallows",
+        "title": "Coins in the Shallows",
+        "alt": "A woman with mint hair in a high bun, curled green horns and gold earrings leans back on a submerged stone ledge surrounded by scattered coins.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 37%",
+        "landscape": "50% 25%",
+        "tags": ["Emerald scales", "Mint hair", "Gold coins", "Sunlit pool"],
+        "palette": ["Green", "Gold"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#233d2f",
+        "variants": {
+          "thumb": {
+            "url": "./releases/horned-tides/coins-in-the-shallows-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 22036
+          },
+          "preview": {
+            "url": "./releases/horned-tides/coins-in-the-shallows-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 216718
+          },
+          "download": {
+            "url": "./releases/horned-tides/coins-in-the-shallows-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 640724
+          }
+        }
+      },
+      {
+        "id": 10043,
+        "slug": "storm-on-the-terrace",
+        "title": "Storm on the Terrace",
+        "alt": "A woman with long dark blue hair, luminous curled horns and a blue pendant rests one hand on a black pillar as lightning strikes over the mountains.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "51% 41%",
+        "landscape": "52% 30%",
+        "tags": ["Lightning", "Blue horns", "Mountain pool", "Black swimwear"],
+        "palette": ["Blue", "Rose", "Silver"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#28324f",
+        "variants": {
+          "thumb": {
+            "url": "./releases/horned-tides/storm-on-the-terrace-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 19342
+          },
+          "preview": {
+            "url": "./releases/horned-tides/storm-on-the-terrace-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 197662
+          },
+          "download": {
+            "url": "./releases/horned-tides/storm-on-the-terrace-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 632998
+          }
+        }
+      }
+    ]
   }
 ]
