@@ -255,20 +255,10 @@ host.drill = async (active) => {
     await exec("db", "psql", "-XAt", "-d", db, "-c", snapshot),
     await sql(snapshot),
   );
-  const backup = "/tmp/restore" + n;
-  await run(
-    "--entrypoint",
-    "sh",
-    "maintenance",
-    "-ec",
-    "cp -R /data/media " +
-      backup +
-      ' && test "$(cd ' +
-      backup +
-      ' && find . -type f -exec sha256sum {} + | sort | sha256sum)" = "$(' +
-      media +
-      ')"',
-  );
+  // The pinned concurrency baseline copies this controller without the
+  // migration-only helpers. Load the drill only for an actual migration.
+  const { rehearseMedia } = await import("./deploy-media-drill.mjs");
+  await rehearseMedia(run);
   await host.canRestore(active);
 };
 host.resume = async (old, candidate) => {
