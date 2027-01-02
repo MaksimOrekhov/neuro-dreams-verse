@@ -17,7 +17,7 @@ for f in Caddyfile nginx.conf public-site/{host.sh,verify.py,compose.yaml,live.y
   curl -fsS --proto '=https' --max-time 40 --retry 2 "$base/$f" -o "${f##*/}"
 done
 sha256sum -c - <<'HASHES'
-275c5b2ffe15c57202146aa105f0da999d446b5fddacba37b89bf5e33eea9e45  Caddyfile
+95530221413891e96644575e45932121bb98b2669782d72257e37e7c77ec797e  Caddyfile
 dbc84cd52a9c4c912b9340c1228fed58b2143af39a07d0cbd057c6c11e309f73  nginx.conf
 cc70846f25d92924505d89817afd8da8027ce407acac52c1725f4161e95e9d01  host.sh
 c96278cc7c4de159bef48c17c73df0941e6184d528ea3d96923598264d365f59  verify.py
@@ -25,7 +25,7 @@ c96278cc7c4de159bef48c17c73df0941e6184d528ea3d96923598264d365f59  verify.py
 d6d041af18251c5a10158e06e918b5fcee4afc95522807fd9bf10e15b71a22eb  live.yaml
 8e2717efadc713c30b55671fd765baa234d12c3c84e3f57dc3faed5685f5a1f2  ndv-public.service
 67c6d0ff29a19da55445825c59b3a426109fbea28a2a0dfb5020a3845a4718f7  ndv-public.timer
-9377f488169f8a944fef2b31531b75f36312e0457f26caf5a0eebc6c8f580087  publish.py
+ad580124232aad61fbc106ae9fcb01dce7f60615914d2fd8b8f8545096aad1d4  publish.py
 HASHES
 sed -i 's@root /srv;@root /content/current;@;s@root /previous;@root /content/previous;@' nginx.conf
 install -d -m 0755 "$dest"
