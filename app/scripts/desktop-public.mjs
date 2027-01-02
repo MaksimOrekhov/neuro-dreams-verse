@@ -105,6 +105,7 @@ export function project(input) {
   const entry = structuredClone(input)
   const { works, release } = entry
   editorial(release.title)
+  if (release.description !== undefined) editorial(release.description)
   const cover = release.members.indexOf(release.cover)
   const keys = works.map((w) => w.downloads.qhd.sha256)
   release.id = release.slug = 'desktop-' + digest(JSON.stringify([...keys].sort())).slice(0, 20)

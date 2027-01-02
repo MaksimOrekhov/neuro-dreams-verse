@@ -1,3 +1,4 @@
+import { themes } from '../src/content/schema.ts'
 import { capability, premiumMethod } from './premium-qhd.mjs'
 import { randomUUID } from 'node:crypto'
 import { link, lstat, mkdir, readdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
@@ -196,6 +197,12 @@ export async function desktop(q, folder, { root, head, openPreview, operations }
       format: 'Desktop Edition v' + q.desktopVersion,
       pngWidths: sizes,
       optional: ['uhd'],
+      releaseMetadata: {
+        capability: 'desktop.releaseMetadata.v1',
+        descriptionMax: 300,
+        themes,
+        unique: true,
+      },
       methods: [
         ...(premium ? [premiumMethod] : []),
         'original',

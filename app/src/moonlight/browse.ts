@@ -37,7 +37,7 @@ export function choices(pool: Searchable[]): Options {
     theme: distinct(pool.flatMap((w) => w.themes ?? [w.theme])),
     palette: distinct(pool.flatMap((w) => w.palette)),
     light: distinct(pool.map((w) => w.light)),
-    hair: distinct(pool.map((w) => w.hair)),
+    hair: distinct(pool.flatMap((w) => (w.hair ? [w.hair] : []))),
   }
 }
 export function blank(sort: Filters['sort'] = 'newest'): Filters {

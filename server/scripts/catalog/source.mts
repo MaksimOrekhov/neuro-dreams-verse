@@ -61,7 +61,9 @@ function publicFields(data: Manifest) {
   for (const w of data.works) {
     fields(
       w,
-      'id slug title alt theme tags publishedAt tint portrait landscape palette light hair variants' +
+      'id slug title alt theme tags publishedAt tint portrait landscape palette light ' +
+        (w?.content === 'scenery' ? 'content' : 'hair') +
+        ' variants' +
         (Object.hasOwn(w, 'characterId') ? ' characterId' : ''),
     )
     for (const text of [w.title, w.slug, w.alt, ...w.tags]) safeText(text)

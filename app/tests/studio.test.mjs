@@ -203,3 +203,39 @@ test('optional themes survive review and invalidate approval when changed', asyn
   assert.equal((await run(commit)).ok, true)
   assert.deepEqual(JSON.parse(await readFile(index)).at(-1).release.themes, q.draft.themes)
 })
+
+test('Mobile scenery survives preparation and review without character attributes', async (t) => {
+  const { run } = await setup(t)
+  assert.equal(
+    (await run({ version: 1, operation: 'capabilities' })).data.mobileScenery.capability,
+    'mobile.scenery.v1',
+  )
+  for (const scenes of [[1], [1, 2, 3, 4]]) {
+    const q = request({ scenes })
+    for (const w of q.draft.works) {
+      delete w.hair
+      w.content = 'scenery'
+    }
+    const result = await run({ ...q, operation: 'review', preview: false })
+    assert.equal(result.ok, true, JSON.stringify(result.error))
+    const { works, release } = result.data.entry
+    assert.equal(works.length, scenes.length)
+    assert.equal(release.cover, works[0].id)
+    assert.deepEqual(
+      works.map((w) => [w.title, w.alt]),
+      q.draft.works.map((w) => [w.title, w.alt]),
+    )
+    assert(works.every((w) => w.content === 'scenery' && !('hair' in w)))
+    const first = q.draft.works[0]
+    for (const invalid of [
+      { content: 'unknown' },
+      { content: 'scenery', hair: 'Black' },
+      { content: 'scenery', characterId: 'alice' },
+      {},
+    ]) {
+      delete first.content
+      q.draft.works[0] = { ...first, ...invalid }
+      assert.equal((await run(q)).ok, false)
+    }
+  }
+})

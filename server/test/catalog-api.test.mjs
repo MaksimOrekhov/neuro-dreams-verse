@@ -45,6 +45,16 @@ test('DTOs reject unsafe identifiers, impossible dates, unsupported versions and
   }
   const input = { schemaVersion: 1, revision: '9223372036854775807', work }
   assert.deepEqual(responses.work.parse(input), input)
+  const scenery = { ...work, content: 'scenery' }
+  delete scenery.hair
+  assert.deepEqual(responses.work.parse({ ...input, work: scenery }).work, scenery)
+  for (const extra of [
+    { hair: 'Black' },
+    { characterId: 'alice' },
+    { content: 'landscape' },
+    { content: undefined },
+  ])
+    assert(!responses.work.safeParse({ ...input, work: { ...scenery, ...extra } }).success)
   for (const change of [
     { id: 2 ** 53 },
     { id: -1 },

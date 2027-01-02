@@ -172,7 +172,7 @@ export async function readManifest(query: Query, layout: Order): Promise<Manifes
   const entries = (
     await query<{ entry: Work }>(`select jsonb_strip_nulls(jsonb_build_object(
    'id',id,'slug',slug,'title',title,'alt',alt,'theme',theme,'publishedAt',published_at,
-   'tint',tint,'hair',hair,'light',light,'characterId',character_id,'portrait',portrait_x||'% '||portrait_y||'%',
+   'tint',tint,'hair',hair,'content',case when hair is null then 'scenery' end,'light',light,'characterId',character_id,'portrait',portrait_x||'% '||portrait_y||'%',
    'landscape',landscape_x||'% '||landscape_y||'%')) as entry from works`)
   ).rows
   const byId = new Map(entries.map(({ entry }) => [String(entry.id), entry]))

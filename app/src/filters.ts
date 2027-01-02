@@ -5,7 +5,7 @@ export type Filterable = {
   theme: string
   themes?: string[]
   palette: string[]
-  hair: string
+  hair?: string
   light: string
 }
 
@@ -25,7 +25,8 @@ export const sorts = ['Newest', 'Oldest', 'Name A–Z', 'Name Z–A'] as const
 export type Traits = {
   palette: Color[]
   light: (typeof lighting)[number]
-  hair: (typeof hair)[number]
+  content?: 'scenery'
+  hair?: (typeof hair)[number]
 }
 export type Criteria = { palette: Color[]; light: string; hair: string; sort: string }
 export const defaults = (): Criteria => ({ palette: [], light: '', hair: '', sort: sorts[0] })

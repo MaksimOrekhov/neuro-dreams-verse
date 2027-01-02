@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { slug } from './contract'
+import { slug, topics } from './contract'
 
 export const desktopPath = '/api/v1/desktop/'
 export const desktopName = /^([a-f0-9]{64})\.(png|webp)$/
@@ -43,6 +43,16 @@ export const desktopCatalog = z.strictObject({
         id: slug,
         slug,
         title: text,
+        description: z
+          .string()
+          .regex(/^[A-Za-z0-9][A-Za-z0-9 .,!?'-]{0,299}$/)
+          .optional(),
+        themes: z
+          .array(z.enum(topics))
+          .min(1)
+          .max(topics.length)
+          .refine((v) => new Set(v).size === v.length)
+          .optional(),
         cover: positive,
         members: z.array(positive).min(1),
       }),

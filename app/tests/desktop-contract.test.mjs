@@ -151,3 +151,24 @@ test('the optional 4K file can be absent from an entire edition', () => {
   assertDesktopEdition(edition)
   assert.ok(edition.works.every((w) => !('uhd' in w.downloads)))
 })
+
+test('Desktop metadata is optional, bounded and uses canonical topics only', () => {
+  const entry = structuredClone(fixture)
+  for (const patch of [
+    { themes: [] },
+    { themes: ['Nature', 'Nature'] },
+    { themes: ['Myth'] },
+    { themes: ['Unknown'] },
+    { description: '' },
+    { description: 'a'.repeat(301) },
+    { description: '<b>Lake</b>' },
+    { visionNote: 'private' },
+  ]) {
+    assert.throws(() => assertDesktopEdition({ ...entry, release: { ...entry.release, ...patch } }))
+  }
+  Object.assign(entry.release, {
+    themes: ['Nature', 'Fantasy'],
+    description: 'A lake in the mountains.',
+  })
+  assertDesktopEdition(entry)
+})

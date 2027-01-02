@@ -8,6 +8,8 @@ type DisplayWork = Pick<
   'id' | 'slug' | 'title' | 'alt' | 'focus' | 'protectedAreas' | 'palette'
 >
 export type Artwork = DisplayWork & {
+  description?: string
+  topics: string[]
   theme: string
   colors: string[]
   cover: boolean
@@ -58,6 +60,8 @@ export function collection(source: Source): Artwork[] {
       const accent = palette.at(-1) ?? '#59a9ff'
       return {
         ...work,
+        description: release.description,
+        topics: release.themes ?? [],
         theme,
         colors,
         cover: work.id === release.cover,
@@ -73,7 +77,17 @@ export function collection(source: Source): Artwork[] {
         image: source.mediaUrl(work.preview),
         thumbnail: source.mediaUrl(work.thumb),
         lighting: illumination(accent),
-        text: [work.title, work.alt, theme, release.title, ...colors].join(' ').toLowerCase(),
+        text: [
+          work.title,
+          work.alt,
+          theme,
+          release.title,
+          ...(release.themes ?? []),
+          ...(release.description ? [release.description] : []),
+          ...colors,
+        ]
+          .join(' ')
+          .toLowerCase(),
       }
     }),
   )

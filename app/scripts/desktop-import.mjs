@@ -22,6 +22,7 @@ export function validatePublicDesktop(editions, { dryRun = false } = {}) {
   if (!dryRun && editions.some((e) => e.version === 2 && !e.publication))
     throw Error('Premium QHD is dry-run only')
   for (const { release, works } of editions) {
+    if (release.description !== undefined) safeText(release.description)
     for (const text of [release.title, release.id, release.slug]) safeText(text)
     for (const w of works) for (const text of [w.title, w.slug, w.alt]) safeText(text)
   }

@@ -149,7 +149,9 @@ export function validateManifest(data: Manifest, mode: UrlMode = 'static') {
     check(
       w.palette.every((c) => text(c) && Object.hasOwn(colors, c)) &&
         lighting.includes(w.light) &&
-        hair.includes(w.hair),
+        (w.content === 'scenery'
+          ? !('hair' in w) && !('characterId' in w)
+          : !('content' in w) && w.hair !== undefined && hair.includes(w.hair)),
       key + ' traits',
     )
     for (const role of roles) {
