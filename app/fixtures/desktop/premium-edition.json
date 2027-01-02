@@ -1,0 +1,155 @@
+{
+  "version": 2,
+  "orientation": "desktop",
+  "release": {
+    "id": "desktop-test",
+    "slug": "desktop-test",
+    "title": "Desktop test",
+    "cover": 92002,
+    "members": [92001, 92002]
+  },
+  "works": [
+    {
+      "orientation": "desktop",
+      "id": 92001,
+      "slug": "desktop-character",
+      "title": "Test Character",
+      "alt": "Geometric character test pattern",
+      "content": "character",
+      "palette": ["#172745", "#EBBC66"],
+      "thumb": {
+        "path": "0-thumb.png",
+        "width": 480,
+        "height": 270,
+        "bytes": 6371,
+        "sha256": "0616744c8112d9abe6a773dca6fa2d8a868d9eb9136dcc11647f2d311489cb53",
+        "format": "png",
+        "method": "lanczos3",
+        "sourceSha256": "380956e0908ab92f79d7619685ae33b8ae2eef02fee9788731e62a10f337a699"
+      },
+      "preview": {
+        "path": "0-preview.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 24015,
+        "sha256": "6b2669a624c5ec24ae6f27090bd78060a3fd0e6db1ac149032defdff75a581f7",
+        "format": "png",
+        "method": "lanczos3",
+        "sourceSha256": "380956e0908ab92f79d7619685ae33b8ae2eef02fee9788731e62a10f337a699"
+      },
+      "downloads": {
+        "qhd": {
+          "path": "0-qhd.png",
+          "width": 2560,
+          "height": 1440,
+          "bytes": 59102,
+          "sha256": "380956e0908ab92f79d7619685ae33b8ae2eef02fee9788731e62a10f337a699",
+          "format": "png",
+          "method": "diffusion-premium"
+        },
+        "fullHd": {
+          "path": "0-fullHd.png",
+          "width": 1920,
+          "height": 1080,
+          "bytes": 47734,
+          "sha256": "6128dcc67714d597ebf15e5b4b3104fbd1bdd3ec36deefcde0900f61f1c31d66",
+          "format": "png",
+          "method": "lanczos3",
+          "sourceSha256": "380956e0908ab92f79d7619685ae33b8ae2eef02fee9788731e62a10f337a699"
+        },
+        "uhd": {
+          "path": "0-uhd.png",
+          "width": 3840,
+          "height": 2160,
+          "bytes": 150810,
+          "sha256": "db3ce5c38b03c692262dd35d17041b098cd686a7b1a3f58c5632df18c64ae953",
+          "format": "png",
+          "method": "lanczos3",
+          "sourceSha256": "380956e0908ab92f79d7619685ae33b8ae2eef02fee9788731e62a10f337a699"
+        }
+      },
+      "focus": {
+        "x": 0.75,
+        "y": 0.32
+      },
+      "protectedAreas": [
+        {
+          "x": 0.65,
+          "y": 0.15,
+          "width": 0.2,
+          "height": 0.35
+        }
+      ],
+      "proof": {
+        "sourceKind": "generated",
+        "sourceWidth": 1280,
+        "sourceHeight": 720,
+        "sourceSha256": "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133",
+        "sourceGraphSha256": "079698e43787a2e5aaf4aebe5c9d8f990ee67a69c406fae206b43fb6b43a87ac",
+        "retryOfSha256": null,
+        "profile": "gentle",
+        "refineGraphSha256": "01bda5f6c834456b054ad3eff41505367925e174c7d68fe6811421e99ac62621",
+        "resultSha256": "d2bf0fb5faba9ce210665af623cc7cdd545a7ac04c5e6d44f7c7fa59210f7d37",
+        "cleanedSha256": "380956e0908ab92f79d7619685ae33b8ae2eef02fee9788731e62a10f337a699",
+        "pixelSha256": "6ba9b78ee116e7be52d159968b08960c359dd6be783d9d708f6e18c6d721e892",
+        "scale": "2/1",
+        "pipeline": "lanczos-vae-diffusion-v1",
+        "cropped": false,
+        "expanded": false,
+        "sourceVerified": true,
+        "refineVerified": true,
+        "ownerApproval": "090e87dac0ae862002b32ac5f3d2c7bda6ec13979f8bb1297083a0112cfe18bf"
+      }
+    },
+    {
+      "orientation": "desktop",
+      "id": 92002,
+      "slug": "desktop-scenery",
+      "title": "Test Scenery",
+      "alt": "Geometric scenery test pattern",
+      "content": "scenery",
+      "palette": ["#352459", "#77D4B5"],
+      "thumb": {
+        "path": "1-thumb.png",
+        "width": 480,
+        "height": 270,
+        "bytes": 7186,
+        "sha256": "98351ce2db94428c2fc6482669686f4827b72a6b3bb0f1a27cf95ade9e36911a",
+        "format": "png",
+        "method": "lanczos3",
+        "sourceSha256": "6cb1d95e7056b4162a10e958f6d1b7532c407efb31a42db9ecc3eba3043f6b0d"
+      },
+      "preview": {
+        "path": "1-preview.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 23102,
+        "sha256": "8f45f7967760800a48a449892318ea52f41b28ca295a8258f45db5bc6faae9e3",
+        "format": "png",
+        "method": "lanczos3",
+        "sourceSha256": "6cb1d95e7056b4162a10e958f6d1b7532c407efb31a42db9ecc3eba3043f6b0d"
+      },
+      "downloads": {
+        "qhd": {
+          "path": "1-qhd.png",
+          "width": 2560,
+          "height": 1440,
+          "bytes": 58410,
+          "sha256": "6cb1d95e7056b4162a10e958f6d1b7532c407efb31a42db9ecc3eba3043f6b0d",
+          "format": "png",
+          "method": "original"
+        },
+        "fullHd": {
+          "path": "1-fullHd.png",
+          "width": 1920,
+          "height": 1080,
+          "bytes": 52884,
+          "sha256": "c79a99fffa50f724319e3b43b8c38bc890a806084f0f671b479c62ca41ba014a",
+          "format": "png",
+          "method": "lanczos3",
+          "sourceSha256": "6cb1d95e7056b4162a10e958f6d1b7532c407efb31a42db9ecc3eba3043f6b0d"
+        }
+      }
+    }
+  ]
+}

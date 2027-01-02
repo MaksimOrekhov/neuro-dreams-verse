@@ -12,7 +12,7 @@ function workRow(w: Work) {
     theme: w.theme,
     published_at: w.publishedAt,
     alt: w.alt,
-    hair: w.hair,
+    hair: w.hair ?? null,
     light: w.light,
     tint: w.tint,
     character_id: w.characterId ?? null,

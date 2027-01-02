@@ -367,7 +367,7 @@ function make(
       flare(t, d, 31 * scale, tint, t * tau)
       flare(t, d, 19 * scale, pearl, Math.PI * 0.25)
     }
-    // A waxing moon cupped around the four-pointed star of the brand seal.
+    // A waxing moon cups the four-pointed star at the top of the frame.
     const d = depth * 0.7 + 25 * scale
     halo(0, d, 87 * scale, lapis, 0.87)
     const map = motif(0, d, 1.26 * scale, 1.14 * scale)

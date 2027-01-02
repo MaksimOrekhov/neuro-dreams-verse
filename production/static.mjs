@@ -16,8 +16,6 @@ for (const path of [
   "collections",
   "wallpapers",
   "social",
-  "logo.svg",
-  "seal.svg",
   "brand",
   "devices.json",
   "moonlit-valley.webp",

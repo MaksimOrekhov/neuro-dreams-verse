@@ -265,14 +265,30 @@ export interface components {
       schemaVersion: 1
       revision: string
       editions: {
-        /** @enum {number} */
-        version: 1
+        version: 1 | 2
+        /** @enum {string} */
+        publication?: 'desktop.premiumQhd.publish.v1'
         /** @enum {string} */
         orientation: 'desktop'
         release: {
           id: string
           slug: string
           title: string
+          description?: string
+          themes?: (
+            | 'Fantasy'
+            | 'Mythology'
+            | 'Celestial'
+            | 'Gothic'
+            | 'Nature'
+            | 'Fashion'
+            | 'Cyberpunk'
+            | 'Sci-Fi'
+            | 'Warriors'
+            | 'Royalty'
+            | 'Urban'
+            | 'Seasonal'
+          )[]
           cover: number
           members: number[]
         }
@@ -305,7 +321,11 @@ export interface components {
             /** @enum {string} */
             format: 'png' | 'webp'
             /** @enum {string} */
-            method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+            method:
+              | 'original'
+              | 'diffusion-premium'
+              | 'lanczos3'
+              | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
             sourceSha256?: string
           }
           preview: {
@@ -317,7 +337,11 @@ export interface components {
             /** @enum {string} */
             format: 'png' | 'webp'
             /** @enum {string} */
-            method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+            method:
+              | 'original'
+              | 'diffusion-premium'
+              | 'lanczos3'
+              | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
             sourceSha256?: string
           }
           downloads: {
@@ -330,7 +354,11 @@ export interface components {
               /** @enum {string} */
               format: 'png' | 'webp'
               /** @enum {string} */
-              method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+              method:
+                | 'original'
+                | 'diffusion-premium'
+                | 'lanczos3'
+                | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
               sourceSha256?: string
             }
             fullHd: {
@@ -342,7 +370,11 @@ export interface components {
               /** @enum {string} */
               format: 'png' | 'webp'
               /** @enum {string} */
-              method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+              method:
+                | 'original'
+                | 'diffusion-premium'
+                | 'lanczos3'
+                | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
               sourceSha256?: string
             }
             uhd?: {
@@ -354,7 +386,11 @@ export interface components {
               /** @enum {string} */
               format: 'png' | 'webp'
               /** @enum {string} */
-              method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+              method:
+                | 'original'
+                | 'diffusion-premium'
+                | 'lanczos3'
+                | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
               sourceSha256?: string
             }
           }
@@ -523,68 +559,131 @@ export interface operations {
             catalog: {
               /** @enum {number} */
               version: 1
-              works: {
-                slug: string
-                title: string
-                /** @enum {string} */
-                theme:
-                  | 'Fantasy'
-                  | 'Mythology'
-                  | 'Celestial'
-                  | 'Gothic'
-                  | 'Nature'
-                  | 'Fashion'
-                  | 'Cyberpunk'
-                  | 'Sci-Fi'
-                  | 'Warriors'
-                  | 'Royalty'
-                  | 'Urban'
-                  | 'Seasonal'
-                  | 'Myth'
-                /** Format: date */
-                publishedAt: string
-                id: number
-                alt: string
-                tags: string[]
-                characterId?: string
-                tint: string
-                portrait: string
-                landscape: string
-                palette: ('Violet' | 'Blue' | 'Green' | 'Gold' | 'Rose' | 'Red' | 'Silver')[]
-                /** @enum {string} */
-                light: 'Bright' | 'Soft' | 'Dark'
-                /** @enum {string} */
-                hair: 'Silver' | 'Black' | 'Blonde' | 'Auburn' | 'Violet'
-                variants: {
-                  thumb: {
-                    url: string
-                    version: number
+              works: (
+                | {
+                    slug: string
+                    title: string
                     /** @enum {string} */
-                    format: 'webp'
-                    width: number
-                    height: number
-                    bytes: number
-                  }
-                  preview: {
-                    url: string
-                    version: number
+                    theme:
+                      | 'Fantasy'
+                      | 'Mythology'
+                      | 'Celestial'
+                      | 'Gothic'
+                      | 'Nature'
+                      | 'Fashion'
+                      | 'Cyberpunk'
+                      | 'Sci-Fi'
+                      | 'Warriors'
+                      | 'Royalty'
+                      | 'Urban'
+                      | 'Seasonal'
+                      | 'Myth'
+                    /** Format: date */
+                    publishedAt: string
+                    id: number
+                    alt: string
+                    tags: string[]
+                    tint: string
+                    portrait: string
+                    landscape: string
+                    palette: ('Violet' | 'Blue' | 'Green' | 'Gold' | 'Rose' | 'Red' | 'Silver')[]
                     /** @enum {string} */
-                    format: 'webp'
-                    width: number
-                    height: number
-                    bytes: number
-                  }
-                  download: {
-                    url: string
-                    version: number
+                    light: 'Bright' | 'Soft' | 'Dark'
+                    variants: {
+                      thumb: {
+                        url: string
+                        version: number
+                        /** @enum {string} */
+                        format: 'webp'
+                        width: number
+                        height: number
+                        bytes: number
+                      }
+                      preview: {
+                        url: string
+                        version: number
+                        /** @enum {string} */
+                        format: 'webp'
+                        width: number
+                        height: number
+                        bytes: number
+                      }
+                      download: {
+                        url: string
+                        version: number
+                        /** @enum {string} */
+                        format: 'webp'
+                        width: number
+                        height: number
+                        bytes: number
+                      }
+                    }
+                    characterId?: string
                     /** @enum {string} */
-                    format: 'webp'
-                    width: number
-                    height: number
-                    bytes: number
+                    hair: 'Silver' | 'Black' | 'Blonde' | 'Auburn' | 'Violet'
                   }
-                }
-              }[]
+                | {
+                    slug: string
+                    title: string
+                    /** @enum {string} */
+                    theme:
+                      | 'Fantasy'
+                      | 'Mythology'
+                      | 'Celestial'
+                      | 'Gothic'
+                      | 'Nature'
+                      | 'Fashion'
+                      | 'Cyberpunk'
+                      | 'Sci-Fi'
+                      | 'Warriors'
+                      | 'Royalty'
+                      | 'Urban'
+                      | 'Seasonal'
+                      | 'Myth'
+                    /** Format: date */
+                    publishedAt: string
+                    id: number
+                    alt: string
+                    tags: string[]
+                    tint: string
+                    portrait: string
+                    landscape: string
+                    palette: ('Violet' | 'Blue' | 'Green' | 'Gold' | 'Rose' | 'Red' | 'Silver')[]
+                    /** @enum {string} */
+                    light: 'Bright' | 'Soft' | 'Dark'
+                    variants: {
+                      thumb: {
+                        url: string
+                        version: number
+                        /** @enum {string} */
+                        format: 'webp'
+                        width: number
+                        height: number
+                        bytes: number
+                      }
+                      preview: {
+                        url: string
+                        version: number
+                        /** @enum {string} */
+                        format: 'webp'
+                        width: number
+                        height: number
+                        bytes: number
+                      }
+                      download: {
+                        url: string
+                        version: number
+                        /** @enum {string} */
+                        format: 'webp'
+                        width: number
+                        height: number
+                        bytes: number
+                      }
+                    }
+                    /** @enum {string} */
+                    content: 'scenery'
+                  }
+              )[]
               releases: {
                 slug: string
                 title: string
@@ -778,68 +877,130 @@ export interface operations {
             /** @enum {number} */
             schemaVersion: 1
             revision: string
-            work: {
-              slug: string
-              title: string
-              /** @enum {string} */
-              theme:
-                | 'Fantasy'
-                | 'Mythology'
-                | 'Celestial'
-                | 'Gothic'
-                | 'Nature'
-                | 'Fashion'
-                | 'Cyberpunk'
-                | 'Sci-Fi'
-                | 'Warriors'
-                | 'Royalty'
-                | 'Urban'
-                | 'Seasonal'
-                | 'Myth'
-              /** Format: date */
-              publishedAt: string
-              id: number
-              alt: string
-              tags: string[]
-              characterId?: string
-              tint: string
-              portrait: string
-              landscape: string
-              palette: ('Violet' | 'Blue' | 'Green' | 'Gold' | 'Rose' | 'Red' | 'Silver')[]
-              /** @enum {string} */
-              light: 'Bright' | 'Soft' | 'Dark'
-              /** @enum {string} */
-              hair: 'Silver' | 'Black' | 'Blonde' | 'Auburn' | 'Violet'
-              variants: {
-                thumb: {
-                  url: string
-                  version: number
+            work:
+              | {
+                  slug: string
+                  title: string
                   /** @enum {string} */
-                  format: 'webp'
-                  width: number
-                  height: number
-                  bytes: number
-                }
-                preview: {
-                  url: string
-                  version: number
+                  theme:
+                    | 'Fantasy'
+                    | 'Mythology'
+                    | 'Celestial'
+                    | 'Gothic'
+                    | 'Nature'
+                    | 'Fashion'
+                    | 'Cyberpunk'
+                    | 'Sci-Fi'
+                    | 'Warriors'
+                    | 'Royalty'
+                    | 'Urban'
+                    | 'Seasonal'
+                    | 'Myth'
+                  /** Format: date */
+                  publishedAt: string
+                  id: number
+                  alt: string
+                  tags: string[]
+                  tint: string
+                  portrait: string
+                  landscape: string
+                  palette: ('Violet' | 'Blue' | 'Green' | 'Gold' | 'Rose' | 'Red' | 'Silver')[]
                   /** @enum {string} */
-                  format: 'webp'
-                  width: number
-                  height: number
-                  bytes: number
-                }
-                download: {
-                  url: string
-                  version: number
+                  light: 'Bright' | 'Soft' | 'Dark'
+                  variants: {
+                    thumb: {
+                      url: string
+                      version: number
+                      /** @enum {string} */
+                      format: 'webp'
+                      width: number
+                      height: number
+                      bytes: number
+                    }
+                    preview: {
+                      url: string
+                      version: number
+                      /** @enum {string} */
+                      format: 'webp'
+                      width: number
+                      height: number
+                      bytes: number
+                    }
+                    download: {
+                      url: string
+                      version: number
+                      /** @enum {string} */
+                      format: 'webp'
+                      width: number
+                      height: number
+                      bytes: number
+                    }
+                  }
+                  characterId?: string
                   /** @enum {string} */
-                  format: 'webp'
-                  width: number
-                  height: number
-                  bytes: number
+                  hair: 'Silver' | 'Black' | 'Blonde' | 'Auburn' | 'Violet'
                 }
-              }
-            }
+              | {
+                  slug: string
+                  title: string
+                  /** @enum {string} */
+                  theme:
+                    | 'Fantasy'
+                    | 'Mythology'
+                    | 'Celestial'
+                    | 'Gothic'
+                    | 'Nature'
+                    | 'Fashion'
+                    | 'Cyberpunk'
+                    | 'Sci-Fi'
+                    | 'Warriors'
+                    | 'Royalty'
+                    | 'Urban'
+                    | 'Seasonal'
+                    | 'Myth'
+                  /** Format: date */
+                  publishedAt: string
+                  id: number
+                  alt: string
+                  tags: string[]
+                  tint: string
+                  portrait: string
+                  landscape: string
+                  palette: ('Violet' | 'Blue' | 'Green' | 'Gold' | 'Rose' | 'Red' | 'Silver')[]
+                  /** @enum {string} */
+                  light: 'Bright' | 'Soft' | 'Dark'
+                  variants: {
+                    thumb: {
+                      url: string
+                      version: number
+                      /** @enum {string} */
+                      format: 'webp'
+                      width: number
+                      height: number
+                      bytes: number
+                    }
+                    preview: {
+                      url: string
+                      version: number
+                      /** @enum {string} */
+                      format: 'webp'
+                      width: number
+                      height: number
+                      bytes: number
+                    }
+                    download: {
+                      url: string
+                      version: number
+                      /** @enum {string} */
+                      format: 'webp'
+                      width: number
+                      height: number
+                      bytes: number
+                    }
+                  }
+                  /** @enum {string} */
+                  content: 'scenery'
+                }
           }
         }
       }

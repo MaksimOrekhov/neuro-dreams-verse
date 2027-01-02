@@ -9,7 +9,6 @@ main * {
   min-width: 0;
 }
 header,
-.brand,
 .private,
 .row,
 .facts,
@@ -45,12 +44,6 @@ header,
 header {
   padding: 16px 0;
 }
-.brand {
-  font-size: clamp(14px, 4vw, 18px);
-  letter-spacing: -0.05em;
-  gap: 4px;
-}
-.brand span,
 .private,
 .markers,
 a,
@@ -411,10 +404,6 @@ dialog .icon {
   background: var(--raised);
 }
 @media (max-width: 370px) {
-  .brand img {
-    width: 24px;
-    height: 24px;
-  }
   .private {
     padding: 5px 7px;
     gap: 4px;

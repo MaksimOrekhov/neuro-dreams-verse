@@ -89,3 +89,41 @@ test('Desktop response verifies public-only fields, revision, references and all
     assert.throws(() => verifyDesktop(candidate))
   }
 })
+
+test('Premium QHD is explicit in v2, private evidence and downgrades are rejected', () => {
+  const row = fixture()
+  const edition = row.snapshot.editions[0]
+  const work = edition.works[0]
+  work.downloads.qhd.method = 'diffusion-premium'
+  assert.throws(() => verifyDesktop(row))
+  edition.publication = 'desktop.premiumQhd.publish.v1'
+  assert.throws(() => verifyDesktop(row))
+  edition.version = 2
+  delete edition.publication
+  assert.throws(() => verifyDesktop(row))
+  edition.publication = 'desktop.premiumQhd.publish.v1'
+  assert.deepEqual(verifyDesktop(row), row.snapshot)
+  work.proof = {}
+  assert.throws(() => verifyDesktop(row))
+  delete work.proof
+  work.downloads.qhd.method = 'original'
+  assert.throws(() => verifyDesktop(row))
+})
+
+test('Desktop metadata keeps only known topics and plain descriptions', () => {
+  const row = fixture()
+  const release = row.snapshot.editions[0].release
+  release.description = 'A lake in the mountains.'
+  release.themes = ['Nature', 'Fantasy']
+  assert.deepEqual(verifyDesktop(row), row.snapshot)
+  for (const patch of [
+    { themes: ['Nature', 'Nature'] },
+    { themes: ['Other'] },
+    { description: '<script>' },
+    { visionNote: 'private' },
+  ]) {
+    const invalid = structuredClone(row)
+    Object.assign(invalid.snapshot.editions[0].release, patch)
+    assert.throws(() => verifyDesktop(invalid))
+  }
+})

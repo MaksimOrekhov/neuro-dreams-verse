@@ -197,9 +197,7 @@ p {
   gap: 10px;
 }
 .brand {
-  font-weight: 630;
-  letter-spacing: -0.039em;
-  font-size: clamp(18px, 1.52vw, 28px);
+  min-width: 44px;
   justify-self: start;
   min-height: 44px;
 }
@@ -487,8 +485,7 @@ dialog h2 {
     padding-right: 10px;
   }
   .brand {
-    gap: 7px;
-    font-size: 18px;
+    --header-width: 196px;
   }
   .dock {
     position: fixed;
@@ -539,7 +536,7 @@ dialog h2 {
     --pad: 14px;
   }
   .brand {
-    font-size: 16px;
+    --header-width: 176px;
   }
   .button,
   .round {

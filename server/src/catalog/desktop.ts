@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { slug } from './contract'
+import { slug, topics } from './contract'
 
 export const desktopPath = '/api/v1/desktop/'
 export const desktopName = /^([a-f0-9]{64})\.(png|webp)$/
@@ -23,7 +23,7 @@ const file = z
     bytes: positive,
     sha256: digest,
     format: z.enum(['png', 'webp']),
-    method: z.enum(['original', 'lanczos3', ai]),
+    method: z.enum(['original', 'diffusion-premium', 'lanczos3', ai]),
     sourceSha256: digest.optional(),
   })
   .refine((f) => f.path === 'media/' + f.sha256 + '.' + f.format && f.width * 9 === f.height * 16)
@@ -36,12 +36,23 @@ export const desktopCatalog = z.strictObject({
     .refine((s) => BigInt(s) <= 9223372036854775807n),
   editions: z.array(
     z.strictObject({
-      version: z.literal(1),
+      version: z.union([z.literal(1), z.literal(2)]),
+      publication: z.literal('desktop.premiumQhd.publish.v1').optional(),
       orientation,
       release: z.strictObject({
         id: slug,
         slug,
         title: text,
+        description: z
+          .string()
+          .regex(/^[A-Za-z0-9][A-Za-z0-9 .,!?'-]{0,299}$/)
+          .optional(),
+        themes: z
+          .array(z.enum(topics))
+          .min(1)
+          .max(topics.length)
+          .refine((v) => new Set(v).size === v.length)
+          .optional(),
         cover: positive,
         members: z.array(positive).min(1),
       }),
@@ -83,8 +94,10 @@ export function verifyDesktop(row: {
     releases = new Set<string>(),
     names = new Set<string>()
   const referenced = new Set<string>()
-  for (const { release, works } of snapshot.editions) {
+  for (const { version, publication, release, works } of snapshot.editions) {
     if (
+      (version === 2) !== Boolean(publication) ||
+      (version === 2 && !works.some((w) => w.downloads.qhd.method === 'diffusion-premium')) ||
       releases.has(release.id) ||
       names.has(release.slug) ||
       !release.members.includes(release.cover) ||
@@ -102,7 +115,7 @@ export function verifyDesktop(row: {
       if (
         qhd.width !== 2560 ||
         qhd.format !== 'png' ||
-        qhd.method !== 'original' ||
+        (qhd.method !== 'original' && !(version === 2 && qhd.method === 'diffusion-premium')) ||
         qhd.sourceSha256 !== undefined ||
         fullHd.width !== 1920 ||
         (uhd && uhd.width !== 3840) ||

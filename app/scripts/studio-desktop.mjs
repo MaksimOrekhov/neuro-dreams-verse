@@ -1,3 +1,5 @@
+import { themes } from '../src/content/schema.ts'
+import { capability, premiumMethod } from './premium-qhd.mjs'
 import { randomUUID } from 'node:crypto'
 import { link, lstat, mkdir, readdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -13,7 +15,7 @@ import {
   serialize,
   sizes,
 } from './desktop-public.mjs'
-import { validateDesktopCatalog } from '../src/desktopContract.ts'
+import { premiumPublication, validateDesktopCatalog } from '../src/desktopContract.ts'
 
 const path = 'app/desktop/catalog.json'
 const empty = { schemaVersion: 1, revision: '0', editions: [] }
@@ -60,14 +62,14 @@ export function ledger(root, ref) {
       reserved.set(entry.release.id, entry)
     }
   }
-  function check(entries) {
+  function check(entries, dryRun = false) {
     try {
       validateDesktopCatalog(
         { works: mobile.flatMap((e) => e.works), releases: mobile.map((e) => e.release) },
         entries,
         { sharedMedia: true },
       )
-      checkEntries(entries)
+      checkEntries(entries, { dryRun })
     } catch {
       conflict()
     }
@@ -75,10 +77,10 @@ export function ledger(root, ref) {
   check([...reserved.values()])
   return {
     pinned,
-    append(entry) {
+    append(entry, dryRun = false) {
       const current = pinned.editions.find((e) => e.release.id === entry.release.id)
       if (current && same(current, entry)) return pinned
-      check([...reserved.values(), entry])
+      check([...reserved.values(), entry], dryRun)
       const revision = String(BigInt(pinned.revision) + 1n)
       if (BigInt(revision) > 9223372036854775807n) reject('INVALID_CATALOG', 'revision')
       return { schemaVersion: 1, revision, editions: [...pinned.editions, entry] }
@@ -159,9 +161,22 @@ async function install(dir, source, next, prior, lock, guard) {
 
 export async function desktop(q, folder, { root, head, openPreview, operations }) {
   const op = q.operation
-  if (q.desktopVersion !== 1) reject('UNSUPPORTED_VERSION', 'desktopVersion')
+  const premium = q.desktopVersion === 2
+  const publish = premium && q.mode === 'publish'
+  const dryRun = process.env.NDV_DESKTOP_PREMIUM_DRY_RUN === '1'
+  const enabled = publish ? !dryRun && process.env.NDV_DESKTOP_PREMIUM_PUBLISH === '1' : dryRun
+  if (q.desktopVersion !== 1 && !(premium && enabled))
+    reject(
+      'UNSUPPORTED_VERSION',
+      'desktopVersion',
+      null,
+      false,
+      'Check Desktop capabilities. Do not downgrade Premium to Native.',
+    )
+  if (premium && !publish && op === 'activate') reject('DRY_RUN_ONLY', 'desktopVersion')
   const activate = op === 'activate'
   const keys = ['version', 'operation', 'orientation', 'desktopVersion']
+  if (publish) keys.push('mode')
   if (activate) keys.push('base', 'approval')
   if (op === 'review') {
     keys.push('preview')
@@ -169,16 +184,32 @@ export async function desktop(q, folder, { root, head, openPreview, operations }
   }
   if (Object.keys(q).length !== keys.length || keys.some((k) => !Object.hasOwn(q, k)))
     reject('INVALID_REQUEST', 'request')
-  const protocol = { orientation: 'desktop', desktopVersion: 1 }
+  const protocol = {
+    orientation: 'desktop',
+    desktopVersion: q.desktopVersion,
+    ...(premium ? { dryRun: !publish, capability } : {}),
+    ...(publish ? { mode: 'publish', publication: premiumPublication } : {}),
+  }
   if (op === 'capabilities')
     return {
       ...protocol,
-      operations,
-      format: 'Desktop Edition v1',
+      operations: premium && !publish ? operations.filter((x) => x !== 'activate') : operations,
+      format: 'Desktop Edition v' + q.desktopVersion,
       pngWidths: sizes,
       optional: ['uhd'],
-      methods: ['original', 'lanczos3', 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'],
-      provenance: 'cleaned-qhd-v1',
+      releaseMetadata: {
+        capability: 'desktop.releaseMetadata.v1',
+        descriptionMax: 300,
+        themes,
+        unique: true,
+      },
+      methods: [
+        ...(premium ? [premiumMethod] : []),
+        'original',
+        'lanczos3',
+        'RealESRGAN_x4plus_anime_6B-x4-lanczos3',
+      ],
+      provenance: premium ? 'cleaned-qhd-v2' : 'cleaned-qhd-v1',
       withdraw: false,
     }
   const base = head(root)
@@ -208,9 +239,10 @@ export async function desktop(q, folder, { root, head, openPreview, operations }
         catalogSha256: digest(serialize(pinned)),
       }
     }
-    const source = await candidate(folder)
+    const source = await candidate(folder, q.desktopVersion, publish)
     const { entry } = source
-    const next = append(entry)
+    if (publish) entry.publication = premiumPublication
+    const next = append(entry, premium && !publish)
     const catalogSha256 = digest(serialize(next))
     const reviewId = digest(
       JSON.stringify([q.version, protocol, base, source.fingerprint, catalogSha256, entry]),
@@ -231,15 +263,19 @@ export async function desktop(q, folder, { root, head, openPreview, operations }
       (await exists(join(dir, 'catalog.json'))) &&
       same((await repository(dir)).snapshot, next)
     await inspectTree(dir, ready ? next : pinned, [entry])
-    if (q.preview)
+    if (q.preview) {
+      // Preview media are identical, but a saved preview is not a release.
+      const snapshot = publish ? structuredClone(next) : next
+      if (publish && next !== pinned) delete snapshot.editions.at(-1).publication
       data.preview = await openPreview({
         root,
         desktop: {
-          snapshot: next,
+          snapshot,
           readFile: (f) =>
             files(entry).some((x) => x.path === f.path) ? source.readFile(f) : publicFile(dir, f),
         },
       })
+    }
     guard()
     if (activate) {
       if (!ready) await install(dir, source, next, pinned, lock, guard)

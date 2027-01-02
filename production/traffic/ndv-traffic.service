@@ -1,0 +1,17 @@
+[Unit]
+Description=Aggregate anonymous NDV page counts
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -IB /opt/ndv-public/traffic.py collect
+StateDirectory=ndv-traffic
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=55
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=

@@ -6,7 +6,11 @@ import { join } from 'node:path'
 import fixture from '../fixtures/desktop/edition.json' with { type: 'json' }
 import type { DesktopWork } from '../src/desktopContract'
 
-async function serve(page: Page, size: number) {
+async function serve(
+  page: Page,
+  size: number,
+  metadata?: { themes: string[]; description: string },
+) {
   const assets = new Map<string, string>()
   const works = Array.from({ length: size }, (_, i) => {
     const work = structuredClone(fixture.works[i % 2]) as DesktopWork
@@ -30,7 +34,7 @@ async function serve(page: Page, size: number) {
     }
     return work
   })
-  const release = { ...fixture.release, members: works.map((w) => w.id) }
+  const release = { ...fixture.release, ...metadata, members: works.map((w) => w.id) }
   const editions = size ? [{ ...fixture, works, release }] : []
   const media: string[] = []
   await page.route('**/desktop/catalog.json', (r) =>
@@ -742,4 +746,16 @@ test('Mixed Saved synchronizes tabs and keeps newer changes on a stale Undo', as
   await page.reload()
   await expect(page.locator('.formats span')).toHaveText(['2', '1', '1'])
   await other.close()
+})
+
+test('Desktop approved release topics and description @critical', async ({ page }) => {
+  const description = 'A quiet lake beneath the mountains.'
+  await serve(page, 2, { description, themes: ['Nature', 'Fantasy'] })
+  await page.goto(direct)
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await pickFilter(page, 'Theme', 'Fantasy')
+  await expect(page.locator('.tile')).toHaveCount(2)
+  await page.locator('.tile').first().click()
+  await expect(page.getByText(description, { exact: true })).toBeVisible()
+  await expect(page.getByText('Nature · Fantasy', { exact: true })).toBeVisible()
 })

@@ -1,0 +1,42 @@
+[
+  {
+    "sourceKind": "generated",
+    "sourceWidth": 1280,
+    "sourceHeight": 720,
+    "sourceSha256": "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133",
+    "sourceGraphSha256": "079698e43787a2e5aaf4aebe5c9d8f990ee67a69c406fae206b43fb6b43a87ac",
+    "retryOfSha256": null,
+    "profile": "gentle",
+    "refineGraphSha256": "01bda5f6c834456b054ad3eff41505367925e174c7d68fe6811421e99ac62621",
+    "resultSha256": "d2bf0fb5faba9ce210665af623cc7cdd545a7ac04c5e6d44f7c7fa59210f7d37",
+    "cleanedSha256": "380956e0908ab92f79d7619685ae33b8ae2eef02fee9788731e62a10f337a699",
+    "pixelSha256": "6ba9b78ee116e7be52d159968b08960c359dd6be783d9d708f6e18c6d721e892",
+    "scale": "2/1",
+    "pipeline": "lanczos-vae-diffusion-v1",
+    "cropped": false,
+    "expanded": false,
+    "sourceVerified": true,
+    "refineVerified": true,
+    "ownerApproval": "090e87dac0ae862002b32ac5f3d2c7bda6ec13979f8bb1297083a0112cfe18bf"
+  },
+  {
+    "sourceKind": "retry",
+    "sourceWidth": 1280,
+    "sourceHeight": 720,
+    "sourceSha256": "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133",
+    "sourceGraphSha256": "079698e43787a2e5aaf4aebe5c9d8f990ee67a69c406fae206b43fb6b43a87ac",
+    "retryOfSha256": "e5bade0e979cb8cf6e53303dae696c6631a5c82ce60386d7a602f85fb249fcc0",
+    "profile": "balanced",
+    "refineGraphSha256": "01bda5f6c834456b054ad3eff41505367925e174c7d68fe6811421e99ac62621",
+    "resultSha256": "d2bf0fb5faba9ce210665af623cc7cdd545a7ac04c5e6d44f7c7fa59210f7d37",
+    "cleanedSha256": "380956e0908ab92f79d7619685ae33b8ae2eef02fee9788731e62a10f337a699",
+    "pixelSha256": "6ba9b78ee116e7be52d159968b08960c359dd6be783d9d708f6e18c6d721e892",
+    "scale": "2/1",
+    "pipeline": "lanczos-vae-diffusion-v1",
+    "cropped": false,
+    "expanded": false,
+    "sourceVerified": true,
+    "refineVerified": true,
+    "ownerApproval": "ccd8b68324f48449cddc7efda8ab83a15be16bfbc9b5c967ccb8c64c55509d99"
+  }
+]

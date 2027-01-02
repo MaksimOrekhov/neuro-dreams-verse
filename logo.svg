@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-<defs><linearGradient id="l" x2=".6" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#ae82ff"/></linearGradient></defs>
-<path fill="url(#l)" d="M25 2A21 21 0 1 0 46 27C35 44 6 25 25 2Z"/>
-<path fill="#decaff" d="M33 3Q34 16 45 17Q34 18 33 31Q31 18 21 17Q31 16 33 3M43 2L44 5L47 6L44 7L43 10L42 7L39 6L42 5Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" fill="#9edbff" viewBox="0 0 100 100"><rect width="100" height="100" fill="#070910" rx="22"/><path fill-rule="evenodd" d="M55.52 9.52C27 23.32 30.68 54.6 44.48 51.84 27 66.56 7.68 56.44 11.36 39.88Q18.72 9.52 55.52 9.52M13.2 61.96c29.44 22.08 53.36-54.28 77.28-18.4-23-9.2-46 69-77.28 18.4M35.28 86.8c20.24-.92 36.8-32.2 53.36-33.12q-13.8 9.2-9.2 23.92-20.24 17.48-44.16 9.2"/></svg>

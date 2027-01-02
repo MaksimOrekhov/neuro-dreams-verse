@@ -206,6 +206,10 @@ async function download() {
         <div class="panel">
           <div class="kicker">Desktop {{ fitting || !file ? 'preview' : 'wallpaper' }}</div>
           <h1 id="desktop-caption" aria-live="polite"><Title :text="work.title" /></h1>
+          <div v-if="!fitting && (work.description || work.topics.length)" class="release-info">
+            <div v-if="work.topics.length" class="kicker">{{ work.topics.join(' · ') }}</div>
+            <p v-if="work.description">{{ work.description }}</p>
+          </div>
           <template v-if="fitting">
             <div class="segment moon-segments" role="group" aria-label="Preview mode">
               <button
@@ -392,6 +396,11 @@ async function download() {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.15em;
+}
+.release-info {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  font-size: 0.9rem;
 }
 h1 {
   font-size: clamp(42px, 4.1vw, 76px);
