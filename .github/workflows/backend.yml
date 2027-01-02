@@ -11,10 +11,10 @@ on:
 permissions:
   contents: read
 
-# Supersede work on the same PR only. Each push and manual drill is independent.
+# Only standalone verification is superseded. Reruns and delegated drills are isolated.
 concurrency:
-  group: backend-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ndv-backend-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1) && 'main' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1) }}
 
 jobs:
   # Never dispatch quality.yml directly. Studio reads its latest run on main.
@@ -28,6 +28,9 @@ jobs:
       id-token: write
 
   backend:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     outputs:
@@ -52,6 +55,7 @@ jobs:
         run: node --experimental-strip-types ../scripts/ci-route.mjs
       - id: policy
         env:
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
           MODE: ${{ steps.classify.outputs.mode }}
           REASON: ${{ steps.classify.outputs.reason }}
           VPS: ${{ vars.NDV_VPS_ENABLED }}

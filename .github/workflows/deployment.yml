@@ -13,9 +13,11 @@ on:
       - 'app/public/releases/**'
 permissions:
   contents: read
+# Only standalone verification is superseded. Reruns and delegated drills are isolated.
 concurrency:
-  group: deployment-verification-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ndv-deployment-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && !inputs.delegated) && 'main' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && !inputs.delegated) }}
+
 jobs:
   infrastructure-scope:
     uses: ./.github/workflows/infra-route.yml
@@ -161,7 +163,7 @@ jobs:
       matrix:
         clients: [1, 10, 25, 50]
         trial: [1, 2, 3]
-        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/ndv-042-vps-deployment') && '[{"clients":0,"trial":1},{"clients":98,"trial":1},{"clients":99,"trial":1},{"clients":97,"trial":1},{"clients":96,"trial":1}]' || '[{"clients":0,"trial":1},{"clients":98,"trial":1}]') }}
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/ndv-042-vps-deployment') && '[{"clients":0,"trial":1},{"clients":98,"trial":1},{"clients":98,"trial":2},{"clients":98,"trial":3},{"clients":98,"trial":4},{"clients":99,"trial":1},{"clients":97,"trial":1},{"clients":96,"trial":1}]' || '[{"clients":0,"trial":1},{"clients":98,"trial":1},{"clients":98,"trial":2},{"clients":98,"trial":3},{"clients":98,"trial":4}]') }}
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/browsers
     steps:
@@ -171,6 +173,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-${{ github.sha }}
@@ -189,6 +193,8 @@ jobs:
           jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '.sha == $sha and .build == $run' .local/release/release.json
           node --experimental-strip-types scripts/deploy-lab.mjs 94
       - run: node --experimental-strip-types scripts/deploy-lab.mjs ${{ matrix.clients }}
+        env:
+          NDV_ROLLBACK_SHARD: ${{ matrix.clients == 98 && matrix.trial || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always() && matrix.clients != 0
         with:

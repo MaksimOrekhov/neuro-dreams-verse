@@ -1,3 +1,4 @@
+import { checkpoints, verifyCheckpoints } from "./deploy-checkpoints.mjs";
 import { concurrent } from "./deploy-concurrent.mjs";
 import { scale } from "./deploy-scale.mjs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -578,6 +579,8 @@ async function diagnostic() {
 }
 // Ordered cases and expected outcomes are recorded before injecting the faults.
 async function regressions() {
+  const shard = process.env.NDV_ROLLBACK_SHARD;
+  const cases = checkpoints(shard);
   const rows = [];
   const record = async (id, expected) => {
     await confirm("R" + id);
@@ -668,6 +671,7 @@ async function regressions() {
     ["web", "image"],
   ];
   for (const [i, [role, kind]] of faults.entries()) {
+    if (!cases.includes(i + 1)) continue;
     await ensureB();
     console.log("Fault", i + 1, role, kind);
     if (kind === "image") {
@@ -715,6 +719,7 @@ async function regressions() {
     assert.equal(await op(back), "committed");
     await record(i + 1, "recover");
   }
+  if (!cases.includes(14)) return verifyCheckpoints(rows, shard);
   await ensureB();
   const oldWeb = base.images.web;
   // Remove only the previous tag, preserving the verified CI archive.
@@ -806,7 +811,7 @@ async function regressions() {
   await record(24, "stop without bouncing");
   assert.equal(await op(back), "recovered");
   await record(25, "retry target");
-  assert.equal(rows.length, 25);
+  verifyCheckpoints(rows, shard);
 }
 async function soak() {
   await op(initial);

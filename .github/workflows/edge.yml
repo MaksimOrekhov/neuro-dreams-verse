@@ -13,6 +13,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Only standalone verification is superseded. Reruns and delegated drills are isolated.
+concurrency:
+  group: ndv-edge-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && !inputs.delegated) && 'main' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && !inputs.delegated) }}
+
 jobs:
   infrastructure-scope:
     uses: ./.github/workflows/infra-route.yml

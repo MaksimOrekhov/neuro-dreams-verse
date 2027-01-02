@@ -145,3 +145,52 @@ test("Desktop pushes delegate infra once on Full fallback and never on verified 
   assert.deepEqual(required(fast.scope, fast.direct), []);
   assert.equal(plan({ ...push, vps: true }, change([...files, "server/src/main.ts"])).direct, true);
 });
+
+test("VPS presentation changes reuse only a complete green main push", async () => {
+  const { greenBase } = await import("./ci-components.mjs");
+  const { repo, workflows } = await import("./deploy-gate.mjs");
+  const runs = workflows.map(file => ({
+    path: ".github/workflows/"+file+".yml", event:"push", head_sha:base,
+    head_branch:"main", head_repository:{full_name:repo}, status:"completed", conclusion:"success",
+  }));
+  const proof = (list, total_count = list.length) => greenBase(base,{workflow_runs:list,total_count});
+  assert.equal(proof(runs),true);
+  for (const patch of [{head_sha:tip},{event:"pull_request"},{head_branch:"develop"},
+    {head_repository:null},{status:"queued"},{conclusion:"failure"},{conclusion:"cancelled"}])
+    assert.equal(proof([{...runs[0],...patch},...runs.slice(1)]),false);
+  assert.equal(proof(runs.slice(1)),false);
+  assert.equal(proof([...runs,runs[0]]),false);
+  assert.equal(proof(runs,1000),false);
+  const files = change([ui,"app/scripts/desktop-journey.mjs","app/scripts/fast-verify.mjs","app/scripts/readback.mjs"]);
+  const ctx = {...push,vps:true,prove:sha=>sha===base && proof(runs)};
+  assert.equal(plan(ctx,files).scope,"gallery");
+  for (const prove of [undefined,()=>false]) {
+    const fallback = plan({...ctx,prove},files);
+    assert.equal(fallback.direct,false);
+    assert.equal(required(fallback.scope,false).length,11);
+  }
+  for (const path of ["production/Caddyfile","app/src/desktopContract.ts","server/src/main.ts","scripts/ci-route.mjs"])
+    assert.equal(plan(ctx,change([ui,path])).scope,"full");
+  assert.equal(plan({...ctx,reason:"unverified"},files).scope,"full");
+});
+
+test("only supersede first-attempt independent main verification, never publishing", () => {
+  for (const name of ["backend",...infrastructure.map(job=>job.slice(5))]) {
+    const source = workflow(name);
+    assert.ok(source.includes("group: ndv-"+name+"-"));
+    const cancel = source.split("cancel-in-progress:")[1].split("\n")[0];
+    assert.match(cancel,/push.*refs\/heads\/main.*github.run_attempt == 1/);
+    if (name!=="backend") assert.match(cancel,/!inputs.delegated/);
+  }
+  assert.match(workflow("quality"),/group: ndv-pages-writer\s+cancel-in-progress: false/);
+});
+
+test("timing distinguishes setup from execution and missing queue evidence", async () => {
+  const {timing} = await import("./ci-timing.mjs");
+  const time = n => new Date(1000*n).toISOString();
+  const job = {name:"rehearsal",created_at:time(1),started_at:time(8),completed_at:time(58),
+    steps:[{name:"Run actions/setup-node@v7",started_at:time(9),completed_at:time(14)}]};
+  assert.deepEqual(timing(job),{name:job.name,waitAfterCreation:7,setupSeconds:5,otherSeconds:45,elapsed:50,end:time(58)});
+  delete job.created_at;
+  assert.equal(timing(job).waitAfterCreation,null);
+});

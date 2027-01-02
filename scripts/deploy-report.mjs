@@ -1,3 +1,4 @@
+import { verifyCheckpoints } from "./deploy-checkpoints.mjs";
 import assert from "node:assert/strict";
 import { readFile, writeFile, mkdir, appendFile } from "node:fs/promises";
 const names = [
@@ -19,6 +20,17 @@ const names = [
 const counts = [1, 10, 25, 50];
 const out = ".local/deployment/";
 await mkdir(out, { recursive: true });
+const rollback = [];
+for (const shard of [1, 2, 3, 4]) {
+  const path = ".local/input/metrics-98-" + shard + "/checkpoints.json";
+  rollback.push(
+    ...verifyCheckpoints(JSON.parse(await readFile(path, "utf8")), shard),
+  );
+}
+await writeFile(
+  out + "checkpoints.json",
+  JSON.stringify(verifyCheckpoints(rollback)),
+);
 const rows = [],
   ranges = [];
 let columns;
