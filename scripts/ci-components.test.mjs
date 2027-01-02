@@ -134,3 +134,14 @@ test("workflows bind all planned jobs, protect VPS and keep nightly off Pages", 
   assert.match(workflow("vps"), /steps.package.outputs.result == 'success'[\s\S]*needs.verify.outputs.verified == 'success'/);
   assert.doesNotMatch(workflow("quality"),/\n  schedule:/);
 });
+
+test("Desktop pushes delegate infra once on Full fallback and never on verified releases", () => {
+  const files = ["app/desktop/catalog.json", "app/desktop/media/" + "a".repeat(64) + ".png"];
+  const fallback = plan({ ...push, vps: true }, change(files));
+  assert.equal(fallback.direct, false);
+  assert.equal(fallback.scope, "full");
+  assert.ok(infrastructure.every(job => required(fallback.scope, fallback.direct).includes(job)));
+  const fast = plan({ ...push, vps: true, mode: "fast", reason: "verified-release" }, change(files));
+  assert.deepEqual(required(fast.scope, fast.direct), []);
+  assert.equal(plan({ ...push, vps: true }, change([...files, "server/src/main.ts"])).direct, true);
+});

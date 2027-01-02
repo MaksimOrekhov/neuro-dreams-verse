@@ -129,6 +129,7 @@ export async function gateDesktop(root, base, tip, paths) {
     b = names(next.editions)
   const expected = [path, ...[...a].filter((p) => !b.has(p)), ...[...b].filter((p) => !a.has(p))]
   if (!same([...paths].sort(), expected.sort())) reject('INVALID_CATALOG', 'delta')
+  return next.editions.length > before.length ? 'append' : 'withdraw'
 }
 
 // Never overwrite an existing object. A failed transfer can leave verified

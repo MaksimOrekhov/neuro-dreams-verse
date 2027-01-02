@@ -1,5 +1,7 @@
 // Run from app after the release gate, Vite and acceptance-pages. Test the exact
 // bytes from dist in an isolated browser. No dev server or remote requests.
+import { existsSync } from 'node:fs'
+import { git } from './identity.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -13,6 +15,9 @@ import { defaults, results } from '../src/filters.ts'
 import { expandCollections, expandGrid } from './readback.mjs'
 import { site, collectionPath, wallpaperPath } from '../src/publicLinks.ts'
 
+const hasDesktop =
+  existsSync('desktop/catalog.json') &&
+  JSON.parse(await readFile('desktop/catalog.json', 'utf8')).editions.length > 0
 const started = performance.now()
 const { values } = parseArgs({ options: { chrome: { type: 'boolean' } } })
 const revision = process.env.GITHUB_SHA || 'local'
@@ -132,6 +137,7 @@ async function staticPages(page) {
         canonical: url,
         tags: {
           'ndv-revision': revision,
+          ...(hasDesktop ? { 'ndv-desktop': 'available' } : {}),
           description,
           'og:type': 'website',
           'og:site_name': 'NeuroDreamsVerse',
@@ -311,6 +317,46 @@ async function gallery(page, url) {
   }
 }
 
+async function desktopRelease(page, url) {
+  // Mobile releases retain their original browser budget. The gate already
+  // proved a single append, so only the last Desktop edition is new.
+  if (process.env.GITHUB_EVENT_PATH) {
+    const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'))
+    const before = event.pull_request?.base.sha ?? event.before
+    assert.match(before, /^[a-f0-9]{40}$/)
+    if (!git(process.cwd(), 'diff', '--name-only', before, revision, '--', 'desktop/catalog.json'))
+      return 0
+  } else if (!existsSync('desktop/catalog.json')) return 0
+  const snapshot = JSON.parse(await readFile('dist/desktop/catalog.json', 'utf8'))
+  const edition = snapshot.editions.at(-1)
+  assert.ok(edition?.works.length)
+  await page.goto(url + '#/desktop')
+  await expect(page.locator('.desktop-page .tile').first()).toBeVisible()
+  for (const work of edition.works) {
+    await page.goto(url + '#/desktop?view=' + work.slug)
+    const viewer = page.locator('.detail [role=dialog]')
+    await expect(viewer.locator('h1')).toHaveText(work.title)
+    const image = viewer.locator('.frame img')
+    await expect(image).toHaveAttribute('src', url + 'desktop/' + work.preview.path)
+    await image.evaluate((img) => img.decode())
+    const { qhd, fullHd, uhd } = work.downloads
+    const options = [qhd, fullHd, uhd].filter(Boolean)
+    await expect(viewer.locator('.resolution option')).toHaveCount(options.length)
+    for (const [index, file] of options.entries()) {
+      await viewer.locator('.resolution select').selectOption({ index })
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        viewer.getByRole('button', { name: 'Download', exact: true }).click(),
+      ])
+      const bytes = await readFile(await download.path())
+      assert.equal(bytes.length, file.bytes)
+      assert.ok(bytes.equals(await readFile(join('desktop', file.path))), work.slug)
+      await download.delete()
+    }
+  }
+  return edition.works.length
+}
+
 const browser = await chromium.launch(values.chrome ? { channel: 'chrome' } : {})
 try {
   const context = await browser.newContext({
@@ -351,6 +397,7 @@ try {
   const pages = await staticPages(page)
   const ready = performance.now()
   await gallery(page, url)
+  const desktopWorks = await desktopRelease(page, url)
   assert.deepEqual(errors, [])
   const end = performance.now()
   console.log(
@@ -360,6 +407,7 @@ try {
       works: catalog.artworks.length,
       pages,
       release: target.release.id,
+      desktopWorks,
       checkedWorks: target.works.length,
       staticMs: Math.round(ready - start),
       browserMs: Math.round(end - ready),

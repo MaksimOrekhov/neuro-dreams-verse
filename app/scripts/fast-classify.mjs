@@ -51,7 +51,11 @@ function delta(root, base, tip) {
       (path === catalog
         ? from === '100644' && op === 'M'
         : from === '000000' && op === 'A' && path.startsWith(releases) && path.endsWith('.webp'))
-    paths.push({ path, allowed })
+    const desktopAddition =
+      to === '100644' &&
+      ((op === 'A' && from === '000000') ||
+        (path === 'app/desktop/catalog.json' && op === 'M' && from === '100644'))
+    paths.push({ path, allowed, desktopAddition })
   }
   return paths
 }
@@ -205,9 +209,12 @@ export async function verifyRelease(root, context) {
   const content = paths.some(
     (p) => p === catalog || p.startsWith(releases) || p === releases.slice(0, -1),
   )
-  if (name === 'pull_request' && pr.merge_commit_sha != null && pr.merge_commit_sha !== tip) {
+  const desktop = paths.some((p) => p.startsWith('app/desktop/'))
+  const staleHint =
+    name === 'pull_request' && pr.merge_commit_sha != null && pr.merge_commit_sha !== tip
+  if (staleHint) {
     // A synchronize payload can still name the previous test merge. Only a
-    // full, non-release build can prove the checkout independently. range()
+    // full build can prove the checkout independently. range()
     // already verified HEAD and both ordered parents against this event.
     requireProof(
       !content &&
@@ -217,7 +224,7 @@ export async function verifyRelease(root, context) {
         pr.base.repo?.full_name &&
         pr.base.repo.full_name === pr.head.repo?.full_name &&
         pr.head.ref &&
-        !pr.head.ref.startsWith('release/'),
+        (desktop || !pr.head.ref.startsWith('release/')),
       'pr-mismatch',
     )
     checkMain(root, context, base)
@@ -228,7 +235,7 @@ export async function verifyRelease(root, context) {
       'merge-tree',
     )
   }
-  if (paths.some((p) => p.startsWith('app/desktop/'))) {
+  if (desktop) {
     requireProof(
       !content &&
         paths.every((p) => /^app\/desktop\/(catalog\.json|media\/[a-f0-9]{64}\.png)$/.test(p)),
@@ -238,11 +245,25 @@ export async function verifyRelease(root, context) {
     checkMain(root, context, main)
     clean(root, tip)
     const { gateDesktop } = await import('./studio-desktop.mjs')
-    await gateDesktop(root, base, tip, paths)
+    const change = await gateDesktop(root, base, tip, paths)
     clean(root, tip)
     checkMain(root, context, main)
-    // Keep all gallery and PostgreSQL jobs. No Mobile fast-path exemption.
-    return full('non-content')
+    // Withdrawals, stale event hints and non-linear histories keep the full checks.
+    if (staleHint || change !== 'append' || !changes.every((c) => c.desktopAddition))
+      return full('desktop-review')
+    if (parents.length === 2) {
+      const head = parents[1]
+      if (
+        git(root, 'show', '-s', '--format=%P', head).trim() !== base ||
+        git(root, 'rev-parse', tip + '^{tree}').trim() !==
+          git(root, 'rev-parse', head + '^{tree}').trim()
+      )
+        return full('desktop-review')
+    }
+    if (parents[0] !== base || parents.length > 2) return full('desktop-review')
+    if (pr && (!pr.base.repo?.full_name || pr.base.repo.full_name !== pr.head.repo?.full_name))
+      return full('external-pr')
+    return { mode: 'fast', reason: 'verified-release' }
   }
   if (!content) {
     requireProof(!pr?.head?.ref?.startsWith('release/'), 'missing-release')

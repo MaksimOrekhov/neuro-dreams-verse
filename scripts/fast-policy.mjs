@@ -31,7 +31,10 @@ export function standalone(event, tip, diff) {
         changes[i] !== "D" &&
         file &&
         file !== "app/src/content/published.json" &&
-        !file.startsWith("app/public/releases/")
+        !file.startsWith("app/public/releases/") &&
+        // Desktop-only pushes delegate any Full fallback to backend.yml.
+        // Independent workflow wrappers still report their scope to the VPS.
+        !/^app\/desktop\/(catalog\.json|media\/[a-f0-9]{64}\.png)$/.test(file)
       )
         return true;
     }
