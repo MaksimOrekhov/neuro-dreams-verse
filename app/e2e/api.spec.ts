@@ -848,6 +848,7 @@ test('NDV31 recovered preview keeps ratio through focus, 304 and identical media
   page,
 }) => {
   const state = await seed(page, false)
+  await expandGallery(page)
   await preview(page, 'Holly Archer').click()
   const action = page.locator('[data-act=jpg]')
   await ratio(page, 16)
