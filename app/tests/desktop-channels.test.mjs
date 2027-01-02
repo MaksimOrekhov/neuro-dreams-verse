@@ -64,7 +64,7 @@ test('Moonlight Deck, Gallery and search consume the same Mobile snapshot with e
     try {
       const { publication, prepare } = await vite.ssrLoadModule('/src/snapshot.ts')
       const { works, deck } = await vite.ssrLoadModule('/src/moonlight/catalog.ts')
-      const { filterWorks, blank } = await vite.ssrLoadModule('/src/moonlight/browse.ts')
+      const { filterWorks, blank, choices } = await vite.ssrLoadModule('/src/moonlight/browse.ts')
       const ids = (a) => a.map((w) => w.id)
       function read(data) {
         publication.value = prepare(data, 'static')
@@ -76,6 +76,17 @@ test('Moonlight Deck, Gallery and search consume the same Mobile snapshot with e
       }
       const base = read(publicCatalog(history))
       assert.ok(base.deck.length && base.gallery.length && base.search.length)
+      const scenery = structuredClone(publicCatalog(history))
+      const scene = scenery.works[0]
+      delete scene.hair
+      delete scene.characterId
+      scene.content = 'scenery'
+      read(scenery)
+      const selected = works.filter((w) => w.id === scene.id)
+      assert.deepEqual(choices(selected).hair, [])
+      assert.deepEqual(ids(filterWorks(selected, scene.title, blank())), [scene.id])
+      assert.deepEqual(filterWorks(selected, '', { ...blank(), hair: 'Black' }), [])
+      read(publicCatalog(history))
       const channels = await vite.ssrLoadModule('/src/content/channels.ts')
       const projection = channels.catalogChannels(history, [edition])
       assert.equal(projection.desktop.length, Number(enabled))

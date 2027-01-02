@@ -43,6 +43,7 @@ export function useMixedWorks(
         name: wide.title,
         tags: [wide.text],
         theme: wide.theme,
+        themes: [wide.theme, ...wide.topics],
         palette: wide.colors,
         light: '',
         hair: '',

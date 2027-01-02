@@ -396,3 +396,21 @@ fixture(
     verify(baseline, await read())
   },
 )
+
+fixture(
+  'Mobile scenery round-trips without hair or a character and can return to legacy data',
+  async ({ run, read, pool }) => {
+    const data = structuredClone(baseline)
+    const scene = data.works.find((w) => !w.characterId)
+    delete scene.hair
+    scene.content = 'scenery'
+    await run(data)
+    assert.deepEqual(await read(), data)
+    await assert.rejects(
+      pool.query("update works set character_id='person' where id=$1", [scene.id]),
+      { code: '23514' },
+    )
+    await run(baseline)
+    assert.deepEqual(await read(), baseline)
+  },
+)

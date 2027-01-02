@@ -28,6 +28,12 @@ const capabilities = {
   colors,
   lighting,
   hair,
+  mobileScenery: {
+    capability: 'mobile.scenery.v1',
+    field: 'works[].content',
+    value: 'scenery',
+    omit: ['hair', 'characterId'],
+  },
   limits,
   ratios,
   format: 'NS-007',

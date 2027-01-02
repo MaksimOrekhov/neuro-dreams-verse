@@ -138,7 +138,12 @@ export async function assign(folder, draft, entries, past) {
     scenes = new Set(),
     slugs = new Set()
   const works = draft.works.map((w) => {
-    fields(w, 'key scene title alt portrait landscape tags palette hair light')
+    fields(
+      w,
+      'key scene title alt portrait landscape tags palette ' +
+        (w?.content === 'scenery' ? 'content' : 'hair') +
+        ' light',
+    )
     const { key, scene, title, alt, tags, palette, hair, light } = w
     if (!Number.isSafeInteger(scene) || scene < 1 || !keyOK(key)) reject('INVALID_SCENE', 'scene')
     if (keys.has(key) || scenes.has(scene)) reject('DUPLICATE_SCENE', 'scene', scene)
@@ -170,7 +175,7 @@ export async function assign(folder, draft, entries, past) {
       landscape: point(w.landscape, 'landscape', scene),
       tags,
       palette,
-      hair,
+      ...(w.content === 'scenery' ? { content: w.content } : { hair }),
       light,
     }
   })

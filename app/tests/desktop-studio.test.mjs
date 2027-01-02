@@ -93,7 +93,14 @@ async function setup(t) {
 
 test('Studio checks the exact package at activation, resumes safely and preserves retired identities', async (t) => {
   const { run, input, save, root, folder, commit } = await setup(t)
+  const metadata = { description: 'A quiet lake.', themes: ['Nature', 'Fantasy'] }
+  const initial = await run('prepare')
+  Object.assign(input.release, metadata)
+  await save()
   const prepared = await run('prepare')
+  assert.notEqual(initial.data.reviewId, prepared.data.reviewId)
+  assert.deepEqual(prepared.data.entry.release.themes, metadata.themes)
+  assert.equal(prepared.data.entry.release.description, metadata.description)
   assert.equal(prepared.ok, true, JSON.stringify(prepared.error))
   const { entry, reviewId, base } = prepared.data
   assert.equal(entry.release.cover, entry.works.at(-1).id)
@@ -210,12 +217,17 @@ test('NDV-061 negotiates an isolated mixed Premium dry run, never an activation'
   assert.equal(caps.dryRun, true)
   assert(!caps.operations.includes('activate'))
   assert.equal((await run('prepare', v2)).error.code, 'UNSUPPORTED_VERSION')
+  assert(caps.releaseMetadata.themes.includes('Nature'))
+  input.release.description = 'Moonlight over the lake.'
+  input.release.themes = ['Nature', 'Celestial']
   await premiumFixture(folder, input)
   await save()
   assert.equal((await run('prepare')).error.code, 'UNSUPPORTED_VERSION')
   const result = await run('prepare', v2)
   assert(result.ok, JSON.stringify(result.error))
   const { entry, reviewId, base, revision } = result.data
+  assert.deepEqual(entry.release.themes, input.release.themes)
+  assert.equal(entry.release.description, input.release.description)
   assert.equal(entry.version, 2)
   assert.equal(entry.works[0].downloads.qhd.method, 'diffusion-premium')
   assert.equal(entry.works[1].downloads.qhd.method, 'original')

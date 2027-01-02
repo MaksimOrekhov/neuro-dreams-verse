@@ -21,7 +21,12 @@ export function validateSelection(plan) {
   check(Array.isArray(plan.works) && plan.works.length > 0, 'Choose at least one scene')
   const seen = new Set()
   for (const work of plan.works) {
-    fields(work, 'scene id slug title alt portrait landscape tags palette hair light')
+    fields(
+      work,
+      'scene id slug title alt portrait landscape tags palette ' +
+        (work?.content === 'scenery' ? 'content' : 'hair') +
+        ' light',
+    )
     check(
       Number.isSafeInteger(work.scene) && work.scene > 0 && !seen.has(work.scene),
       'Invalid or duplicate selection',
@@ -48,7 +53,7 @@ export function project(plan, assets) {
       landscape: w.landscape,
       tags: w.tags,
       palette: w.palette,
-      hair: w.hair,
+      ...(w.content === 'scenery' ? { content: w.content } : { hair: w.hair }),
       light: w.light,
       tint: paletteTint(w.palette),
       variants: assets.get(w.scene),

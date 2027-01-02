@@ -9,7 +9,7 @@ const text = z.string().regex(/\S/)
 const positive = z.number().int().positive().max(2147483647)
 const color = z.string().regex(/^#[a-fA-F0-9]{6}$/)
 const point = z.string().regex(/^(100|[1-9]?\d)% (100|[1-9]?\d)%$/)
-const topics = [
+export const topics = [
   'Fantasy',
   'Mythology',
   'Celestial',
@@ -37,7 +37,7 @@ const variant = z.strictObject({
   height: positive,
   bytes: z.number().int().positive().max(maxBytes),
 })
-export const work = z.strictObject({
+const commonWork = {
   ...entry,
   id,
   alt: text,
@@ -48,9 +48,17 @@ export const work = z.strictObject({
   landscape: point,
   palette: z.array(z.enum(['Violet', 'Blue', 'Green', 'Gold', 'Rose', 'Red', 'Silver'])).min(1),
   light: z.enum(['Bright', 'Soft', 'Dark']),
-  hair: z.enum(['Silver', 'Black', 'Blonde', 'Auburn', 'Violet']),
   variants: z.strictObject({ thumb: variant, preview: variant, download: variant }),
-})
+}
+const { characterId, ...sceneryWork } = commonWork
+export const work = z.union([
+  z.strictObject({
+    ...sceneryWork,
+    characterId,
+    hair: z.enum(['Silver', 'Black', 'Blonde', 'Auburn', 'Violet']),
+  }),
+  z.strictObject({ ...sceneryWork, content: z.literal('scenery') }),
+])
 export const release = z
   .strictObject({
     ...entry,

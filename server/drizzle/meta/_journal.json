@@ -78,6 +78,13 @@
       "when": 1798542322435,
       "tag": "0010_release_themes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798881088598,
+      "tag": "0011_mobile_scenery",
+      "breakpoints": true
     }
   ]
 }

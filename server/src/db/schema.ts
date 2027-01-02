@@ -47,7 +47,7 @@ export const works = pgTable(
     ...metadata(),
     alt: text().notNull(),
     tint: text().notNull(),
-    hair: text().notNull(),
+    hair: text(),
     light: text().notNull(),
     characterId: text('character_id'),
     portraitX: smallint('portrait_x').notNull(),
@@ -56,6 +56,7 @@ export const works = pgTable(
     landscapeY: smallint('landscape_y').notNull(),
   },
   (t) => [
+    check('scenery_no_character', sql`hair is not null or character_id is null`),
     unique('work_theme').on(t.id, t.theme),
     check(
       'work_metadata',

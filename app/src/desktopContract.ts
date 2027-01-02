@@ -1,4 +1,5 @@
 // The bridge can import this module without Vue, Node, or the live catalog.
+import { themes, type Topic } from './content/schema.ts'
 type Point = { x: number; y: number }
 type Area = Point & { width: number; height: number }
 type Composition = { focus?: Point; palette?: string[]; protectedAreas?: Area[] }
@@ -30,7 +31,15 @@ export type DesktopEdition = {
   publication?: typeof premiumPublication
   version: 1 | 2
   orientation: 'desktop'
-  release: { id: string; slug: string; title: string; cover: number; members: number[] }
+  release: {
+    description?: string
+    themes?: Topic[]
+    id: string
+    slug: string
+    title: string
+    cover: number
+    members: number[]
+  }
   works: DesktopWork[]
 }
 
@@ -204,7 +213,24 @@ export function validateDesktopCatalog(
       check(edition.version === 2 && edition.publication === premiumPublication, 'publication')
     check(edition.orientation === 'desktop', 'orientation')
     const { release: r, works } = edition
-    fields(r, 'release', 'id slug title cover members')
+    fields(r, 'release', 'id slug title cover members', 'description themes')
+    if ('description' in r)
+      check(
+        typeof r.description === 'string' &&
+          /^[A-Za-z0-9][A-Za-z0-9 .,!?'-]{0,299}$/.test(r.description),
+        'release description',
+      )
+    if ('themes' in r) {
+      const topics = r.themes
+      check(
+        Array.isArray(topics) &&
+          topics.length > 0 &&
+          topics.length <= themes.length &&
+          new Set(topics).size === topics.length &&
+          topics.every((t) => themes.includes(t)),
+        'release themes',
+      )
+    }
     check(slug(r.id) && !releaseIds.has(r.id), 'release id')
     check(slug(r.slug) && !releaseSlugs.has(r.slug), 'release slug')
     releaseIds.add(r.id)

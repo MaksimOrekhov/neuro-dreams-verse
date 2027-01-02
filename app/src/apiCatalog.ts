@@ -37,7 +37,7 @@ export function parsePublic(body: string) {
   for (const work of catalog.works) {
     fields(
       work,
-      'slug title theme publishedAt id alt tags characterId tint portrait landscape palette light hair variants',
+      'slug title theme publishedAt id alt tags characterId tint portrait landscape palette light hair content variants',
     )
     fields(work.variants, 'thumb preview download')
     for (const role of roles) {

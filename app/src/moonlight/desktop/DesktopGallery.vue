@@ -22,7 +22,7 @@ const compact = computed(() => route.query.layout === 'compact')
 const options = computed(() => {
   const values = (get: (w: Artwork) => string[]) => Array.from(new Set(items.value.flatMap(get)))
   return {
-    theme: values((w) => [w.theme]),
+    theme: values((w) => [w.theme, ...w.topics]),
     resolution: values((w) => w.resolutions),
     color: values((w) => w.colors).sort(),
     ratio: values((w) => [w.ratio]),
@@ -60,7 +60,7 @@ const results = computed(() => {
   const phrase = search.value.trim().toLowerCase()
   const list = items.value.filter(
     (w) =>
-      (!theme || theme === w.theme) &&
+      (!theme || theme === w.theme || w.topics.includes(theme)) &&
       (!resolution || w.resolutions.includes(resolution)) &&
       (!color || w.colors.some((c) => c === color)) &&
       (!ratio || ratio === w.ratio) &&

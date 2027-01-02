@@ -109,3 +109,21 @@ test('Premium QHD is explicit in v2, private evidence and downgrades are rejecte
   work.downloads.qhd.method = 'original'
   assert.throws(() => verifyDesktop(row))
 })
+
+test('Desktop metadata keeps only known topics and plain descriptions', () => {
+  const row = fixture()
+  const release = row.snapshot.editions[0].release
+  release.description = 'A lake in the mountains.'
+  release.themes = ['Nature', 'Fantasy']
+  assert.deepEqual(verifyDesktop(row), row.snapshot)
+  for (const patch of [
+    { themes: ['Nature', 'Nature'] },
+    { themes: ['Other'] },
+    { description: '<script>' },
+    { visionNote: 'private' },
+  ]) {
+    const invalid = structuredClone(row)
+    Object.assign(invalid.snapshot.editions[0].release, patch)
+    assert.throws(() => verifyDesktop(invalid))
+  }
+})

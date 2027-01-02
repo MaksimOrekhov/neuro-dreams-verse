@@ -51,7 +51,9 @@ export function validateEditorial(entries: Edition[]) {
       previous.add(w.id)
       fields(
         w,
-        'id slug title alt theme publishedAt portrait landscape tags palette hair light tint variants',
+        'id slug title alt theme publishedAt portrait landscape tags palette ' +
+          (w?.content === 'scenery' ? 'content' : 'hair') +
+          ' light tint variants',
       )
       for (const name of [w.slug, w.title, w.alt, ...w.tags]) safeText(name)
       check(
