@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Download, Heart, Maximize, Monitor, Share2 } fro
 import { announce, share } from '../state'
 import { pad } from '../art'
 import { saveFile } from '../../export'
+import MoonSelect from '../MoonSelect.vue'
 import Title from '../Title.vue'
 import { desktop, refreshDesktop, lighting } from './channel'
 import { useDesktopFavorites } from './favorites'
@@ -94,8 +95,11 @@ function retryImage() {
   attempt.value++
   broken.value = false
 }
-const choice = ref(0)
-const file = computed(() => props.work.files[choice.value])
+const choice = ref('0')
+const resolutions = computed(() =>
+  props.work.files.map(({ label }, index) => ({ label, value: String(index) })),
+)
+const file = computed(() => props.work.files[Number(choice.value)])
 const pending = ref(false)
 const failed = ref(false)
 let task: AbortController | undefined
@@ -109,7 +113,7 @@ watch(
   () => props.work.slug,
   () => {
     broken.value = false
-    choice.value = 0
+    choice.value = '0'
     cancel()
   },
 )
@@ -241,14 +245,17 @@ async function download() {
               >
             </div>
           </template>
-          <label v-if="file" class="resolution">
-            Resolution
-            <select v-model="choice" :disabled="pending">
-              <option v-for="(option, i) in work.files" :key="option.sha256" :value="i">
-                {{ option.label }}
-              </option>
-            </select>
-          </label>
+          <div v-if="file" class="resolution">
+            <span>Resolution</span>
+            <MoonSelect
+              :key="work.slug"
+              v-model="choice"
+              label="Resolution"
+              :options="resolutions"
+              :disabled="pending"
+              sheet
+            />
+          </div>
           <p v-else>{{ work.dimensions }} · Preview only</p>
           <div class="buttons">
             <button
@@ -420,13 +427,13 @@ h1 {
 }
 .resolution {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   font-size: var(--size-label);
 }
-.resolution select {
+.resolution .moon-select {
   width: 100%;
-  font-weight: 600;
-  padding-inline: 10px;
+  --moon-inset: 10px;
   font-size: var(--size-label);
 }
 .panel {
@@ -510,7 +517,7 @@ p[role='alert'] {
 }
 @media (max-width: 360px) {
   .buttons .button,
-  .resolution select {
+  .resolution .moon-select {
     font-size: 13px;
   }
   .buttons .button {

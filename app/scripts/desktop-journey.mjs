@@ -191,7 +191,7 @@ export async function desktopJourney(browser, base, snapshot, disabled) {
       await expect(view.locator('h1')).toHaveText(w.title)
       const { qhd, fullHd, uhd } = w.downloads
       const versions = uhd ? [qhd, fullHd, uhd] : [qhd, fullHd]
-      await expect(view.getByLabel('Resolution').locator('option')).toHaveCount(versions.length)
+      const resolution = view.getByRole('button', { name: /^Resolution,/ })
       await button(view, 'Save to favorites').click()
       await button(view, 'Preview').click()
       await expect(button(view, 'Clean')).toHaveAttribute('aria-pressed', 'true')
@@ -202,7 +202,10 @@ export async function desktopJourney(browser, base, snapshot, disabled) {
       if (scans && w.content === 'character') await accessibility(page)
       assert.equal(files().length, downloads)
       for (const [index, file] of versions.entries()) {
-        await view.getByLabel('Resolution').selectOption({ index })
+        await resolution.click()
+        const choices = page.getByRole('listbox', { name: 'Resolution' }).getByRole('option')
+        await expect(choices).toHaveCount(versions.length)
+        await choices.nth(index).click()
         const inject = downloads === 0
         if (inject) {
           await page.route('**/desktop/' + file.path, (route) => route.fulfill({ status: 503 }), {
