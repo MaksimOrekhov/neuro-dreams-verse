@@ -205,7 +205,9 @@ onUnmounted(() => window.removeEventListener('keydown', key))
     <Sky v-if="deck.length && page !== 'desktop' && page !== 'avatar'" :id="lit" :hero="hero" />
     <a class="skip" href="#content" @click.prevent="main?.focus()">Skip to content</a>
     <header v-if="!immersive" class="mast">
-      <RouterLink class="brand" :to="homePath" aria-label="NeuroDreamsVerse"><Brand /></RouterLink>
+      <RouterLink class="brand" :to="homePath" aria-label="NeuroDreams Verse"
+        ><Brand decorative
+      /></RouterLink>
       <nav class="dock" :class="{ extended: wide && available }" aria-label="Main">
         <RouterLink
           v-for="[slug, name, icon] in menu"

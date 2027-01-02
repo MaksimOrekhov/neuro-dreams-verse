@@ -76,10 +76,11 @@ export async function previewFiles({ root, entries = [], result, desktop }) {
  `,
   )
   for (const name of [
-    'logo.svg',
     'moonlit-valley.webp',
     'devices.json',
-    'seal.svg',
+    ...['symbol', 'small', 'horizontal', 'primary', 'compact', 'inverse', 'monochrome'].map(
+      (name) => 'brand/' + name + '.svg',
+    ),
     'brand/favicon.svg',
     'brand/apple-touch-icon.png',
   ])

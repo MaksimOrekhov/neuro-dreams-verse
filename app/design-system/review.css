@@ -23,15 +23,8 @@ footer {
   height: 76px;
 }
 .brand {
-  font-size: clamp(14px, 4vw, 18px);
-  font-weight: 700;
-  letter-spacing: -0.04em;
+  max-width: 62%;
 }
-.brand img {
-  width: 32px;
-  margin-right: 8px;
-}
-.brand span,
 .back {
   color: var(--accent);
 }

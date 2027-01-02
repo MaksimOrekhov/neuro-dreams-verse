@@ -1,69 +1,70 @@
-<script lang="ts">
-let introduced = false
-</script>
-
 <script setup lang="ts">
 defineOptions({ name: 'MoonBrand' })
-import { onMounted, ref } from 'vue'
-const { variant = 'horizontal' } = defineProps<{
-  variant?: 'horizontal' | 'compact' | 'symbol' | 'monochrome'
+defineProps<{
+  variant?: 'primary' | 'horizontal' | 'compact' | 'symbol' | 'small' | 'monochrome' | 'inverse'
+  width?: number
+  color?: string
+  decorative?: boolean
 }>()
-const enter = ref(false)
-onMounted(() => {
-  if (!introduced && variant === 'horizontal') enter.value = introduced = true
-})
 </script>
 
 <template>
-  <img
-    class="crescent"
-    :class="[variant, { enter }]"
-    width="38"
-    height="38"
-    :src="variant === 'monochrome' ? './brand/symbol-mono.svg' : './seal.svg'"
-    :alt="variant === 'symbol' ? 'NeuroDreamsVerse' : ''"
+  <span
+    class="undertow"
+    :class="variant ?? 'horizontal'"
+    :role="decorative ? undefined : 'img'"
+    :aria-label="decorative ? undefined : 'NeuroDreams Verse'"
+    :aria-hidden="decorative || undefined"
+    :style="{ width: width == null ? undefined : width + 'px', color }"
   />
-  <span v-if="variant !== 'symbol'" :class="{ compact: variant === 'compact' }"
-    >NeuroDreamsVerse</span
-  >
 </template>
 
 <style scoped>
-.crescent {
-  width: 38px;
-  height: auto;
+/* Vite resolves these public URLs relative to the emitted stylesheet on Pages. */
+.undertow {
+  display: block;
   flex: none;
+  width: 235px;
+  max-width: 100%;
+  aspect-ratio: 470 / 140;
+  background-color: currentColor;
+  mask: var(--undertow-art) center / contain no-repeat;
 }
-span {
-  white-space: nowrap;
-  letter-spacing: -0.039em;
-  font-weight: 630;
+.primary {
+  --undertow-art: url('/brand/primary.svg');
 }
-span.compact {
-  font-size: 18px;
+.horizontal {
+  --undertow-art: var(--header-art, url('/brand/horizontal.svg'));
+  width: var(--header-width, clamp(206px, 16.67vw, 288px));
+  aspect-ratio: var(--header-ratio, 555 / 100);
 }
-.crescent.compact {
-  width: 32px;
+.compact {
+  --undertow-art: url('/brand/compact.svg');
+  width: 155px;
 }
-@media (max-width: 740px) {
-  .crescent {
-    width: 32px;
-  }
+.symbol,
+.small {
+  aspect-ratio: 1;
 }
-@media (max-width: 360px) {
-  .crescent.horizontal {
-    width: 28px;
-  }
+.symbol {
+  --undertow-art: url('/brand/symbol.svg');
+  width: 38px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .enter {
-    animation: rise 0.56s var(--ease) both;
-  }
-  @keyframes rise {
-    from {
-      opacity: 0.52;
-      transform: translateY(3px) rotate(-13deg);
-    }
+.small {
+  --undertow-art: url('/brand/small.svg');
+  width: 24px;
+}
+.monochrome {
+  --undertow-art: url('/brand/monochrome.svg');
+}
+.inverse {
+  --undertow-art: url('/brand/inverse.svg');
+  color: #070910;
+}
+@media (forced-colors: active) {
+  .undertow {
+    forced-color-adjust: none;
+    background-color: CanvasText;
   }
 }
 </style>

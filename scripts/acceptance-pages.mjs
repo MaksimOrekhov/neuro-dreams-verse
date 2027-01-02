@@ -20,9 +20,9 @@ if (existsSync(catalog) && process.env.NDV_DESKTOP_ENABLED === "true") {
   desktop.set(catalog, Buffer.from(JSON.stringify(pinned)));
   for (const file of pinned.editions.flatMap(files)) desktop.set("desktop/" + file.path, file);
 }
-const copies = new Set(["logo.svg", "notices.txt", "moonlit-valley.webp", "seal.svg", "devices.json",
+const copies = new Set(["notices.txt", "moonlit-valley.webp", "devices.json",
   ...["apple-touch-icon.png", "apple-touch-icon.svg", "compact.svg", "favicon.svg",
-    "horizontal.svg", "monochrome.svg", "symbol-mono.svg", "symbol.svg"].map(file=>"brand/"+file)]);
+    "horizontal.svg", "monochrome.svg", "primary.svg", "small.svg", "inverse.svg", "app.png", "app-large.png", "symbol.svg"].map(file=>"brand/"+file)]);
 for (const work of live.works)
   for (const variant of Object.values(work.variants))
     copies.add(variant.url.replace(/^\.\//, ""));
