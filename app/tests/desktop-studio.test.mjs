@@ -1,3 +1,8 @@
+import { validatePublicDesktop } from '../scripts/desktop-import.mjs'
+import { makeFixture, premiumFixture } from './desktop-fixture.mjs'
+import vectors from '../fixtures/desktop/premium-vectors.json' with { type: 'json' }
+import { decision, takeEvidence } from '../scripts/premium-qhd.mjs'
+import { parseDesktop } from '../src/desktopCatalog.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
@@ -7,15 +12,7 @@ import sharp from 'sharp'
 import sample from '../fixtures/desktop/edition.json' with { type: 'json' }
 import { handle } from '../scripts/studio.mjs'
 import { git } from '../scripts/identity.mjs'
-import {
-  assets,
-  cleanPng,
-  digest,
-  files,
-  repository,
-  serialize,
-  sizes,
-} from '../scripts/desktop-public.mjs'
+import { cleanPng, digest, files, repository, serialize } from '../scripts/desktop-public.mjs'
 import { gateDesktop, ledger } from '../scripts/studio-desktop.mjs'
 import { verifyLive } from '../scripts/readback.mjs'
 
@@ -29,7 +26,7 @@ test('Desktop discovery is explicit and versioned, Mobile retains NS-007', async
   assert.deepEqual(mobile.data.roles, ['thumb', 'preview', 'download'])
   assert.equal((await handle({ ...q, operation })).data.provenance, 'cleaned-qhd-v1')
   assert.equal(
-    (await handle({ ...q, operation, desktopVersion: 2 })).error.code,
+    (await handle({ ...q, operation, desktopVersion: 3 })).error.code,
     'UNSUPPORTED_VERSION',
   )
   assert.equal(
@@ -87,32 +84,7 @@ async function setup(t) {
     return git(root, 'rev-parse', 'HEAD')
   }
   commit('base')
-  const input = structuredClone(sample)
-  input.release.cover = input.works.at(-1).id
-  for (const [i, w] of input.works.entries()) {
-    const source = await readFile(join('fixtures/desktop', w.downloads.qhd.path))
-    for (const [role, file] of Object.entries(assets(w))) {
-      const width = sizes[role],
-        height = (width * 9) / 16
-      const bytes = await sharp(source).removeAlpha().resize(width, height).png().toBuffer()
-      const chunks = [bytes.subarray(0, 8)]
-      for (let j = 8; j < bytes.length; j += 12 + bytes.readUInt32BE(j))
-        if (['IHDR', 'IDAT', 'IEND'].includes(bytes.toString('latin1', j + 4, j + 8)))
-          chunks.push(bytes.subarray(j, j + 12 + bytes.readUInt32BE(j)))
-      const png = Buffer.concat(chunks)
-      Object.assign(file, {
-        width,
-        height,
-        format: 'png',
-        bytes: png.length,
-        sha256: digest(png),
-        path: i + '-' + role + '.png',
-      })
-      await writeFile(join(folder, file.path), png)
-    }
-    for (const [role, f] of Object.entries(assets(w)))
-      if (role !== 'qhd') f.sourceSha256 = w.downloads.qhd.sha256
-  }
+  const input = await makeFixture(folder)
   const save = (value = input) => writeFile(join(folder, 'edition.json'), JSON.stringify(value))
   await save()
   const run = (operation, extra = {}) => handle({ ...q, operation, ...extra }, folder, { root })
@@ -207,4 +179,121 @@ test('readback requires the pinned Desktop snapshot and every actual object', as
   assert.equal(await verify('png'), 'verified')
   assert.notEqual(await verify('bad'), 'verified')
   assert.equal(await verify('png', {}), 'mismatch')
+})
+
+test('NS-102 decision vectors bind the approved source and profile', () => {
+  for (const proof of vectors) {
+    assert.equal(decision(proof), proof.ownerApproval)
+    const work = {
+      proof,
+      downloads: { qhd: { method: 'diffusion-premium', sha256: proof.cleanedSha256 } },
+    }
+    assert.equal(takeEvidence({ works: [work] }).get(0), proof.pixelSha256)
+    assert(!Object.hasOwn(work, 'proof'))
+  }
+})
+
+test('NDV-061 negotiates an isolated mixed Premium dry run, never an activation', async (t) => {
+  const { root, folder, input, save, run } = await setup(t)
+  const v2 = { desktopVersion: 2 }
+  const flag = 'NDV_DESKTOP_PREMIUM_DRY_RUN'
+  const old = process.env[flag]
+  t.after(() => {
+    if (old === undefined) delete process.env[flag]
+    else process.env[flag] = old
+  })
+  delete process.env[flag]
+  assert.equal((await run('capabilities', v2)).error.code, 'UNSUPPORTED_VERSION')
+  process.env[flag] = '1'
+  const caps = (await run('capabilities', v2)).data
+  assert.equal(caps.capability, 'desktop.premiumQhd.v1')
+  assert.equal(caps.dryRun, true)
+  assert(!caps.operations.includes('activate'))
+  assert.equal((await run('prepare', v2)).error.code, 'UNSUPPORTED_VERSION')
+  await premiumFixture(folder, input)
+  await save()
+  assert.equal((await run('prepare')).error.code, 'UNSUPPORTED_VERSION')
+  const result = await run('prepare', v2)
+  assert(result.ok, JSON.stringify(result.error))
+  const { entry, reviewId, base, revision } = result.data
+  assert.equal(entry.version, 2)
+  assert.equal(entry.works[0].downloads.qhd.method, 'diffusion-premium')
+  assert.equal(entry.works[1].downloads.qhd.method, 'original')
+  const publicJson = JSON.stringify({ schemaVersion: 1, revision, editions: [entry] })
+  assert.deepEqual(parseDesktop(publicJson).editions, [entry])
+  assert(!JSON.stringify(result).includes(input.works[0].proof.sourceSha256))
+  assert(!publicJson.includes('proof'))
+  assert.throws(() => validatePublicDesktop([entry]), /dry-run only/)
+  await writeFile(join(folder, 'catalog.json'), serialize(JSON.parse(publicJson)))
+  await assert.rejects(repository(folder), error('DRY_RUN_ONLY'))
+  await rm(join(folder, 'catalog.json'))
+  assert.equal((await run('review', { ...v2, preview: false })).data.reviewId, reviewId)
+  assert.equal((await run('validate', v2)).data.reviewId, reviewId)
+  assert.equal(
+    (await run('activate', { ...v2, base, approval: 'APPROVE-' + reviewId })).error.code,
+    'DRY_RUN_ONLY',
+  )
+  assert.equal(git(root, 'status', '--porcelain'), '')
+  const proof = input.works[0].proof
+  for (const patch of [
+    { sourceKind: 'outpainted' },
+    { sourceKind: 'retry' },
+    { sourceWidth: 1792 },
+    { scale: '3/1' },
+    { cropped: true },
+    { expanded: true },
+    { pipeline: 'lanczos' },
+    { profile: 'resize' },
+    { sourceVerified: false },
+    { refineVerified: false },
+    { refineGraphSha256: proof.sourceGraphSha256 },
+    { sourceSha256: 'broken' },
+    { cleanedSha256: digest('wrong') },
+    { prompt: 'hidden' },
+  ]) {
+    const copy = structuredClone(input)
+    const p = Object.assign(copy.works[0].proof, patch)
+    p.ownerApproval = decision(p)
+    await save(copy)
+    assert.equal(
+      (await run('prepare', v2)).error.code,
+      'INVALID_PREMIUM_PROOF',
+      JSON.stringify(patch),
+    )
+  }
+  for (const patch of [
+    { ownerApproval: null },
+    { profile: 'balanced' },
+    { resultSha256: digest('replacement') },
+  ]) {
+    const copy = structuredClone(input)
+    Object.assign(copy.works[0].proof, patch)
+    await save(copy)
+    assert.equal((await run('validate', v2)).error.code, 'INVALID_PREMIUM_PROOF')
+  }
+  const bad = structuredClone(input)
+  bad.works[0].proof.pixelSha256 = digest('wrong pixels')
+  bad.works[0].proof.ownerApproval = decision(bad.works[0].proof)
+  await save(bad)
+  assert.equal((await run('validate', v2)).error.code, 'PREMIUM_PIXEL_MISMATCH')
+  for (const role of ['fullHd', 'preview', 'thumb']) {
+    const copy = structuredClone(input)
+    const w = copy.works[0]
+    const derivative = w[role] ?? w.downloads[role]
+    derivative.sourceSha256 = proof.sourceSha256
+    await save(copy)
+    assert.equal((await run('validate', v2)).error.code, 'INVALID_EDITION')
+  }
+  Object.assign(proof, {
+    sourceKind: 'retry',
+    retryOfSha256: digest('previous'),
+    profile: 'balanced',
+  })
+  proof.ownerApproval = decision(proof)
+  await save()
+  const retry = await run('prepare', v2)
+  assert(retry.ok)
+  assert.notEqual(retry.data.reviewId, reviewId)
+  delete process.env[flag]
+  assert.equal((await run('validate', v2)).error.code, 'UNSUPPORTED_VERSION')
 })

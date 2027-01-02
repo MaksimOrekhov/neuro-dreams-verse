@@ -1,3 +1,4 @@
+import { capability, premiumMethod } from './premium-qhd.mjs'
 import { randomUUID } from 'node:crypto'
 import { link, lstat, mkdir, readdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -60,14 +61,14 @@ export function ledger(root, ref) {
       reserved.set(entry.release.id, entry)
     }
   }
-  function check(entries) {
+  function check(entries, dryRun = false) {
     try {
       validateDesktopCatalog(
         { works: mobile.flatMap((e) => e.works), releases: mobile.map((e) => e.release) },
         entries,
         { sharedMedia: true },
       )
-      checkEntries(entries)
+      checkEntries(entries, { dryRun })
     } catch {
       conflict()
     }
@@ -78,7 +79,7 @@ export function ledger(root, ref) {
     append(entry) {
       const current = pinned.editions.find((e) => e.release.id === entry.release.id)
       if (current && same(current, entry)) return pinned
-      check([...reserved.values(), entry])
+      check([...reserved.values(), entry], entry.version === 2)
       const revision = String(BigInt(pinned.revision) + 1n)
       if (BigInt(revision) > 9223372036854775807n) reject('INVALID_CATALOG', 'revision')
       return { schemaVersion: 1, revision, editions: [...pinned.editions, entry] }
@@ -112,6 +113,7 @@ export async function gateDesktop(root, base, tip, paths) {
   await inspectTree(join(root, 'desktop'), next)
   const before = prior.pinned.editions
   if (next.editions.length > before.length) {
+    if (next.editions.at(-1).version !== 1) reject('DRY_RUN_ONLY', 'desktopVersion')
     if (!same(prior.append(next.editions.at(-1)), next)) conflict()
   } else {
     const kept = before.filter((e) => next.editions.some((n) => same(n, e)))
@@ -159,7 +161,16 @@ async function install(dir, source, next, prior, lock, guard) {
 
 export async function desktop(q, folder, { root, head, openPreview, operations }) {
   const op = q.operation
-  if (q.desktopVersion !== 1) reject('UNSUPPORTED_VERSION', 'desktopVersion')
+  const premium = q.desktopVersion === 2 && process.env.NDV_DESKTOP_PREMIUM_DRY_RUN === '1'
+  if (q.desktopVersion !== 1 && !premium)
+    reject(
+      'UNSUPPORTED_VERSION',
+      'desktopVersion',
+      null,
+      false,
+      'Check Desktop capabilities. Do not downgrade Premium to Native.',
+    )
+  if (premium && op === 'activate') reject('DRY_RUN_ONLY', 'desktopVersion')
   const activate = op === 'activate'
   const keys = ['version', 'operation', 'orientation', 'desktopVersion']
   if (activate) keys.push('base', 'approval')
@@ -169,16 +180,25 @@ export async function desktop(q, folder, { root, head, openPreview, operations }
   }
   if (Object.keys(q).length !== keys.length || keys.some((k) => !Object.hasOwn(q, k)))
     reject('INVALID_REQUEST', 'request')
-  const protocol = { orientation: 'desktop', desktopVersion: 1 }
+  const protocol = {
+    orientation: 'desktop',
+    desktopVersion: q.desktopVersion,
+    ...(premium ? { dryRun: true, capability } : {}),
+  }
   if (op === 'capabilities')
     return {
       ...protocol,
-      operations,
-      format: 'Desktop Edition v1',
+      operations: premium ? operations.filter((x) => x !== 'activate') : operations,
+      format: 'Desktop Edition v' + q.desktopVersion,
       pngWidths: sizes,
       optional: ['uhd'],
-      methods: ['original', 'lanczos3', 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'],
-      provenance: 'cleaned-qhd-v1',
+      methods: [
+        ...(premium ? [premiumMethod] : []),
+        'original',
+        'lanczos3',
+        'RealESRGAN_x4plus_anime_6B-x4-lanczos3',
+      ],
+      provenance: premium ? 'cleaned-qhd-v2' : 'cleaned-qhd-v1',
       withdraw: false,
     }
   const base = head(root)
@@ -208,7 +228,7 @@ export async function desktop(q, folder, { root, head, openPreview, operations }
         catalogSha256: digest(serialize(pinned)),
       }
     }
-    const source = await candidate(folder)
+    const source = await candidate(folder, q.desktopVersion)
     const { entry } = source
     const next = append(entry)
     const catalogSha256 = digest(serialize(next))

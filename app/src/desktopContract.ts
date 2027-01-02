@@ -11,7 +11,7 @@ export type DesktopFile = {
   bytes: number
   sha256: string
   format: 'png' | 'webp'
-  method: 'original' | 'lanczos3' | typeof ai
+  method: 'original' | 'diffusion-premium' | 'lanczos3' | typeof ai
   sourceSha256?: string
 }
 export type DesktopWork = Composition & {
@@ -26,7 +26,7 @@ export type DesktopWork = Composition & {
   downloads: { qhd: DesktopFile; fullHd: DesktopFile; uhd?: DesktopFile }
 }
 export type DesktopEdition = {
-  version: 1
+  version: 1 | 2
   orientation: 'desktop'
   release: { id: string; slug: string; title: string; cover: number; members: number[] }
   works: DesktopWork[]
@@ -113,7 +113,7 @@ function validateComposition({ focus, palette, protectedAreas }: Composition) {
   }
 }
 
-function validateFiles(w: DesktopWork, paths: Set<string>, sharedMedia: boolean) {
+function validateFiles(w: DesktopWork, paths: Set<string>, sharedMedia: boolean, premium: boolean) {
   fields(w.downloads, 'downloads', 'qhd fullHd', 'uhd')
   const { qhd, fullHd, uhd } = w.downloads
   function file(f: DesktopFile, role: string, width?: number) {
@@ -143,7 +143,11 @@ function validateFiles(w: DesktopWork, paths: Set<string>, sharedMedia: boolean)
     )
     check(positive(f.bytes) && hash(f.sha256), role + ' bytes/sha256')
     if (original) {
-      check(f.format === 'png' && f.method === 'original', 'qhd format/method')
+      check(
+        f.format === 'png' &&
+          (f.method === 'original' || (premium && f.method === 'diffusion-premium')),
+        'qhd format/method',
+      )
     } else {
       check(f.sourceSha256 === qhd.sha256 && f.sha256 !== qhd.sha256, role + ' sourceSha256')
       check(f.method === 'lanczos3' || (role === 'uhd' && f.method === ai), role + ' method')
@@ -165,8 +169,11 @@ type Identities = {
   works: readonly { id: number; slug: string }[]
 }
 
-export function assertDesktopEdition(value: unknown): asserts value is DesktopEdition {
-  validateDesktopCatalog({ works: [], releases: [] }, [value])
+export function assertDesktopEdition(
+  value: unknown,
+  version: 1 | 2 = 1,
+): asserts value is DesktopEdition {
+  validateDesktopCatalog({ works: [], releases: [] }, [value], { transferVersion: version })
 }
 
 // Validate metadata and identity across the whole batch. A separate local file
@@ -174,7 +181,10 @@ export function assertDesktopEdition(value: unknown): asserts value is DesktopEd
 export function validateDesktopCatalog(
   mobile: Identities,
   editions: unknown[],
-  { sharedMedia = false }: { sharedMedia?: boolean } = {},
+  {
+    sharedMedia = false,
+    transferVersion = 1,
+  }: { sharedMedia?: boolean; transferVersion?: 1 | 2 } = {},
 ): asserts editions is DesktopEdition[] {
   check(Array.isArray(editions), 'editions')
   const releaseIds = new Set(mobile.releases.map((r) => r.id))
@@ -184,7 +194,10 @@ export function validateDesktopCatalog(
   for (const entry of editions) {
     fields(entry, 'edition', 'version orientation release works')
     const edition = entry as DesktopEdition
-    check(edition.version === 1, 'version')
+    check(
+      sharedMedia ? [1, 2].includes(edition.version) : edition.version === transferVersion,
+      'version',
+    )
     check(edition.orientation === 'desktop', 'orientation')
     const { release: r, works } = edition
     fields(r, 'release', 'id slug title cover members')
@@ -215,7 +228,12 @@ export function validateDesktopCatalog(
       slugs.add(w.slug)
       check(text(w.title) && text(w.alt), 'work title/alt')
       validateComposition(w)
-      validateFiles(w, paths, sharedMedia)
+      validateFiles(w, paths, sharedMedia, edition.version === 2)
     }
+    if (edition.version === 2)
+      check(
+        works.some((w) => w.downloads.qhd.method === 'diffusion-premium'),
+        'missing Premium work',
+      )
   }
 }
