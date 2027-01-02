@@ -69,7 +69,7 @@ try {
     release.cover = release.members.at(-1);
   }
   entries[1].release.members.push(entries[0].release.cover);
-  const plan = planGallery(entries);
+  const plan = planGallery(entries, join(cwd, "desktop", "catalog.json"));
   await writeFile(
     join(cwd, "src/content/published.json"),
     JSON.stringify(entries),
