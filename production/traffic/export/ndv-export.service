@@ -1,0 +1,22 @@
+[Unit]
+Description=Publish anonymous hourly HTML totals to PostHog
+After=network-online.target ndv-traffic.service
+ConditionPathExists=/var/lib/ndv-traffic/counts.json
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=ndv-export
+StateDirectoryMode=0700
+LoadCredential=counts:/var/lib/ndv-traffic/counts.json
+LoadCredential=token:/etc/ndv-export.token
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/ndv-export.py
+TimeoutStartSec=120
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
