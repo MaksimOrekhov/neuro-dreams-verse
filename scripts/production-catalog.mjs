@@ -27,7 +27,7 @@ const desktop = new URL("../app/desktop/catalog.json", import.meta.url);
 
 // Check the projection against the publication ledger, independently of the
 // sample manifest. A shared work belongs to its first edition exactly once.
-export function planGallery(history) {
+export function planGallery(history, catalogPath = desktop) {
   validateEditorial(history);
   const editions = history.filter((e) => e.release.id !== retiredRelease);
   const gallery = publicCatalog(history);
@@ -64,7 +64,7 @@ export function planGallery(history) {
   const pages = [...collections, ...wallpapers];
   const paths = ["", ...pages.map((p) => p.path)];
   const required = [
-    ...(existsSync(desktop) ? desktopInventory(JSON.parse(readFileSync(desktop, "utf8"))) : []),
+    ...(existsSync(catalogPath) ? desktopInventory(JSON.parse(readFileSync(catalogPath, "utf8"))) : []),
     "revision.json",
     "robots.txt",
     "sitemap.xml",
