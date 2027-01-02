@@ -38,11 +38,9 @@ COPY production/static.mjs ./
 ARG REVISION
 ARG VITE_PUBLIC_SITE=https://ndverse.net/
 ARG VITE_CATALOG_MODE=static
-# A first tracked Desktop edition needs its own reviewed origin policy.
 RUN set -eu; \
     export GITHUB_SHA="$REVISION"; \
     if [ "$VITE_CATALOG_MODE" = static ]; then \
-      test ! -f desktop/catalog.json || { echo "Review Desktop publication before publishing editions"; exit 1; }; \
       VITE_DESKTOP_WALLPAPERS=true ./node_modules/.bin/vite build --mode production; \
     else \
       ./node_modules/.bin/vite build --mode origin; \

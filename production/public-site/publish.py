@@ -26,6 +26,7 @@ FULL = BASE | {"deployment", "local-stack", "acceptance", "production", "edge"}
 SHA = re.compile("[0-9a-f]{40}")
 PATH = re.compile(
     r"(?:index\.html|revision\.json|robots\.txt|sitemap\.xml|"
+    r"desktop/(?:catalog\.json|media/[a-f0-9]{64}\.png)|"
     r"notices\.txt|devices\.json|moonlit-valley\.webp|brand/[a-z-]+\.(?:svg|png)|"
     r"(?:collections|wallpapers)/[a-z0-9-]+/index\.html|assets/licenses\.md|"
     r"assets/[\w.-]+-[\w-]{8}\.(?:js|css|woff2)|assets/ndv-[a-z0-9-]+-[\w-]{8}\.webp|"
@@ -90,6 +91,43 @@ def cleared(d, get=None):
     return any(a["name"] == label and not a["expired"] for a in artifacts["artifacts"])
 
 
+def desktop_files(root):
+    folder = root / "desktop"
+    if not folder.exists():
+        return {}
+    catalog = folder / "catalog.json"
+    snapshot = json.loads(catalog.read_bytes())
+    require(snapshot["schemaVersion"] == 1 and isinstance(snapshot["editions"], list),
+            "invalid Desktop catalog")
+    files = {catalog: hashlib.sha256(catalog.read_bytes()).hexdigest()}
+    for edition in snapshot["editions"]:
+        require(edition["version"] in (1, 2) and edition["orientation"] == "desktop",
+                "invalid Desktop edition")
+        if edition["version"] == 2:
+            require(edition.get("publication") == "desktop.premiumQhd.publish.v1",
+                    "unpublished Desktop edition")
+        for work in edition["works"]:
+            require("proof" not in work, "private Desktop evidence")
+            downloads = work["downloads"]
+            require({"qhd", "fullHd"} <= downloads.keys() <= {"qhd", "fullHd", "uhd"},
+                    "invalid Desktop downloads")
+            for item in (work["thumb"], work["preview"], *downloads.values()):
+                digest = item["sha256"]
+                require(re.fullmatch("[a-f0-9]{64}", digest)
+                        and item["path"] == f"media/{digest}.png", "invalid Desktop path")
+                path = folder / item["path"]
+                require(path.is_file() and path.stat().st_size == item["bytes"],
+                        "missing or truncated Desktop media")
+                if path not in files:
+                    with path.open("rb") as stream:
+                        require(hashlib.file_digest(stream, "sha256").hexdigest() == digest,
+                                "Desktop digest mismatch")
+                    files[path] = digest
+    require({p for p in folder.rglob("*") if p.is_file()} == files.keys(),
+            "unlisted Desktop file")
+    return files
+
+
 def extract(archive, root, d):
     require(archive.stat().st_size == d["bytes"], "archive length")
     with archive.open("rb") as stream:
@@ -111,6 +149,7 @@ def extract(archive, root, d):
                 shutil.copyfileobj(src, dst)
             require(target.stat().st_size == member.size, "short entry")
     require(count == d["count"], "missing entries")
+    desktop_files(root)
     require(json.loads((root / "revision.json").read_bytes())["revision"] == d["revision"],
             "revision mismatch")
     require('rel="canonical" href="https://ndverse.net/"' in (root / "index.html").read_text()
@@ -134,6 +173,24 @@ def point(root, name, sha):
     os.replace(tmp, root / name)
 
 
+def check_desktop_https(root):
+    files = desktop_files(root)
+    if not files:
+        return
+    context = ssl.create_default_context()
+    # Check the public manifest and one actual PNG through the local TLS edge.
+    # All media hashes have already been checked before switching symlinks.
+    for path in list(files)[:2]:
+        with socket.create_connection(("127.0.0.1", 443), timeout=6) as sock:
+            with context.wrap_socket(sock, server_hostname=DOMAIN) as tls:
+                uri = "/" + path.relative_to(root).as_posix()
+                tls.sendall(f"GET {uri} HTTP/1.1\r\nHost: {DOMAIN}\r\nConnection: close\r\n\r\n".encode())
+                response = http.client.HTTPResponse(tls)
+                response.begin()
+                if response.status != 200 or hashlib.sha256(response.read(path.stat().st_size + 1)).hexdigest() != files[path]:
+                    raise ValueError("Desktop HTTPS mismatch")
+
+
 def probe(sha):
     # Connect to the local public listener with real TLS trust and domain SNI.
     for _ in range(3):
@@ -144,6 +201,7 @@ def probe(sha):
                     response = http.client.HTTPResponse(tls)
                     response.begin()
                     if response.status == 200 and json.load(response)["revision"] == sha:
+                        check_desktop_https(STATE / sha)
                         return True
         except (OSError, ValueError, http.client.HTTPException, KeyError):
             pass

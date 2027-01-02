@@ -29,6 +29,13 @@
 !app/scripts/release.mjs
 !app/scripts/selection.mjs
 !app/desktop/catalog.json
+!app/desktop/media/*.png
+!app/scripts/desktop-public.mjs
+!app/scripts/desktop-static.mjs
+!app/scripts/desktop-import.mjs
+!app/scripts/desktop-check.mjs
+!app/scripts/identity.mjs
+!app/scripts/premium-qhd.mjs
 !app/src/**/*.ts
 !app/src/**/*.vue
 !app/src/**/*.css

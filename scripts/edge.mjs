@@ -113,6 +113,8 @@ const override = `services:
     build:
       context: .
       dockerfile: scripts/edge-browser.Dockerfile
+    environment:
+      EXPECT_DESKTOP_MEDIA: "${plan.required.some((name) => name.startsWith("desktop/media/"))}"
     networks: [browsers]
     volumes:
       - ${tempDir}/root.crt:/usr/local/share/ca-certificates/ndv.crt:ro
