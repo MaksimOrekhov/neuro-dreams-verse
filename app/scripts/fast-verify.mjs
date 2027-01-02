@@ -341,9 +341,12 @@ async function desktopRelease(page, url) {
     await image.evaluate((img) => img.decode())
     const { qhd, fullHd, uhd } = work.downloads
     const options = [qhd, fullHd, uhd].filter(Boolean)
-    await expect(viewer.locator('.resolution option')).toHaveCount(options.length)
+    const resolution = viewer.getByRole('button', { name: /^Resolution,/ })
     for (const [index, file] of options.entries()) {
-      await viewer.locator('.resolution select').selectOption({ index })
+      await resolution.click()
+      const choices = page.getByRole('listbox', { name: 'Resolution' }).getByRole('option')
+      await expect(choices).toHaveCount(options.length)
+      await choices.nth(index).click()
       const [download] = await Promise.all([
         page.waitForEvent('download'),
         viewer.getByRole('button', { name: 'Download', exact: true }).click(),

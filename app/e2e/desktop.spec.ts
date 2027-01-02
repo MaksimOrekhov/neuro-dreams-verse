@@ -324,18 +324,48 @@ test('Desktop fitting keeps the same target under a second click @critical', asy
   }
 })
 
+test.describe('Desktop Resolution menu', () => {
+  test.use({ hasTouch: true })
+  for (const width of [320, 1440]) {
+    test('selects by touch at ' + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 900 })
+      await serve(page, 2)
+      await page.goto(direct + '?view=desktop-character-0')
+      const trigger = page.getByRole('button', { name: /^Resolution,/ })
+      await trigger.tap()
+      const menu = page.getByRole('listbox', { name: 'Resolution' })
+      await expect(menu.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+      const last = menu.getByRole('option').last()
+      await expect(last).toBeInViewport({ ratio: 0.99 })
+      await last.tap()
+      await expect(trigger).toContainText('4K upscaled')
+      await expect(menu).toBeHidden()
+    })
+  }
+})
+
 test('Desktop fitting preserves the clean file and the filtered sequence @critical', async ({
   page,
 }) => {
   const requests = await serve(page, 6)
   await page.goto(direct + '?theme=Character&view=desktop-character-0')
   const view = page.locator('.detail')
-  const resolution = view.getByLabel('Resolution')
-  await expect(resolution.locator('option')).toHaveText([
+  const resolution = view.getByRole('button', { name: /^Resolution,/ })
+  const menu = page.getByRole('listbox', { name: 'Resolution' })
+  await resolution.press('ArrowDown')
+  await expect(menu.getByRole('option')).toHaveText([
     '2560 × 1440 · Original · PNG',
     '1920 × 1080 · Full HD · PNG',
     '3840 × 2160 · 4K upscaled · PNG',
   ])
+  await page.keyboard.press('Escape')
+  await expect(resolution).toBeFocused()
+  await expect(view).toBeVisible()
+  await resolution.click()
+  await expect(menu).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(resolution).toContainText('Full HD')
   await view.getByRole('button', { name: 'Preview', exact: true }).click()
   await expect(view.getByRole('button', { name: 'Clean' })).toHaveAttribute('aria-pressed', 'true')
   await view.getByRole('button', { name: 'Windows 11' }).click()
@@ -355,7 +385,9 @@ test('Desktop fitting preserves the clean file and the filtered sequence @critic
   expect(requests.some((p) => p.endsWith('.png'))).toBe(false)
   const { qhd, fullHd, uhd } = fixture.works[0].downloads
   for (const [index, file] of [qhd, fullHd, uhd!].entries()) {
-    await resolution.selectOption({ index })
+    if (index === 0) await expect(resolution).toContainText('Original')
+    await resolution.click()
+    await menu.getByRole('option').nth(index).click()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       view.getByRole('button', { name: 'Download', exact: true }).click(),
@@ -415,13 +447,23 @@ test('Desktop unavailable original, damaged file, retry, withdrawal and missing 
   await serve(page, 2)
   await page.goto(direct + '?view=desktop-scenery-1')
   const view = page.locator('.detail')
-  await expect(view.getByLabel('Resolution').locator('option')).toHaveCount(2)
+  await view.getByRole('button', { name: /^Resolution,/ }).click()
+  const menu = page.getByRole('listbox', { name: 'Resolution' })
+  await expect(menu.getByRole('option')).toHaveCount(2)
+  await menu.getByRole('option').first().click()
   const original = fixture.works[1].downloads.qhd
   const path = '**/media/' + original.sha256 + '.png'
   const broken = readFileSync(join('fixtures/desktop', original.path))
   broken[broken.length - 1] ^= 1
   await page.route(path, (r) => r.fulfill({ contentType: 'image/png', body: broken }), { times: 1 })
-  await page.route(path, (r) => r.fulfill({ status: 404 }), { times: 1 })
+  await page.route(
+    path,
+    async (r) => {
+      await expect(view.getByRole('button', { name: /^Resolution,/ })).toBeDisabled()
+      await r.fulfill({ status: 404 })
+    },
+    { times: 1 },
+  )
   const downloads: string[] = []
   page.on('download', (d) => downloads.push(d.suggestedFilename()))
   await view.getByRole('button', { name: 'Download' }).click()

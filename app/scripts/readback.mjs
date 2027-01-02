@@ -139,9 +139,12 @@ export async function verifyRoutes(browser, url, records = entries) {
         for (const work of works) {
           await page.goto(new URL('#/desktop?view=' + work.slug, url).href)
           await expect(page.locator('.detail h1')).toHaveText(work.title)
-          await expect(
-            page.locator('.detail').getByLabel('Resolution').locator('option'),
-          ).toHaveCount(Object.keys(work.downloads).length)
+          const trigger = page.locator('.detail').getByRole('button', { name: /^Resolution,/ })
+          await trigger.click()
+          const choices = page.getByRole('listbox', { name: 'Resolution' }).getByRole('option')
+          await expect(choices).toHaveCount(Object.keys(work.downloads).length)
+          await choices.first().click()
+          await expect(trigger).toHaveAttribute('aria-expanded', 'false')
         }
         // The viewer temporarily coexists with the gallery heading on navigation.
         await page.goto(new URL('#/desktop', url).href)
