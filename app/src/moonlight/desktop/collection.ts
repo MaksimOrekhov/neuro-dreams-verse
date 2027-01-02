@@ -61,7 +61,11 @@ export function collection(source: Source): Artwork[] {
         theme,
         colors,
         cover: work.id === release.cover,
-        dimensions: width + ' × ' + height,
+        dimensions:
+          width +
+          ' × ' +
+          height +
+          (work.downloads.qhd.method === 'diffusion-premium' ? ' · Premium QHD' : ''),
         ratio: '16:9', // required by Desktop Edition v1
         resolutions: ['Full HD', 'QHD', ...(work.downloads.uhd ? ['4K'] : [])],
         files: downloadOptions(work, source.mediaUrl),

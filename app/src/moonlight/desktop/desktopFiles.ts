@@ -11,7 +11,7 @@ export function downloadOptions(work: DesktopWork, url: (file: DesktopFile) => s
     label: [file.width + ' × ' + file.height, name, file.format.toUpperCase()].join(' · '),
   })
   return [
-    option(qhd, 'Original'),
+    option(qhd, qhd.method === 'diffusion-premium' ? 'Premium QHD' : 'Original'),
     option(fullHd, 'Full HD'),
     ...(uhd ? [option(uhd, '4K upscaled')] : []),
   ]

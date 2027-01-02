@@ -89,3 +89,18 @@ test('Desktop response verifies public-only fields, revision, references and all
     assert.throws(() => verifyDesktop(candidate))
   }
 })
+
+test('Premium QHD is explicit in v2, private evidence and downgrades are rejected', () => {
+  const row = fixture()
+  const edition = row.snapshot.editions[0]
+  const work = edition.works[0]
+  work.downloads.qhd.method = 'diffusion-premium'
+  assert.throws(() => verifyDesktop(row))
+  edition.version = 2
+  assert.deepEqual(verifyDesktop(row), row.snapshot)
+  work.proof = {}
+  assert.throws(() => verifyDesktop(row))
+  delete work.proof
+  work.downloads.qhd.method = 'original'
+  assert.throws(() => verifyDesktop(row))
+})

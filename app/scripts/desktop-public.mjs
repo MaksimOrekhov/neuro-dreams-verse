@@ -1,4 +1,5 @@
 // Public Studio transfer profile. Local Desktop Edition v1 remains more permissive.
+import { takeEvidence } from './premium-qhd.mjs'
 import sharp from 'sharp'
 import { createHash } from 'node:crypto'
 import { crc32, inflateSync } from 'node:zlib'
@@ -148,16 +149,16 @@ export async function jsonFile(root, name) {
 
 // Catch a swapped derivative even if its manifest digest was updated. This
 // is a coarse consistency check, not proof of a private image or AI model.
-async function verifyWorks(root, edition) {
-  const sample = async (file) =>
-    sharp(await publicFile(root, file))
-      .removeAlpha()
-      .resize(32, 18)
-      .raw()
-      .toBuffer()
-  for (const w of edition.works) {
+async function verifyWorks(root, edition, pixels = new Map()) {
+  const sample = async (file, expected) => {
+    const bytes = await publicFile(root, file)
+    if (expected && (bytes[25] !== 2 || digest(await sharp(bytes).raw().toBuffer()) !== expected))
+      reject('PREMIUM_PIXEL_MISMATCH', 'qhd')
+    return sharp(bytes).removeAlpha().resize(32, 18).raw().toBuffer()
+  }
+  for (const [i, w] of edition.works.entries()) {
     const { qhd, ...derived } = assets(w)
-    const reference = await sample(qhd)
+    const reference = await sample(qhd, pixels.get(i))
     for (const [role, file] of Object.entries(derived)) {
       const pixels = await sample(file)
       const error = pixels.reduce((sum, p, i) => sum + Math.abs(p - reference[i]), 0)
@@ -173,25 +174,26 @@ async function verifyWorks(root, edition) {
   }
 }
 
-export async function candidate(folder) {
+export async function candidate(folder, version = 1) {
   const body = await jsonFile(folder, 'edition.json')
   const input = JSON.parse(body)
-  if (input?.version !== 1) reject('UNSUPPORTED_VERSION', 'edition.version')
+  if (input?.version !== version) reject('UNSUPPORTED_VERSION', 'edition.version')
+  const pixels = version === 2 ? takeEvidence(input) : undefined
   try {
-    assertDesktopEdition(input)
+    assertDesktopEdition(input, version)
   } catch {
     reject(
       'INVALID_EDITION',
       'edition',
       null,
       false,
-      'Check Desktop v1 fields, members, orientation, roles and cleaned QHD references.',
+      'Check Desktop fields, members, orientation, roles and cleaned QHD references.',
     )
   }
   const entry = project(input)
   checkEntries([entry])
   const originals = new Map(files(input).map((f) => [f.sha256, f]))
-  await verifyWorks(folder, input)
+  await verifyWorks(folder, input, pixels)
   return {
     entry,
     fingerprint: digest(body),
