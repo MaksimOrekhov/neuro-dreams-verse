@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 1,
+  "revision": "1",
+  "editions": [
+    {
+      "orientation": "desktop",
+      "version": 1,
+      "release": {
+        "id": "desktop-b1dec2c6b0598685d49e",
+        "slug": "desktop-b1dec2c6b0598685d49e",
+        "title": "Four Seasons of Gold",
+        "cover": 181706713886318,
+        "members": [
+          181706713886318,
+          210404978072005,
+          105202049237957,
+          183239891475270
+        ],
+        "description": "Golden patches drift across mountain lakes beneath pink blossoms, green pines and scarlet leaves. In winter, moonlight traces a silver path across the water."
+      },
+      "works": [
+        {
+          "orientation": "desktop",
+          "id": 181706713886318,
+          "slug": "desktop-a542e4226e6ece40c169",
+          "title": "Petals on the Lake",
+          "alt": "Pink blossoms on a twisting tree reach over pale water dotted with fallen petals. A small island of pines rises against misty blue mountains.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.71,
+            "y": 0.46
+          },
+          "palette": [
+            "#d2d6c6",
+            "#4f748a",
+            "#91adae",
+            "#ad9391",
+            "#c9ad73"
+          ],
+          "thumb": {
+            "path": "media/237d5100c65b8d5b53b15a62e9bd6fc8dbfe465242dbaf54d1f73cdcc0b88e06.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 305122,
+            "format": "png",
+            "sha256": "237d5100c65b8d5b53b15a62e9bd6fc8dbfe465242dbaf54d1f73cdcc0b88e06",
+            "method": "lanczos3",
+            "sourceSha256": "a542e4226e6ece40c1693ddf138fc2e7d81855ecda13616ccf306d6b960106c0"
+          },
+          "preview": {
+            "path": "media/c297ed414a598c3cb8f1ec2b1333df5a2596fcc9aa4a0ee3df230a3f65f58b65.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1917553,
+            "format": "png",
+            "sha256": "c297ed414a598c3cb8f1ec2b1333df5a2596fcc9aa4a0ee3df230a3f65f58b65",
+            "method": "lanczos3",
+            "sourceSha256": "a542e4226e6ece40c1693ddf138fc2e7d81855ecda13616ccf306d6b960106c0"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/a542e4226e6ece40c1693ddf138fc2e7d81855ecda13616ccf306d6b960106c0.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4973114,
+              "format": "png",
+              "sha256": "a542e4226e6ece40c1693ddf138fc2e7d81855ecda13616ccf306d6b960106c0",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/70125fd26c92f9af3c7029d2abf49fa6d816418e7505ec5d942547f42b196ecc.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 3008214,
+              "format": "png",
+              "sha256": "70125fd26c92f9af3c7029d2abf49fa6d816418e7505ec5d942547f42b196ecc",
+              "method": "lanczos3",
+              "sourceSha256": "a542e4226e6ece40c1693ddf138fc2e7d81855ecda13616ccf306d6b960106c0"
+            }
+          }
+        },
+        {
+          "orientation": "desktop",
+          "id": 210404978072005,
+          "slug": "desktop-bf5cb9fa19c56d079736",
+          "title": "The High Falls",
+          "alt": "A narrow waterfall drops from a pine-covered cliff into a deep turquoise lake. Sunlight catches golden patches of water farther up the valley.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.7,
+            "y": 0.55
+          },
+          "palette": [
+            "#162a31",
+            "#2f4e53",
+            "#4c6b74",
+            "#5291a8",
+            "#8f764c"
+          ],
+          "thumb": {
+            "path": "media/6935c5715136d1fee2d53db233bb203dd16a0229d639454942de9dbd8b62c98c.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 291380,
+            "format": "png",
+            "sha256": "6935c5715136d1fee2d53db233bb203dd16a0229d639454942de9dbd8b62c98c",
+            "method": "lanczos3",
+            "sourceSha256": "bf5cb9fa19c56d07973631ec3a02755f9be1335bd29c0943d41d4531469646d5"
+          },
+          "preview": {
+            "path": "media/5da4061d70f383b820d13b7aef5598405b2d691584af7fcdaa66f8cf9de3f003.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1891335,
+            "format": "png",
+            "sha256": "5da4061d70f383b820d13b7aef5598405b2d691584af7fcdaa66f8cf9de3f003",
+            "method": "lanczos3",
+            "sourceSha256": "bf5cb9fa19c56d07973631ec3a02755f9be1335bd29c0943d41d4531469646d5"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/bf5cb9fa19c56d07973631ec3a02755f9be1335bd29c0943d41d4531469646d5.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4636498,
+              "format": "png",
+              "sha256": "bf5cb9fa19c56d07973631ec3a02755f9be1335bd29c0943d41d4531469646d5",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/97e2755580effc2aa612b1e5e890b8b7b6f11f2c09598ce7e2450c334ceac3d4.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2776707,
+              "format": "png",
+              "sha256": "97e2755580effc2aa612b1e5e890b8b7b6f11f2c09598ce7e2450c334ceac3d4",
+              "method": "lanczos3",
+              "sourceSha256": "bf5cb9fa19c56d07973631ec3a02755f9be1335bd29c0943d41d4531469646d5"
+            }
+          }
+        },
+        {
+          "orientation": "desktop",
+          "id": 105202049237957,
+          "slug": "desktop-5fae42c643c525886272",
+          "title": "Scarlet Bend",
+          "alt": "Red and orange trees line a curving lakeshore beneath distant snowcapped peaks. Rounded patches of gold stand out on the still blue water.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.69,
+            "y": 0.34
+          },
+          "palette": [
+            "#161515",
+            "#2d4a51",
+            "#516b71",
+            "#6d2b1c",
+            "#718b8a"
+          ],
+          "thumb": {
+            "path": "media/e2b803be8ca392181b7614d35b3844df6b9ab4e73a175d2240d60d6ec5b42c68.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 255350,
+            "format": "png",
+            "sha256": "e2b803be8ca392181b7614d35b3844df6b9ab4e73a175d2240d60d6ec5b42c68",
+            "method": "lanczos3",
+            "sourceSha256": "5fae42c643c52588627248f2580c05b5422396bcf7b1d40d8e6802cde9090fa8"
+          },
+          "preview": {
+            "path": "media/bca9a7c60adc0947442bce7b96038c3d445559395781a0dfe4ae00e27ac3fb8d.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1641872,
+            "format": "png",
+            "sha256": "bca9a7c60adc0947442bce7b96038c3d445559395781a0dfe4ae00e27ac3fb8d",
+            "method": "lanczos3",
+            "sourceSha256": "5fae42c643c52588627248f2580c05b5422396bcf7b1d40d8e6802cde9090fa8"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/5fae42c643c52588627248f2580c05b5422396bcf7b1d40d8e6802cde9090fa8.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4672995,
+              "format": "png",
+              "sha256": "5fae42c643c52588627248f2580c05b5422396bcf7b1d40d8e6802cde9090fa8",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/13cdee094eef22bb59068190c8fb4e93e283d89ae677d7a8f0c474459b5dee22.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2776321,
+              "format": "png",
+              "sha256": "13cdee094eef22bb59068190c8fb4e93e283d89ae677d7a8f0c474459b5dee22",
+              "method": "lanczos3",
+              "sourceSha256": "5fae42c643c52588627248f2580c05b5422396bcf7b1d40d8e6802cde9090fa8"
+            }
+          }
+        },
+        {
+          "orientation": "desktop",
+          "id": 183239891475270,
+          "slug": "desktop-a6a7dca3db462e0df346",
+          "title": "Moon Above the Snowline",
+          "alt": "A full moon shines above a snowy mountain reflected in a dark blue lake. Snow weighs down the branches of a pine on the right shore.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.67,
+            "y": 0.4
+          },
+          "palette": [
+            "#081930",
+            "#18496e",
+            "#33678d",
+            "#6d94b0",
+            "#8fb5cf"
+          ],
+          "thumb": {
+            "path": "media/35c161396b918d8b9dcc5e403e5968b581377bdde378ae6d5ca1a793a5930c80.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 230586,
+            "format": "png",
+            "sha256": "35c161396b918d8b9dcc5e403e5968b581377bdde378ae6d5ca1a793a5930c80",
+            "method": "lanczos3",
+            "sourceSha256": "a6a7dca3db462e0df346a8fb62925ade8e70537765c5442f45bf4a4994aaa557"
+          },
+          "preview": {
+            "path": "media/fd830ecc1112af8c11cb91e5afc8a5cf407697f64ae0c86561d95cb2b6de474a.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1445813,
+            "format": "png",
+            "sha256": "fd830ecc1112af8c11cb91e5afc8a5cf407697f64ae0c86561d95cb2b6de474a",
+            "method": "lanczos3",
+            "sourceSha256": "a6a7dca3db462e0df346a8fb62925ade8e70537765c5442f45bf4a4994aaa557"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/a6a7dca3db462e0df346a8fb62925ade8e70537765c5442f45bf4a4994aaa557.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4161270,
+              "format": "png",
+              "sha256": "a6a7dca3db462e0df346a8fb62925ade8e70537765c5442f45bf4a4994aaa557",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/5301d8c798e46a82a1cd4c0b0d8d63da8ca6f900f7d0488d4b725345251d38cf.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2512601,
+              "format": "png",
+              "sha256": "5301d8c798e46a82a1cd4c0b0d8d63da8ca6f900f7d0488d4b725345251d38cf",
+              "method": "lanczos3",
+              "sourceSha256": "a6a7dca3db462e0df346a8fb62925ade8e70537765c5442f45bf4a4994aaa557"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
