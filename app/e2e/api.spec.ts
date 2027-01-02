@@ -3,15 +3,22 @@ import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { buildCatalog } from '../src/catalog'
 import { live } from '../src/content/live'
-import { button, ready, requestGate, verifyOriginal } from './helpers'
+import { expandGallery, button, ready, requestGate, verifyOriginal } from './helpers'
 const base = 'http://127.0.0.1:4188/'
 const polarId = Math.max(...live.works.map((work) => work.id)) + 1
 const files = new Map<string, string>()
 function fixture(extra = false) {
   const catalog = structuredClone(live)
   if (extra) {
+    // Polar simulates a new API release. Inheriting Winter Watch's date
+    // would move the snapshot sentinel off the first page as the catalog grows.
+    const publishedAt = catalog.works
+      .map((w) => w.publishedAt)
+      .sort()
+      .at(-1)!
     const work = {
       ...structuredClone(catalog.works.find((w) => w.id === 10001)!),
+      publishedAt,
       id: polarId,
       slug: 'polar-light',
       title: 'Polar Light',
@@ -19,6 +26,7 @@ function fixture(extra = false) {
     catalog.works.push(work)
     catalog.releases.push({
       ...catalog.releases.find((r) => r.slug === 'winter-watch')!,
+      publishedAt,
       id: 'Polar_X',
       number: Math.max(...catalog.releases.map((release) => release.number)) + 1,
       slug: 'polar',
@@ -267,6 +275,7 @@ test('two tabs retain API-only folder, bookmark and downloads without an offline
   await expect(page.locator('.editor')).toHaveCount(0)
   await page.goto(base + '#/favorites')
   await folder(page, 'Polar')
+  await expandGallery(other)
   await button(other, 'Save Moonveil').click()
   await other.goto(base + '#/favorites')
   await folder(other, 'Offline')
@@ -444,6 +453,7 @@ test('fallback edits keep unavailable members through reload, Retry and Undo', a
   await expect(note(page)).toBeVisible()
   await expect(page.locator('.empty')).toContainText('temporarily unavailable')
   await page.goto(base + '#/wallpapers')
+  await expandGallery(page)
   await button(page, 'Save Moonveil').click()
   await page.goto(base + '#/favorites')
   for (const name of ['Select', 'Select all', 'Add to folder']) await button(page, name).click()
@@ -528,7 +538,7 @@ async function seed(page: Page, extra = true) {
     }
   })
   await page.goto(base + '#/wallpapers')
-  await expect(button(page, 'Save Moonveil')).toBeVisible()
+  await expect(page.locator('.grid [data-save]').first()).toBeVisible()
   await expect
     .poll(() => page.evaluate(() => performance.getEntriesByName('snapshot-committed').length), {
       message: 'The application must commit its first snapshot to IndexedDB',
@@ -657,6 +667,7 @@ for (const kind of [
 for (const path of ['home', 'collections', 'favorites', 'wallpapers']) {
   test('NDV31 GET outage despite healthy HEAD on ' + path, async ({ page }) => {
     const state = await seed(page, false)
+    await expandGallery(page)
     await button(page, 'Save Moonveil').click()
     await page.goto(base + '#/' + path)
     state.offline = true
@@ -677,6 +688,7 @@ test('NDV31 single failed first thumbnail keeps cached gallery', async ({ page }
   state.offline = true
   await page.route('**/media/v1/0-thumb-*', (r) => r.fulfill({ status: 503 }))
   await page.reload()
+  await expandGallery(page)
   await button(page, 'Save Moonveil').scrollIntoViewIfNeeded()
   await expect(button(page, 'Retry Moonveil')).toBeVisible()
   await expect(preview(page, 'Polar Light')).toBeEnabled()
@@ -790,6 +802,7 @@ test('NDV31 corrupted cache, offline folder and history Undo survive two tabs an
   await Promise.all([page.reload(), other.reload()])
   await expect(note(page)).toBeVisible()
   await expect(note(other)).toBeVisible()
+  await expandGallery(other)
   await button(other, 'Save Moonveil').click()
   await preview(other, 'Moonveil').click()
   await button(other, 'Back from preview').click()
@@ -835,6 +848,7 @@ test('NDV31 recovered preview keeps ratio through focus, 304 and identical media
   page,
 }) => {
   const state = await seed(page, false)
+  await expandGallery(page)
   await preview(page, 'Holly Archer').click()
   const action = page.locator('[data-act=jpg]')
   await ratio(page, 16)
@@ -889,6 +903,7 @@ test('NDV31 repeated global Retry repairs Moonveil after a failed retry @critica
     state.offline ? r.fulfill({ status: 503 }) : r.fallback(),
   )
   await page.reload()
+  await expandGallery(page)
   await button(page, 'Save Moonveil').scrollIntoViewIfNeeded()
   await expect(page.locator('.picture.failed')).toHaveCount(1)
   await failedRetry(page)
@@ -904,6 +919,7 @@ test('NDV31 repeated global Retry repairs Moonveil after a failed retry @critica
 async function outage(page: Page, ids: number[], path = 'wallpapers') {
   const state = await seed(page, false)
   if (path === 'favorites') {
+    await expandGallery(page)
     for (const name of ['Moonveil', 'Crimson Rose']) await button(page, 'Save ' + name).click()
   }
   await page.goto(base + '#/' + path)
@@ -919,9 +935,11 @@ async function outage(page: Page, ids: number[], path = 'wallpapers') {
   await page.reload()
   await expect(note(page)).toBeVisible()
   // New publications can put a failed thumbnail beyond the lazy-loading range.
-  if (path === 'wallpapers')
+  if (path === 'wallpapers') {
+    await expandGallery(page)
     for (const id of ids)
       await page.locator('article[data-work="' + id + '"]').scrollIntoViewIfNeeded()
+  }
   // Home defers the release grid until a user scrolls past the deck.
   if (path === 'home') await page.locator('.further .grid').first().scrollIntoViewIfNeeded()
   // Older releases may be beyond the native lazy-loading threshold.
@@ -1067,6 +1085,7 @@ test('NDV31 repeated global Retry uses only the new versioned URL on revision ch
     r.fulfill({ path: files.get(old)!, contentType: 'image/webp' }),
   )
   await retry(page)
+  await expandGallery(page)
   await expect(recoveredImage(page, 0)).toBeVisible()
   await expect(preview(page, 'Moonveil')).toBeEnabled()
   await expect(page.locator('img[src*="/0-thumb-"]')).toHaveAttribute('src', thumb.url)

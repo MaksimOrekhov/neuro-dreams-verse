@@ -66,3 +66,28 @@ export async function verifyOriginal(
   await action.click()
   expect((await saved).equals(await readFile(path))).toBe(true)
 }
+
+// Exercise the actual pager. Wait for a new card after each click so a
+// stalled pager fails at the offending batch instead of spinning.
+export async function expandGallery(page: Page) {
+  const cards = page.locator('.grid article[data-work]')
+  await expect(cards.first()).toBeAttached()
+  const more = button(page, 'Show more')
+  while (await more.isVisible()) {
+    const count = await cards.count()
+    await more.click()
+    await expect(cards.nth(count)).toBeAttached()
+  }
+}
+
+export async function checkGallery(page: Page, works: readonly { id: number }[]) {
+  const cards = page.locator('.grid article[data-work]')
+  await expect(cards).toHaveCount(Math.min(48, works.length))
+  if (works.length > 48) await expect(button(page, 'Show more')).toBeVisible()
+  if (works.length) await expandGallery(page)
+  await expect(cards.locator('.target')).toHaveCount(works.length)
+  const ids = await cards.evaluateAll((nodes) =>
+    nodes.map((n) => Number(n.getAttribute('data-work'))),
+  )
+  expect(ids.sort((a, b) => a - b)).toEqual(works.map((w) => w.id).sort((a, b) => a - b))
+}

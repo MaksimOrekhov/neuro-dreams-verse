@@ -123,7 +123,7 @@ test('both unavailable preserve independent recovery actions', async ({ page }) 
 
 test('catalog does not count a corrupt original', async ({ page }) => {
   await page.route(original, (route) => route.fulfill({ body: 'broken' }))
-  await page.goto('./#/wallpapers')
+  await page.goto('./#/wallpapers?sort=oldest')
   await page.locator('article[data-work="0"] .file').click()
   await expect(page.getByText(/Original unavailable/)).toBeVisible()
   expect(await log(page)).toEqual([])
@@ -222,7 +222,7 @@ test('prepared files expire on ratio, zoom, drag, reset, navigation and close', 
     await action()
     await expect(now(page)).toHaveCount(0)
   }
-  await page.goto('./#/wallpapers')
+  await page.goto('./#/wallpapers?sort=oldest')
   await page.locator('#preview-0').click()
   await share(page).click()
   await now(page).click()

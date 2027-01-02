@@ -357,7 +357,7 @@ await stack(async ({ query }) => {
       const p = await (
         await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
       ).newPage()
-      await p.goto(origin + '/#/wallpapers')
+      await p.goto(origin + '/#/wallpapers?sort=oldest')
       await status(p, 'Guest')
       return p
     }
