@@ -49,3 +49,24 @@ await writeFile(
   "origin/index.html",
   html.replace("<head>", '<head><base href="/">').replace("</head>", meta.join("\n") + "\n</head>"),
 );
+
+// Vite already validates the transfer. Recheck the emitted public projection
+// and copy only referenced objects, never the Studio workspace or previews.
+if (process.env.VITE_CATALOG_MODE === "static") {
+  const { existsSync } = await import("node:fs");
+  if (existsSync("desktop/catalog.json")) {
+    const { repository, files, publicFile } = await import("./scripts/desktop-public.mjs");
+    const { snapshot } = await repository("desktop");
+    const expected = JSON.stringify(snapshot);
+    if ((await readFile("dist/desktop/catalog.json", "utf8")) !== expected)
+      throw Error("Unexpected Desktop projection");
+    await mkdir("origin/desktop/media", { recursive: true });
+    await writeFile("origin/desktop/catalog.json", expected);
+    const copied = new Set();
+    for (const file of snapshot.editions.flatMap(files)) {
+      if (copied.has(file.path)) continue;
+      await writeFile("origin/desktop/" + file.path, await publicFile("dist/desktop", file));
+      copied.add(file.path);
+    }
+  }
+}

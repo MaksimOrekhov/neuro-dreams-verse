@@ -94,17 +94,27 @@ for (const engine of ["chromium", "firefox", "webkit"]) {
             await page.reload();
             await heading.waitFor();
           }
-          log("Empty Desktop");
+          const populated = process.env.EXPECT_DESKTOP_MEDIA === "true";
+          log(populated ? "Published Desktop" : "Empty Desktop");
+          const checkDesktop = async () => {
+            if (populated) {
+              const image = page.locator(".desktop-page .tile img").first();
+              await image.scrollIntoViewIfNeeded();
+              await image.evaluate((img) => img.decode());
+              assert.match(await image.getAttribute("src"), /desktop\/media\/[a-f0-9]{64}\.png$/);
+            } else {
+              await page.getByText("The first desktop release will appear here.").waitFor();
+              assert.equal(await page.locator(".desktop-page .tile, .scene img, .desktop-page [download]").count(), 0);
+            }
+          };
           await page.goto(base + "desktop");
-          const empty = page.getByText("The first desktop release will appear here.");
-          await empty.waitFor();
+          await checkDesktop();
           await page.reload();
-          await empty.waitFor();
-          assert.equal(await page.locator(".desktop-page .tile, .scene img, .desktop-page [download]").count(), 0);
-          await page.goto(base + "desktop?view=neon-passage");
+          await checkDesktop();
+          await page.goto(base + "desktop?view=ndv-missing-artwork");
           await page.getByRole("heading", { name: "Artwork unavailable" }).waitFor();
           await page.getByRole("button", { name: "Back to Desktop" }).click();
-          await empty.waitFor();
+          await checkDesktop();
           if (engine === "chromium") {
             await page
               .context()

@@ -148,6 +148,15 @@ export async function verify(opts, plan, secret) {
   await assert.rejects(request("/", { name: "unknown.invalid" }));
   await assert.rejects(client({ ...opts, ca: [] })("/"));
   console.log("Trusted names and negative trust control passed");
+  const catalog = "desktop/catalog.json";
+  const manifest = await request("/" + catalog);
+  assert.equal(manifest.status, plan.required.includes(catalog) ? 200 : 404);
+  for (const name of plan.required.filter((p) => p.startsWith("desktop/media/"))) {
+    const png = await request("/" + name);
+    assert.equal(png.status, 200);
+    assert.equal(png.headers["content-type"], "image/png");
+    assert.equal(png.digest, name.slice("desktop/media/".length, -4));
+  }
   for (const bad of [
     "api/v1/catalog",
     "api/v1/works/example",
@@ -179,7 +188,9 @@ export async function verify(opts, plan, secret) {
     "assets/a.js.map",
     "assets/ndv-neon-passage.webp",
     "assets/original-12345678.webp",
-    "desktop/catalog.json",
+    "desktop/proof.json",
+    "desktop/media/original.png",
+    "desktop/media/" + "a".repeat(64) + ".webp",
     "api/v1/desktop",
     "src/moonlight/desktop/previews.json",
     "missing",

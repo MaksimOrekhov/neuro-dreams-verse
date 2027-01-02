@@ -123,3 +123,54 @@ class Tests(unittest.TestCase):
         run(B, "fast", B)
         self.assertEqual(p.target(self.root, "current"), B)
         self.assertEqual(p.target(self.root, "previous"), A)
+
+
+class DesktopPublication(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        digest = hashlib.sha256(b"png").hexdigest()
+        self.file = dict(path=f"media/{digest}.png", bytes=3, sha256=digest)
+        self.work = dict(thumb=self.file, preview=self.file,
+                         downloads=dict(qhd=self.file, fullHd=self.file))
+        self.edition = dict(version=1, orientation="desktop", works=[self.work])
+        self.catalog = self.root / "desktop/catalog.json"
+        self.png = self.catalog.parent / self.file["path"]
+
+    def write(self):
+        self.png.parent.mkdir(parents=True, exist_ok=True)
+        self.png.write_bytes(b"png")
+        self.catalog.write_text(json.dumps(dict(schemaVersion=1, editions=[self.edition])))
+
+    def test_optional_and_shared_media(self):
+        self.assertEqual(p.desktop_files(self.root), {})
+        self.write()
+        self.assertEqual(set(p.desktop_files(self.root)), {self.catalog, self.png})
+        self.catalog.write_text('{"schemaVersion":1,"editions":[]}')
+        with self.assertRaisesRegex(ValueError, "unlisted"):
+            p.desktop_files(self.root)
+        self.png.unlink()
+        self.assertEqual(set(p.desktop_files(self.root)), {self.catalog})
+
+    def test_missing_and_tampered(self):
+        self.write()
+        self.png.write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "digest"):
+            p.desktop_files(self.root)
+        self.png.unlink()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            p.desktop_files(self.root)
+
+    def test_premium_publication_only(self):
+        self.edition["version"] = 2
+        self.write()
+        with self.assertRaisesRegex(ValueError, "unpublished"):
+            p.desktop_files(self.root)
+        self.edition["publication"] = "desktop.premiumQhd.publish.v1"
+        self.write()
+        self.assertEqual(len(p.desktop_files(self.root)), 2)
+        self.work["proof"] = {}
+        self.write()
+        with self.assertRaisesRegex(ValueError, "private"):
+            p.desktop_files(self.root)

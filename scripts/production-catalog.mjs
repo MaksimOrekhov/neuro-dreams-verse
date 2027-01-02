@@ -1,9 +1,29 @@
+import { existsSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { validateEditorial } from "../app/src/content/editorial.ts";
 import { validateManifest } from "../app/src/content/schema.ts";
 import { publicCatalog } from "../app/src/content/publicCatalog.ts";
 import { wallpaperPath, collectionPath } from "../app/src/publicLinks.ts";
 import { retiredRelease, retiredWork } from "./production-exclusions.mjs";
+
+// Only content-addressed PNGs referenced by the checked-in Desktop snapshot
+// can extend the tar allowlist. The build revalidates the image bytes separately.
+export function desktopInventory(snapshot) {
+  assert.equal(snapshot.schemaVersion, 1);
+  const paths = new Set(["desktop/catalog.json"]);
+  for (const edition of snapshot.editions) {
+    for (const work of edition.works) {
+      for (const file of [work.thumb, work.preview, ...Object.values(work.downloads)]) {
+        assert.match(file.sha256, /^[0-9a-f]{64}$/);
+        assert.equal(file.path, "media/" + file.sha256 + ".png");
+        paths.add("desktop/" + file.path);
+      }
+    }
+  }
+  return [...paths];
+}
+
+const desktop = new URL("../app/desktop/catalog.json", import.meta.url);
 
 // Check the projection against the publication ledger, independently of the
 // sample manifest. A shared work belongs to its first edition exactly once.
@@ -44,6 +64,7 @@ export function planGallery(history) {
   const pages = [...collections, ...wallpapers];
   const paths = ["", ...pages.map((p) => p.path)];
   const required = [
+    ...(existsSync(desktop) ? desktopInventory(JSON.parse(readFileSync(desktop, "utf8"))) : []),
     "revision.json",
     "robots.txt",
     "sitemap.xml",

@@ -50,7 +50,7 @@ https://ndverse.net {
 	@body header_regexp Content-Length ^0*[1-9][0-9]*$
 	# Keep generated collection and wallpaper documents on their own HTML.
 	@spa path_regexp gallery ^/((home|gallery|desktop|collections|wallpapers|saved|favorites)|(work|preview|avatar)/[a-z0-9-]+)/?$
-	@public path_regexp static ^/((index[.]html|revision[.]json|robots[.]txt|sitemap[.]xml|devices[.]json|brand/(apple-touch-icon|compact|favicon|horizontal|monochrome|primary|small|inverse|symbol)[.]svg|brand/(apple-touch-icon|app|app-large)[.]png|notices[.]txt|moonlit-valley[.]webp|assets/licenses[.]md)|((collections|wallpapers)/[a-z0-9-]+(/(index[.]html)?)?)|assets/[A-Za-z0-9_.-]+[.](css|js|woff2)|assets/ndv-[a-z0-9-]+-[A-Za-z0-9_-]{8}[.]webp|social/[a-z0-9-]+[.]jpg|releases/[a-z0-9-]+/[a-z0-9-]+[.]webp)?$
+	@public path_regexp static ^/((index[.]html|revision[.]json|robots[.]txt|sitemap[.]xml|devices[.]json|desktop/(catalog[.]json|media/[a-f0-9]{64}[.]png)|brand/(apple-touch-icon|compact|favicon|horizontal|monochrome|primary|small|inverse|symbol)[.]svg|brand/(apple-touch-icon|app|app-large)[.]png|notices[.]txt|moonlit-valley[.]webp|assets/licenses[.]md)|((collections|wallpapers)/[a-z0-9-]+(/(index[.]html)?)?)|assets/[A-Za-z0-9_.-]+[.](css|js|woff2)|assets/ndv-[a-z0-9-]+-[A-Za-z0-9_-]{8}[.]webp|social/[a-z0-9-]+[.]jpg|releases/[a-z0-9-]+/[a-z0-9-]+[.]webp)?$
 	route {
 		respond @write 405
 		respond @body 413

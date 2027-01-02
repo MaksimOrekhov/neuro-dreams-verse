@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planGallery, projection } from "./production-catalog.mjs";
+import { desktopInventory, planGallery, projection } from "./production-catalog.mjs";
 import { manifest as demos } from "../app/src/content/manifest.ts";
 
 import { fixture, renameEdition } from "./production-catalog-fixture.mjs";
@@ -107,4 +107,18 @@ test("retired editions are absent, empty and malformed sources fail closed", () 
   invalidId[0].release.cover = -1;
   invalidId[0].release.members = [-1];
   assert.throws(() => planGallery(invalidId));
+});
+
+test("Desktop inventory allows only referenced content-addressed PNGs", () => {
+  const sha256 = "a".repeat(64);
+  const file = { sha256, path: "media/" + sha256 + ".png" };
+  const work = { thumb: file, preview: file, downloads: { fullHd: file, qhd: file } };
+  const snapshot = { schemaVersion: 1, editions: [] };
+  assert.deepEqual(desktopInventory(snapshot), ["desktop/catalog.json"]);
+  snapshot.editions.push({ works: [work] });
+  assert.deepEqual(desktopInventory(snapshot), ["desktop/catalog.json", "desktop/" + file.path]);
+  work.thumb = { ...file, path: "../original.png" };
+  assert.throws(() => desktopInventory(snapshot));
+  work.thumb = { ...file, sha256: "b".repeat(64) };
+  assert.throws(() => desktopInventory(snapshot));
 });
