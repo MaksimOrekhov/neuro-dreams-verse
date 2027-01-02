@@ -70,6 +70,8 @@ export async function verifyOriginal(
 // Exercise the actual pager. Wait for a new card after each click so a
 // stalled pager fails at the offending batch instead of spinning.
 export async function expandGallery(page: Page) {
+  // A hash navigation can leave Home grids attached while the Gallery chunk loads.
+  await expect(page.getByRole('heading', { level: 1, name: 'Gallery', exact: true })).toBeVisible()
   const cards = page.locator('.grid article[data-work]')
   await expect(cards.first()).toBeAttached()
   const more = button(page, 'Show more')
