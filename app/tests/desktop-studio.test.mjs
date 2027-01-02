@@ -14,6 +14,7 @@ import { handle } from '../scripts/studio.mjs'
 import { git } from '../scripts/identity.mjs'
 import { cleanPng, digest, files, repository, serialize } from '../scripts/desktop-public.mjs'
 import { gateDesktop, ledger } from '../scripts/studio-desktop.mjs'
+import { classify, verifyRelease } from '../scripts/fast-classify.mjs'
 import { verifyLive } from '../scripts/readback.mjs'
 
 const q = { version: 1, orientation: 'desktop', desktopVersion: 1 }
@@ -58,6 +59,60 @@ test('Public PNG rejects ancillary metadata, trailing payloads and corrupt check
   ])
     assert.throws(() => cleanPng(bad, file), error('UNSAFE_PNG'))
 })
+
+const pushEvent = (before, sha) => ({
+  name: 'push',
+  sha,
+  main: () => sha,
+  event: { before, after: sha, ref: 'refs/heads/main' },
+})
+
+async function checkFastDesktop(root, base, head) {
+  const tree = git(root, 'rev-parse', head + '^{tree}')
+  const merge = git(
+    root,
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.invalid',
+    'commit-tree',
+    tree,
+    '-p',
+    base,
+    '-p',
+    head,
+    '-m',
+    'test merge',
+  )
+  const repo = { full_name: 'owner/site' }
+  const pr = {
+    base: { ref: 'main', sha: base, repo },
+    head: { ref: 'release/test', sha: head, repo },
+    merge_commit_sha: merge,
+  }
+  const context = {
+    name: 'pull_request',
+    sha: merge,
+    main: () => base,
+    event: { pull_request: pr, action: 'synchronize', after: head },
+  }
+  git(root, 'update-ref', 'HEAD', merge, head)
+  try {
+    for (const event of [context, pushEvent(base, merge)])
+      assert.deepEqual(await verifyRelease(root, event), {
+        mode: 'fast',
+        reason: 'verified-release',
+      })
+    assert.equal((await classify(root, { ...context, main: () => head })).reason, 'stale-main')
+    pr.head.repo = { full_name: 'fork/site' }
+    assert.equal((await classify(root, context)).mode, 'full')
+    pr.head.repo = repo
+    pr.merge_commit_sha = base
+    assert.equal((await classify(root, context)).mode, 'full')
+  } finally {
+    git(root, 'update-ref', 'HEAD', head, merge)
+  }
+}
 
 async function setup(t) {
   const temp = await mkdtemp(join(tmpdir(), 'ndv-057-'))
@@ -143,6 +198,7 @@ test('Studio checks the exact package at activation, resumes safely and preserve
   const tip = commit('activate')
   const paths = valid.paths.map((p) => 'app/' + p)
   await gateDesktop(root, valid.base, tip, paths)
+  await checkFastDesktop(root, valid.base, tip)
   await assert.rejects(
     gateDesktop(root, valid.base, tip, [...paths, 'app/private']),
     error('INVALID_CATALOG'),
@@ -156,6 +212,7 @@ test('Studio checks the exact package at activation, resumes safely and preserve
   for (const f of files(entry)) await rm(join(dir, f.path), { force: true })
   const withdrawn = commit('withdraw')
   await gateDesktop(root, tip, withdrawn, paths)
+  assert.equal((await verifyRelease(root, pushEvent(tip, withdrawn))).mode, 'full')
   assert.equal((await run('prepare')).error.code, 'IDENTITY_CONFLICT')
   const altered = structuredClone(entry)
   altered.release.title = 'Someone else'
@@ -379,6 +436,7 @@ test('NDV-061B binds publication to a new approval, exact assets and HEAD', asyn
   delete process.env[live]
   const paths = valid.paths.map((path) => 'app/' + path)
   await gateDesktop(root, valid.base, tip, paths)
+  await checkFastDesktop(root, valid.base, tip)
   const dir = join(root, 'desktop')
   const { snapshot } = await repository(dir)
   assert.equal(digest(serialize(snapshot)), valid.catalogSha256)
@@ -392,6 +450,7 @@ test('NDV-061B binds publication to a new approval, exact assets and HEAD', asyn
   for (const f of files(entry)) await rm(join(dir, f.path), { force: true })
   const withdrawn = commit('withdraw')
   await gateDesktop(root, tip, withdrawn, paths)
+  assert.equal((await verifyRelease(root, pushEvent(tip, withdrawn))).mode, 'full')
   process.env[live] = '1'
   assert.equal((await run('prepare', p)).error.code, 'IDENTITY_CONFLICT')
 })
