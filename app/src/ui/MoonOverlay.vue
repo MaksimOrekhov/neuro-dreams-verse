@@ -9,6 +9,7 @@ import {
   DialogClose,
   DialogTrigger,
 } from 'reka-ui'
+import Brand from '../moonlight/Brand.vue'
 import { X } from '@lucide/vue'
 defineProps<{
   title: string
@@ -26,9 +27,7 @@ const open = defineModel<boolean>({ default: false })
       <DialogOverlay class="veil" />
       <DialogContent class="panel" :class="{ sheet, branded, split }">
         <DialogTitle class="title"
-          ><img v-if="branded" src="/logo.svg" width="36" height="36" alt="" />{{
-            title
-          }}</DialogTitle
+          ><Brand v-if="branded" variant="symbol" decorative />{{ title }}</DialogTitle
         >
         <DialogDescription class="description">{{ description }}</DialogDescription>
         <slot />
@@ -140,8 +139,8 @@ const open = defineModel<boolean>({ default: false })
   gap: 12px;
   margin-right: 40px;
 }
-.branded img {
-  filter: drop-shadow(0 2px 10px #be95ff44);
+.branded .undertow {
+  width: 36px;
 }
 .branded[data-state='closed'] {
   animation: fade var(--fast) ease-in;
@@ -162,9 +161,8 @@ const open = defineModel<boolean>({ default: false })
     margin-bottom: 8px;
     min-height: 36px;
   }
-  .branded img {
+  .branded .undertow {
     width: 28px;
-    height: 28px;
   }
   .branded .description {
     font-size: 14px;

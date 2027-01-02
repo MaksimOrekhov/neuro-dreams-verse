@@ -14,7 +14,7 @@ async function reviewBundle() {
     root: resolve('../app'),
     configFile: false,
     base: './',
-    publicDir: false,
+    publicDir: 'public',
     envFile: false,
     logLevel: 'silent',
     plugins: [
@@ -35,6 +35,7 @@ createApp(Review,JSON.parse(document.querySelector('#data').textContent)).mount(
     ],
     build: {
       write: false,
+      copyPublicDir: false,
       rollupOptions: {
         input: entry,
         output: { entryFileNames: 'review.js', assetFileNames: 'review-[hash][extname]' },
@@ -55,7 +56,8 @@ export async function preview(report, objects) {
       throw Error('Preview mismatch')
     assets.set(file.url.slice(2), bytes)
   }
-  assets.set('logo.svg', await readFile('../app/public/logo.svg'))
+  assets.set('brand/compact.svg', await readFile('../app/public/brand/compact.svg'))
+  assets.set('brand/favicon.svg', await readFile('../app/public/brand/favicon.svg'))
   const { entry, frames } = report
   const files = new Map(report.assets.map((f) => [f.sha256, f.bytes]))
   // No credentials, operation ID, approval or private producer mappings in the browser.
@@ -68,7 +70,7 @@ export async function preview(report, objects) {
   assets.set(
     'index.html',
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Private review · NeuroDreamsVerse</title>
-<link rel="icon" href="./logo.svg"><link rel="stylesheet" href="./review.css"></head>
+<link rel="icon" href="./brand/favicon.svg"><link rel="stylesheet" href="./review.css"></head>
 <body><div id="app"></div><script type="application/json" id="data">${data}</script><script type="module" src="./review.js"></script></body></html>`,
   )
   return serve(assets, entry.release.slug)

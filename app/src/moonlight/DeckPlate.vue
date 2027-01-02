@@ -47,11 +47,7 @@ defineProps<{ work: Work; active: boolean; far?: boolean; veil?: number }>()
         d="M102 472Q128 472 140 464M218 472Q192 472 180 464M160 443V438M149 446l-3-5M171 446l3-5"
       />
       <circle cx="160" cy="461" r="13" />
-      <path
-        fill="currentColor"
-        stroke="none"
-        d="M160 453A9 9 0 1 0 169 463C163 469 153 461 160 453ZM164 452Q165 457 169 457Q165 458 164 462Q163 458 159 457Q163 457 164 452"
-      />
+      <image :href="'./brand/small.svg'" x="150" y="451" width="20" height="20" />
     </svg>
   </span>
 </template>

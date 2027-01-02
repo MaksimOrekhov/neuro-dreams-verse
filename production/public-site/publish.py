@@ -25,7 +25,7 @@ BASE = {"quality", "backend"}
 FULL = BASE | {"deployment", "local-stack", "acceptance", "production", "edge"}
 SHA = re.compile("[0-9a-f]{40}")
 PATH = re.compile(
-    r"(?:index\.html|revision\.json|robots\.txt|sitemap\.xml|logo\.svg|seal\.svg|"
+    r"(?:index\.html|revision\.json|robots\.txt|sitemap\.xml|"
     r"notices\.txt|devices\.json|moonlit-valley\.webp|brand/[a-z-]+\.(?:svg|png)|"
     r"(?:collections|wallpapers)/[a-z0-9-]+/index\.html|assets/licenses\.md|"
     r"assets/[\w.-]+-[\w-]{8}\.(?:js|css|woff2)|assets/ndv-[a-z0-9-]+-[\w-]{8}\.webp|"

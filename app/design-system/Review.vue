@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Brand from '../src/moonlight/Brand.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useEventListener, usePreferredReducedMotion } from '@vueuse/core'
 import {
@@ -179,7 +180,7 @@ function applyTheme() {
   <ToastProvider :duration="3200">
     <div class="wrap">
       <header>
-        <a href="../" class="brand"><img src="/logo.svg" alt="" />NeuroDreams<span>Verse</span></a>
+        <a href="../" class="brand"><Brand variant="horizontal" :width="190" /></a>
         <a href="../" class="back"><ArrowLeft :size="16" /> Gallery</a>
       </header>
       <div class="cover" role="region" aria-labelledby="kit-title">

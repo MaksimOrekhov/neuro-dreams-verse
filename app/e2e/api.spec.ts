@@ -143,7 +143,7 @@ test('mixed downloads survive withdrawal, filtering, clear, Undo and republicati
   page,
 }) => {
   const state = await mock(page, true)
-  await page.goto(base + 'logo.svg')
+  await page.goto(base + 'brand/favicon.svg')
   const history = [polarId, 0, polarId].map((id, i) => ({
     id,
     format: 'JPG',

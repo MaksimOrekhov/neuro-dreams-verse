@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Brand from '../moonlight/Brand.vue'
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import {
   ImageOff,
@@ -88,11 +89,7 @@ onBeforeUnmount(() => {
 <template>
   <main :style="{ minHeight }">
     <header>
-      <div class="brand">
-        <img :src="'./logo.svg'" alt="" width="34" height="34" /><strong
-          >NeuroDreams<span>Verse</span></strong
-        >
-      </div>
+      <Brand variant="compact" />
       <span class="private"><LockKeyhole :size="14" /> Private review</span>
     </header>
     <section class="hero">

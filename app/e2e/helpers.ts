@@ -11,7 +11,7 @@ export function requestGate() {
 }
 export const seed = async (page: Page, data: Record<string, unknown>) => {
   // Seed once, so reload and the other page use the actual persisted state.
-  await page.goto('./logo.svg')
+  await page.goto('./brand/favicon.svg')
   await page.evaluate((values) => {
     for (const [key, value] of Object.entries(values))
       localStorage.setItem('ndv.' + key, JSON.stringify(value))
