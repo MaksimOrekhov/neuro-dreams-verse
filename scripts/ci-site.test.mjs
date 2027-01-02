@@ -104,11 +104,15 @@ test("one build per route, independent consumers, fail closed before Pages", asy
   const backend = await read("workflows/backend.yml");
   for (const workflow of [q, backend]) {
     assert.match(workflow, /group: .*github.event.pull_request.number/);
-    assert.match(
-      workflow,
-      /cancel-in-progress: \$\{\{ github.event_name == 'pull_request' \}\}/,
-    );
   }
+  assert.match(
+    backend,
+    /cancel-in-progress: .*pull_request.*push.*github.run_attempt == 1/,
+  );
+  assert.match(
+    q,
+    /cancel-in-progress: \$\{\{ github.event_name == 'pull_request' \}\}/,
+  );
   const [route, suites, verify, deploy, readback] = q.split(
     /\n  (?:static|verify|deploy|readback):\n/,
   );

@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { repo, workflows } from "./deploy-gate.mjs";
 import { standalone } from "./fast-policy.mjs";
 
 const sha = (s) => typeof s === "string" && /^(?!0{40})[a-f0-9]{40}$/.test(s);
@@ -48,6 +49,8 @@ function category(path) {
   // are intentionally excluded. New root directories default to Full.
   if (/^app\/(src\/(moonlight|ui|components|pages|composables)\/.*\.(vue|ts|css)|src\/(router\.ts|theme\.css)|e2e\/.*\.ts)$/.test(path))
     return "ui";
+  if (["app/scripts/desktop-journey.mjs", "app/scripts/readback.mjs", "app/scripts/fast-verify.mjs"].includes(path))
+    return "ui";
   if (/^app\/desktop\/(catalog\.json|media\/[a-f0-9]{64}\.png)$/.test(path)) return "contract";
   if (/^docs\/.*\.md$/.test(path)) return "docs";
   if (/^server\/(drizzle\/|src\/db\/|scripts\/(backup|migration|continuity)\/)/.test(path))
@@ -67,6 +70,31 @@ export function classifyPaths(paths) {
   return "gallery";
 }
 
+// A preceding push can still be running or superseded. Only reuse a complete
+// same-repository push result. Missing evidence costs a Full run, never a pass.
+export function greenBase(base, response) {
+  const runs = response?.workflow_runs;
+  if (!sha(base) || !Array.isArray(runs) || response.total_count !== runs.length) return false;
+  return workflows.every(file => {
+    const matches = runs.filter(r => r.path === ".github/workflows/"+file+".yml");
+    if (matches.length !== 1) return false;
+    const [r] = matches;
+    return r.head_sha === base && r.head_branch === "main" && r.event === "push" &&
+      r.head_repository?.full_name === repo && r.status === "completed" && r.conclusion === "success";
+  });
+}
+
+function verifiedBase(base) {
+  try {
+    const endpoint = "repos/"+repo+"/actions/runs?event=push&branch=main&per_page=100&head_sha="+base;
+    return greenBase(base, JSON.parse(execFileSync("gh", ["api", endpoint], {
+      encoding: "utf8", timeout: 15000, maxBuffer: 8 * 1024 ** 2,
+    })));
+  } catch {
+    return false;
+  }
+}
+
 export function plan(context, read = changes) {
   const {name, mode, reason, event, tip, vps} = context;
   if (name === "schedule" || name === "workflow_dispatch")
@@ -76,8 +104,16 @@ export function plan(context, read = changes) {
   const {raw, paths} = read(context);
   const direct = name === "push" && standalone(event, tip, () => raw);
   const areas = [...new Set(paths.map(category))].sort().join(",") || "empty";
-  if (name === "push" && vps)
+  if (name === "push" && vps) {
+    // All five standalone wrappers make the same deterministic ownership
+    // decision. Only backend queries Actions and owns any necessary fallback.
+    if (classifyPaths(paths) === "gallery") {
+      if (mode === "full" && reason === "non-content" && context.prove?.(event.before))
+        return {scope: "gallery", reason: areas, direct: false};
+      return {scope: "full", reason: "unproven-base", direct: false};
+    }
     return {scope: "full", reason: "vps-push", direct};
+  }
   if (mode !== "full" || reason !== "non-content")
     return {scope: "full", reason: "unverified", direct};
   return {scope: classifyPaths(paths), reason: areas, direct};
@@ -113,6 +149,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else {
     const independent = process.argv[2] === "independent";
     const context = {
+      prove: independent ? undefined : verifiedBase,
       name: env.GITHUB_EVENT_NAME, tip: env.GITHUB_SHA,
       event: JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8")),
       mode: independent ? "full" : env.MODE,
