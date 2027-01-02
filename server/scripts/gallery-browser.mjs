@@ -136,7 +136,7 @@ await fixture(async ({ sync, start, stop, media, query, load }) => {
     revised.works[0].title = 'Revised Moonveil'
     await load(revised)
     await publish()
-    await gallery.goto(url + '#/wallpapers')
+    await gallery.goto(url + '#/wallpapers?sort=oldest')
     await gallery.reload()
     const revisedCard = gallery.getByLabel('Save Revised Moonveil')
     await revisedCard.waitFor()
@@ -195,7 +195,7 @@ await fixture(async ({ sync, start, stop, media, query, load }) => {
     await fixture(async (replacement) => {
       assert.ok((await replacement.sync({ apply: true })).ready)
       await replacement.start(replacement.media, port)
-      await gallery.goto(url + '#/wallpapers')
+      await gallery.goto(url + '#/wallpapers?sort=oldest')
       await gallery.reload()
       await gallery.getByLabel('Save Moonveil', { exact: true }).waitFor()
       assert.equal(await cacheRevision(), '1')

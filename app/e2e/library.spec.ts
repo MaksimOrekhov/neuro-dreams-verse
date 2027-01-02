@@ -16,7 +16,7 @@ for (const operation of ['unfile', 'delete']) {
       await seed(page, { saved: [0], folders: [folder] })
       await page.goto('./#/favorites?view=f')
       const other = await context.newPage()
-      await other.goto('./#/wallpapers')
+      await other.goto('./#/wallpapers?sort=oldest')
       const save = heart(other)
       await expect(save).toHaveAttribute('aria-pressed', 'true')
       if (operation === 'unfile') {
@@ -61,13 +61,13 @@ test('Undo reports a dependent save in another tab and a normal save @critical',
   page,
   context,
 }) => {
-  await page.goto('./#/wallpapers')
+  await page.goto('./#/wallpapers?sort=oldest')
   await heart(page).click()
   await button(page, 'Undo').click()
   await expect(page.getByText('Undo applied', { exact: true })).toBeVisible()
   await expect(heart(page)).toHaveAttribute('aria-pressed', 'false')
   const other = await context.newPage()
-  await other.goto('./#/wallpapers')
+  await other.goto('./#/wallpapers?sort=oldest')
   await other.locator('[data-save="1"]').first().click()
   await expect(page.locator('[data-save="1"]').first()).toHaveAttribute('aria-pressed', 'true')
   await heart(page).click()
@@ -93,7 +93,7 @@ test('Undo reports a dependent save in another tab and a normal save @critical',
 
 test('re-saving the same favorite in another tab invalidates Undo', async ({ page, context }) => {
   const other = await context.newPage()
-  for (const tab of [page, other]) await tab.goto('./#/wallpapers')
+  for (const tab of [page, other]) await tab.goto('./#/wallpapers?sort=oldest')
   const a = heart(page)
   const b = heart(other)
   await a.click()
@@ -136,7 +136,7 @@ test('bulk filing, removal, folder creation and Undo survive reload', async ({ p
 
 test('damaged storage recovers without clearing unrelated data @critical', async ({ page }) => {
   await seed(page, { saved: {}, folders: {}, dense: true, unrelated: 'intact' })
-  await page.goto('./#/wallpapers')
+  await page.goto('./#/wallpapers?sort=oldest')
   await expect(page.locator('.storage-note')).toContainText('repaired')
   await heart(page).click()
   await page.reload()
@@ -158,7 +158,7 @@ test('storage denial keeps a usable in-memory library', async ({ page }) => {
       },
     }),
   )
-  await page.goto('./#/wallpapers')
+  await page.goto('./#/wallpapers?sort=oldest')
   const save = heart(page)
   await save.click()
   await expect(save).toHaveAttribute('aria-pressed', 'true')

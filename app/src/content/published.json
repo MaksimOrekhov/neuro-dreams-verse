@@ -1454,5 +1454,1223 @@
         }
       }
     ]
+  },
+  {
+    "release": {
+      "slug": "dressed-in-light",
+      "number": 14,
+      "title": "Dressed in Light",
+      "description": "Sunlight catches crimson embroidery, piano lights glint on midnight velvet, and a yellow skirt fans out beneath the stage lights.",
+      "theme": "Fashion",
+      "publishedAt": "2027-01-01",
+      "swatches": ["#e55164", "#ffcc76"],
+      "cover": 10033,
+      "id": "dressed-in-light",
+      "members": [10033, 10034, 10035]
+    },
+    "works": [
+      {
+        "id": 10033,
+        "slug": "crimson-and-ivory",
+        "title": "Crimson and Ivory",
+        "alt": "A woman with blonde waves and green drop earrings wears a red embroidered cape over an ivory satin bodice beneath a sunlit arch.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 32%",
+        "landscape": "50% 6%",
+        "tags": ["Crimson", "Embroidery", "Satin", "Cape", "Green earrings"],
+        "palette": ["Red", "Gold"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#562321",
+        "variants": {
+          "thumb": {
+            "url": "./releases/dressed-in-light/crimson-and-ivory-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 20650
+          },
+          "preview": {
+            "url": "./releases/dressed-in-light/crimson-and-ivory-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 197498
+          },
+          "download": {
+            "url": "./releases/dressed-in-light/crimson-and-ivory-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 587458
+          }
+        }
+      },
+      {
+        "id": 10034,
+        "slug": "velvet-nocturne",
+        "title": "Velvet Nocturne",
+        "alt": "A dark-haired woman in a navy velvet gown with silver stars sits on a blue tufted bench beside a grand piano.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "60% 33%",
+        "landscape": "62% 9%",
+        "tags": ["Navy velvet", "Piano", "Silver stars", "Jeweled headband", "Evening gown"],
+        "palette": ["Blue", "Silver"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/dressed-in-light/velvet-nocturne-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 19142
+          },
+          "preview": {
+            "url": "./releases/dressed-in-light/velvet-nocturne-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 176326
+          },
+          "download": {
+            "url": "./releases/dressed-in-light/velvet-nocturne-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 522170
+          }
+        }
+      },
+      {
+        "id": 10035,
+        "slug": "marigold-twirl",
+        "title": "Marigold Twirl",
+        "alt": "A woman with a short blonde bob lifts the hem of a yellow floral dress and kicks one cream lace-up boot behind her on a lit stage.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 35%",
+        "landscape": "49% 2%",
+        "tags": ["Yellow dress", "Floral border", "Dance", "Stage lights", "Lace-up boots"],
+        "palette": ["Gold"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#523718",
+        "variants": {
+          "thumb": {
+            "url": "./releases/dressed-in-light/marigold-twirl-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 22384
+          },
+          "preview": {
+            "url": "./releases/dressed-in-light/marigold-twirl-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 209176
+          },
+          "download": {
+            "url": "./releases/dressed-in-light/marigold-twirl-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 592774
+          }
+        }
+      }
+    ]
+  },
+  {
+    "release": {
+      "slug": "wings-after-dusk",
+      "number": 15,
+      "title": "Wings After Dusk",
+      "description": "Four fairies unfold luminous wings among oversized blossoms and quiet lily ponds. Jewel tones give way to pale turquoise in the moonlight.",
+      "theme": "Fantasy",
+      "themes": ["Fantasy", "Nature", "Fashion"],
+      "publishedAt": "2027-01-01",
+      "swatches": ["#fa92b4", "#e55164", "#ffcc76"],
+      "cover": 10037,
+      "id": "wings-after-dusk",
+      "members": [10036, 10037, 10038, 10039]
+    },
+    "works": [
+      {
+        "id": 10036,
+        "slug": "amethyst-flutter",
+        "title": "Amethyst Flutter",
+        "alt": "A dark-haired fairy with pointed ears wears a gold forehead chain and a purple petal-shaped bikini against broad blue and violet butterfly wings.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 31%",
+        "landscape": "50% 2%",
+        "tags": ["Butterfly", "Violet wings", "Pointed ears", "Gold circlet", "Petal bikini"],
+        "palette": ["Rose", "Violet", "Blue"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#4c1d42",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-after-dusk/amethyst-flutter-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 23384
+          },
+          "preview": {
+            "url": "./releases/wings-after-dusk/amethyst-flutter-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 216068
+          },
+          "download": {
+            "url": "./releases/wings-after-dusk/amethyst-flutter-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 626238
+          }
+        }
+      },
+      {
+        "id": 10037,
+        "slug": "a-seat-in-bloom",
+        "title": "A Seat in Bloom",
+        "alt": "A fairy with short pink curls and translucent wings sits on a giant pink flower. She wears a crimson bikini with gold chains and dangling red jewels.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 34%",
+        "landscape": "49% 12%",
+        "tags": ["Pink curls", "Giant flower", "Crimson", "Gemstones", "Translucent wings"],
+        "palette": ["Rose", "Red", "Gold"],
+        "hair": "Auburn",
+        "light": "Soft",
+        "tint": "#541c35",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-after-dusk/a-seat-in-bloom-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 22854
+          },
+          "preview": {
+            "url": "./releases/wings-after-dusk/a-seat-in-bloom-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 207764
+          },
+          "download": {
+            "url": "./releases/wings-after-dusk/a-seat-in-bloom-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 572544
+          }
+        }
+      },
+      {
+        "id": 10038,
+        "slug": "still-water-glass-wings",
+        "title": "Still Water, Glass Wings",
+        "alt": "A fairy with pale turquoise hair and four clear wings kneels in a dark pond among white water lilies. Her outstretched fingers skim the rippling water.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 37%",
+        "landscape": "49% 27%",
+        "tags": ["Water lilies", "Dragonfly wings", "Turquoise hair", "Ripples", "Moonlight"],
+        "palette": ["Green", "Silver", "Blue"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#1b3e3d",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-after-dusk/still-water-glass-wings-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 20976
+          },
+          "preview": {
+            "url": "./releases/wings-after-dusk/still-water-glass-wings-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 199800
+          },
+          "download": {
+            "url": "./releases/wings-after-dusk/still-water-glass-wings-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 562008
+          }
+        }
+      },
+      {
+        "id": 10039,
+        "slug": "the-ivory-night-bloom",
+        "title": "The Ivory Night Bloom",
+        "alt": "A dark-haired fairy sits on a broad leaf beside a large ivory flower. Pale wings patterned with dark eyespots frame her black bikini and blue pendant.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "47% 35%",
+        "landscape": "49% 17%",
+        "tags": ["Moth wings", "Ivory flower", "Eyespots", "Black bikini", "Blue pendant"],
+        "palette": ["Gold", "Silver", "Blue"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#4a3826",
+        "variants": {
+          "thumb": {
+            "url": "./releases/wings-after-dusk/the-ivory-night-bloom-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 21748
+          },
+          "preview": {
+            "url": "./releases/wings-after-dusk/the-ivory-night-bloom-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 201882
+          },
+          "download": {
+            "url": "./releases/wings-after-dusk/the-ivory-night-bloom-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 570648
+          }
+        }
+      }
+    ]
+  },
+  {
+    "release": {
+      "slug": "horned-tides",
+      "number": 16,
+      "title": "Horned Tides",
+      "description": "Four horned figures emerge from pools of firelit black, glacial blue and vivid green. Scales and jewels catch the light beneath curling horns.",
+      "theme": "Fantasy",
+      "themes": ["Fantasy", "Fashion"],
+      "publishedAt": "2027-01-01",
+      "swatches": ["#65cd99", "#ffcc76"],
+      "cover": 10042,
+      "id": "horned-tides",
+      "members": [10040, 10041, 10042, 10043]
+    },
+    "works": [
+      {
+        "id": 10040,
+        "slug": "ember-bath",
+        "title": "Ember Bath",
+        "alt": "A dark-haired woman with ridged horns and pointed ears wears red swimwear and gold scales beside dark water reflecting orange light.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 34%",
+        "landscape": "50% 9%",
+        "tags": ["Embers", "Red swimwear", "Gold scales", "Dark water"],
+        "palette": ["Gold", "Red"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#53301b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/horned-tides/ember-bath-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 20224
+          },
+          "preview": {
+            "url": "./releases/horned-tides/ember-bath-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 191570
+          },
+          "download": {
+            "url": "./releases/horned-tides/ember-bath-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 530214
+          }
+        }
+      },
+      {
+        "id": 10041,
+        "slug": "crystal-grotto",
+        "title": "Crystal Grotto",
+        "alt": "A silver-haired woman with crystalline horns and blue eyes stands in pale turquoise water beneath icicles, wearing white swimwear and a blue crystal necklace.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 36%",
+        "landscape": "50% 21%",
+        "tags": ["Ice cave", "Crystal horns", "Silver hair", "Blue jewels"],
+        "palette": ["Blue", "Silver"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/horned-tides/crystal-grotto-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 21938
+          },
+          "preview": {
+            "url": "./releases/horned-tides/crystal-grotto-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 199824
+          },
+          "download": {
+            "url": "./releases/horned-tides/crystal-grotto-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 569716
+          }
+        }
+      },
+      {
+        "id": 10042,
+        "slug": "coins-in-the-shallows",
+        "title": "Coins in the Shallows",
+        "alt": "A woman with mint hair in a high bun, curled green horns and gold earrings leans back on a submerged stone ledge surrounded by scattered coins.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 37%",
+        "landscape": "50% 25%",
+        "tags": ["Emerald scales", "Mint hair", "Gold coins", "Sunlit pool"],
+        "palette": ["Green", "Gold"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#233d2f",
+        "variants": {
+          "thumb": {
+            "url": "./releases/horned-tides/coins-in-the-shallows-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 22036
+          },
+          "preview": {
+            "url": "./releases/horned-tides/coins-in-the-shallows-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 216718
+          },
+          "download": {
+            "url": "./releases/horned-tides/coins-in-the-shallows-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 640724
+          }
+        }
+      },
+      {
+        "id": 10043,
+        "slug": "storm-on-the-terrace",
+        "title": "Storm on the Terrace",
+        "alt": "A woman with long dark blue hair, luminous curled horns and a blue pendant rests one hand on a black pillar as lightning strikes over the mountains.",
+        "theme": "Fantasy",
+        "publishedAt": "2027-01-01",
+        "portrait": "51% 41%",
+        "landscape": "52% 30%",
+        "tags": ["Lightning", "Blue horns", "Mountain pool", "Black swimwear"],
+        "palette": ["Blue", "Rose", "Silver"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#28324f",
+        "variants": {
+          "thumb": {
+            "url": "./releases/horned-tides/storm-on-the-terrace-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 216,
+            "height": 384,
+            "bytes": 19342
+          },
+          "preview": {
+            "url": "./releases/horned-tides/storm-on-the-terrace-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 900,
+            "height": 1600,
+            "bytes": 197662
+          },
+          "download": {
+            "url": "./releases/horned-tides/storm-on-the-terrace-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2560,
+            "bytes": 632998
+          }
+        }
+      }
+    ]
+  },
+  {
+    "release": {
+      "slug": "gold-and-midnight",
+      "number": 17,
+      "title": "Gold and Midnight",
+      "description": "Warm light glints off overlapping gold discs. In the cool violet shadows, strands of dark beads trace the curve of a shoulder above a midnight blue dress.",
+      "theme": "Fashion",
+      "publishedAt": "2027-01-01",
+      "swatches": ["#ffcc76"],
+      "cover": 10044,
+      "id": "gold-and-midnight",
+      "members": [10044, 10045]
+    },
+    "works": [
+      {
+        "id": 10044,
+        "slug": "gilded-glance",
+        "title": "Gilded Glance",
+        "alt": "A woman with long black hair and amber eyes poses with one arm raised, wearing a gold disc outfit, a broad engraved collar and matching cuffs.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "48% 19%",
+        "landscape": "51% 2%",
+        "tags": ["Gold discs", "Amber eyes", "Black hair", "Hoop earrings", "Warm light"],
+        "palette": ["Gold"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#523718",
+        "variants": {
+          "thumb": {
+            "url": "./releases/gold-and-midnight/gilded-glance-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 18690
+          },
+          "preview": {
+            "url": "./releases/gold-and-midnight/gilded-glance-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 194596
+          },
+          "download": {
+            "url": "./releases/gold-and-midnight/gilded-glance-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 478108
+          }
+        }
+      },
+      {
+        "id": 10045,
+        "slug": "violet-over-the-shoulder",
+        "title": "Violet Over the Shoulder",
+        "alt": "A woman looks back over her shoulder in a glossy dark blue backless dress. Violet light outlines her black hair, and dark beads drape across her upper arm.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 19%",
+        "landscape": "47% 2%",
+        "tags": ["Midnight blue", "Violet light", "Beaded chains", "Silver belt", "Backless dress"],
+        "palette": ["Violet", "Rose", "Blue"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#3f1f51",
+        "variants": {
+          "thumb": {
+            "url": "./releases/gold-and-midnight/violet-over-the-shoulder-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 17896
+          },
+          "preview": {
+            "url": "./releases/gold-and-midnight/violet-over-the-shoulder-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 176208
+          },
+          "download": {
+            "url": "./releases/gold-and-midnight/violet-over-the-shoulder-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 409320
+          }
+        }
+      }
+    ]
+  },
+  {
+    "release": {
+      "slug": "velvet-in-orbit",
+      "number": 18,
+      "title": "Velvet in Orbit",
+      "description": "Turquoise light spills across glossy orange, icy blue and ivory. Beyond the windows, distant planets turn against the dark, while a velvet booth catches the glow of the night.",
+      "theme": "Sci-Fi",
+      "themes": ["Sci-Fi", "Fashion", "Celestial"],
+      "publishedAt": "2027-01-01",
+      "swatches": ["#7cb7ff", "#d5deef", "#fa92b4"],
+      "cover": 10047,
+      "id": "velvet-in-orbit",
+      "members": [10046, 10047, 10048, 10049]
+    },
+    "works": [
+      {
+        "id": 10046,
+        "slug": "the-midnight-mix",
+        "title": "The Midnight Mix",
+        "alt": "A woman with short blonde hair wears glowing headphones and a glossy orange jumpsuit, resting one hand on a turquoise turntable with planets visible behind her.",
+        "theme": "Sci-Fi",
+        "publishedAt": "2027-01-01",
+        "portrait": "47% 22%",
+        "landscape": "48% 18%",
+        "tags": ["Space DJ", "Headphones", "Orange", "Turntables", "Planets"],
+        "palette": ["Gold", "Red", "Blue"],
+        "hair": "Blonde",
+        "light": "Dark",
+        "tint": "#53301b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/velvet-in-orbit/the-midnight-mix-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 28764
+          },
+          "preview": {
+            "url": "./releases/velvet-in-orbit/the-midnight-mix-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 271010
+          },
+          "download": {
+            "url": "./releases/velvet-in-orbit/the-midnight-mix-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 587674
+          }
+        }
+      },
+      {
+        "id": 10047,
+        "slug": "above-the-blue-horizon",
+        "title": "Above the Blue Horizon",
+        "alt": "A woman with silver curls floats inside a luminous circular hatch above a blue planet. Her pale blue outfit has pleated panels that fan out at the hips.",
+        "theme": "Sci-Fi",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 19%",
+        "landscape": "50% 2%",
+        "tags": ["Spaceflight", "Silver curls", "Pleats", "Blue planet", "Porthole"],
+        "palette": ["Blue", "Silver", "Rose"],
+        "hair": "Silver",
+        "light": "Bright",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/velvet-in-orbit/above-the-blue-horizon-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 27544
+          },
+          "preview": {
+            "url": "./releases/velvet-in-orbit/above-the-blue-horizon-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 255308
+          },
+          "download": {
+            "url": "./releases/velvet-in-orbit/above-the-blue-horizon-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 597216
+          }
+        }
+      },
+      {
+        "id": 10048,
+        "slug": "burgundy-after-hours",
+        "title": "Burgundy After Hours",
+        "alt": "A dark-haired woman in a burgundy velvet dress sits in a curved red leather booth. A wide gold choker and blue drop earrings catch the light.",
+        "theme": "Sci-Fi",
+        "publishedAt": "2027-01-01",
+        "portrait": "55% 19%",
+        "landscape": "55% 5%",
+        "tags": ["Velvet", "Burgundy", "Gold choker", "Drop earrings", "Night lounge"],
+        "palette": ["Gold", "Red", "Rose"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#53301b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/velvet-in-orbit/burgundy-after-hours-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 20708
+          },
+          "preview": {
+            "url": "./releases/velvet-in-orbit/burgundy-after-hours-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 177774
+          },
+          "download": {
+            "url": "./releases/velvet-in-orbit/burgundy-after-hours-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 407848
+          }
+        }
+      },
+      {
+        "id": 10049,
+        "slug": "ivory-and-the-rings",
+        "title": "Ivory and the Rings",
+        "alt": "A woman with a platinum bob and a gold mechanical arm wears a belted white blazer dress. A ringed planet stretches diagonally across the window behind her.",
+        "theme": "Sci-Fi",
+        "publishedAt": "2027-01-01",
+        "portrait": "47% 20%",
+        "landscape": "49% 6%",
+        "tags": [
+          "Mechanical arm",
+          "Ivory suit",
+          "Ringed planet",
+          "Platinum bob",
+          "Turquoise earrings"
+        ],
+        "palette": ["Blue", "Silver", "Gold"],
+        "hair": "Silver",
+        "light": "Soft",
+        "tint": "#1f3a54",
+        "variants": {
+          "thumb": {
+            "url": "./releases/velvet-in-orbit/ivory-and-the-rings-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22828
+          },
+          "preview": {
+            "url": "./releases/velvet-in-orbit/ivory-and-the-rings-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 185684
+          },
+          "download": {
+            "url": "./releases/velvet-in-orbit/ivory-and-the-rings-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 419728
+          }
+        }
+      }
+    ]
+  },
+  {
+    "release": {
+      "slug": "silk-and-sea-light",
+      "number": 19,
+      "title": "Silk and Sea Light",
+      "description": "Sunlight glints on golden swimwear and peacock embroidery. By moonrise, ivory satin catches the light above a quiet harbor.",
+      "theme": "Fashion",
+      "publishedAt": "2027-01-01",
+      "swatches": ["#ffcc76"],
+      "cover": 10050,
+      "id": "silk-and-sea-light",
+      "members": [10050, 10051, 10052]
+    },
+    "works": [
+      {
+        "id": 10050,
+        "slug": "marigold-tide",
+        "title": "Marigold Tide",
+        "alt": "A woman with a high golden ponytail wears a yellow halter swimsuit, gold hoop earrings and a wide cuff beside turquoise water.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 36%",
+        "landscape": "49% 16%",
+        "tags": ["Yellow swimsuit", "Ponytail", "Gold hoops", "Turquoise water", "Sunlight"],
+        "palette": ["Gold"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#523718",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silk-and-sea-light/marigold-tide-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 21528
+          },
+          "preview": {
+            "url": "./releases/silk-and-sea-light/marigold-tide-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 193166
+          },
+          "download": {
+            "url": "./releases/silk-and-sea-light/marigold-tide-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 454626
+          }
+        }
+      },
+      {
+        "id": 10051,
+        "slug": "peacock-in-the-shade",
+        "title": "Peacock in the Shade",
+        "alt": "A dark-haired woman in a teal wrap dress embroidered with peacock feathers reclines on a tufted red seat beneath a cream parasol.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "45% 32%",
+        "landscape": "44% 0%",
+        "tags": ["Teal satin", "Peacock feathers", "Drop earrings", "Parasol", "Red leather"],
+        "palette": ["Red", "Blue", "Gold"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#482330",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silk-and-sea-light/peacock-in-the-shade-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 24184
+          },
+          "preview": {
+            "url": "./releases/silk-and-sea-light/peacock-in-the-shade-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 223452
+          },
+          "download": {
+            "url": "./releases/silk-and-sea-light/peacock-in-the-shade-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 490678
+          }
+        }
+      },
+      {
+        "id": 10052,
+        "slug": "ivory-after-dark",
+        "title": "Ivory After Dark",
+        "alt": "A woman in an ivory satin gown and long gloves rests a hand near her chin on a balcony overlooking a moonlit harbor.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 35%",
+        "landscape": "48% 11%",
+        "tags": ["Ivory gown", "Opera gloves", "Crystal earrings", "Moonlight", "Harbor"],
+        "palette": ["Gold", "Blue", "Silver"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#443827",
+        "variants": {
+          "thumb": {
+            "url": "./releases/silk-and-sea-light/ivory-after-dark-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22312
+          },
+          "preview": {
+            "url": "./releases/silk-and-sea-light/ivory-after-dark-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 197506
+          },
+          "download": {
+            "url": "./releases/silk-and-sea-light/ivory-after-dark-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 473084
+          }
+        }
+      }
+    ]
+  },
+  {
+    "release": {
+      "slug": "petals-after-dark",
+      "number": 20,
+      "title": "Petals After Dark",
+      "description": "Crimson gloss, pale lilac folds and midnight velvet catch the light. Flowers echo the colors of each dress, from deep red blooms to black lilies.",
+      "theme": "Fashion",
+      "publishedAt": "2027-01-01",
+      "swatches": ["#e55164", "#ffcc76"],
+      "cover": 10053,
+      "id": "petals-after-dark",
+      "members": [10053, 10054, 10055]
+    },
+    "works": [
+      {
+        "id": 10053,
+        "slug": "crimson-in-bloom",
+        "title": "Crimson in Bloom",
+        "alt": "A woman with long dark brown hair raises one arm behind her head, wearing a glossy red dress and gold drop earrings against deep red flowers.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "45% 32%",
+        "landscape": "51% 2%",
+        "tags": ["Crimson", "Gloss", "Red flowers", "Gold earrings", "Dark hair"],
+        "palette": ["Red", "Gold"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#562321",
+        "variants": {
+          "thumb": {
+            "url": "./releases/petals-after-dark/crimson-in-bloom-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 21124
+          },
+          "preview": {
+            "url": "./releases/petals-after-dark/crimson-in-bloom-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 194888
+          },
+          "download": {
+            "url": "./releases/petals-after-dark/crimson-in-bloom-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 463340
+          }
+        }
+      },
+      {
+        "id": 10054,
+        "slug": "the-lilac-chair",
+        "title": "The Lilac Chair",
+        "alt": "A woman with dark curls and sparkling drop earrings sits on a tufted lavender chair in a pleated lilac dress with flowers at the shoulders.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "47% 34%",
+        "landscape": "53% 5%",
+        "tags": ["Lilac", "Pleats", "Dark curls", "Drop earrings", "Tufted chair"],
+        "palette": ["Rose", "Silver", "Gold"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#4b2440",
+        "variants": {
+          "thumb": {
+            "url": "./releases/petals-after-dark/the-lilac-chair-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22772
+          },
+          "preview": {
+            "url": "./releases/petals-after-dark/the-lilac-chair-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 187858
+          },
+          "download": {
+            "url": "./releases/petals-after-dark/the-lilac-chair-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 432696
+          }
+        }
+      },
+      {
+        "id": 10055,
+        "slug": "black-lily-lapel",
+        "title": "Black Lily Lapel",
+        "alt": "A woman with a platinum blonde bob wears a dark velvet dress with purple lapels, a black flower and a jeweled belt. Black lilies flank her against purple curtains.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 33%",
+        "landscape": "49% 5%",
+        "tags": ["Velvet", "Purple lapels", "Black lilies", "Blonde bob", "Jeweled belt"],
+        "palette": ["Rose", "Gold"],
+        "hair": "Blonde",
+        "light": "Dark",
+        "tint": "#532332",
+        "variants": {
+          "thumb": {
+            "url": "./releases/petals-after-dark/black-lily-lapel-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 16110
+          },
+          "preview": {
+            "url": "./releases/petals-after-dark/black-lily-lapel-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 142526
+          },
+          "download": {
+            "url": "./releases/petals-after-dark/black-lily-lapel-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 356226
+          }
+        }
+      }
+    ]
+  },
+  {
+    "release": {
+      "slug": "neon-and-satin",
+      "number": 21,
+      "title": "Neon and Satin",
+      "description": "Glossy teal, vivid orange and hot pink catch the light in three fashion portraits, from a neon studio to a palm-lined waterfront at sunset.",
+      "theme": "Fashion",
+      "themes": ["Fashion", "Urban"],
+      "publishedAt": "2027-01-01",
+      "swatches": ["#ffcc76", "#7cb7ff"],
+      "cover": 10056,
+      "id": "neon-and-satin",
+      "members": [10056, 10057, 10058]
+    },
+    "works": [
+      {
+        "id": 10056,
+        "slug": "teal-afterglow",
+        "title": "Teal Afterglow",
+        "alt": "A woman with long black hair wears gold-trimmed headphones, a quilted teal corset and a dark skirt while reclining in a cream chair.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 31%",
+        "landscape": "50% 8%",
+        "tags": ["Teal", "Headphones", "Quilted corset", "Gold hoops", "Sunset", "Waterfront"],
+        "palette": ["Gold", "Blue"],
+        "hair": "Black",
+        "light": "Soft",
+        "tint": "#443827",
+        "variants": {
+          "thumb": {
+            "url": "./releases/neon-and-satin/teal-afterglow-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 26534
+          },
+          "preview": {
+            "url": "./releases/neon-and-satin/teal-afterglow-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 252814
+          },
+          "download": {
+            "url": "./releases/neon-and-satin/teal-afterglow-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 568228
+          }
+        }
+      },
+      {
+        "id": 10057,
+        "slug": "orange-frequency",
+        "title": "Orange Frequency",
+        "alt": "A woman with her hair in a bun poses beside a mixing console in an orange mesh jacket, glossy white zippered top and silver cargo trousers.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "49% 32%",
+        "landscape": "48% 8%",
+        "tags": [
+          "Orange mesh",
+          "Cargo trousers",
+          "Neon rings",
+          "Mixing console",
+          "High bun",
+          "Silver chain"
+        ],
+        "palette": ["Violet", "Red", "Gold"],
+        "hair": "Black",
+        "light": "Dark",
+        "tint": "#401f4b",
+        "variants": {
+          "thumb": {
+            "url": "./releases/neon-and-satin/orange-frequency-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 27532
+          },
+          "preview": {
+            "url": "./releases/neon-and-satin/orange-frequency-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 291470
+          },
+          "download": {
+            "url": "./releases/neon-and-satin/orange-frequency-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 636494
+          }
+        }
+      },
+      {
+        "id": 10058,
+        "slug": "pink-on-the-promenade",
+        "title": "Pink on the Promenade",
+        "alt": "A woman with windswept blonde hair and gold drop earrings wears a bright pink suit over a black lace bodice on a waterfront terrace.",
+        "theme": "Fashion",
+        "publishedAt": "2027-01-01",
+        "portrait": "50% 31%",
+        "landscape": "49% 8%",
+        "tags": [
+          "Pink suit",
+          "Black lace",
+          "Gold earrings",
+          "Windblown hair",
+          "Palm trees",
+          "City skyline"
+        ],
+        "palette": ["Red", "Rose", "Silver"],
+        "hair": "Blonde",
+        "light": "Bright",
+        "tint": "#561c2a",
+        "variants": {
+          "thumb": {
+            "url": "./releases/neon-and-satin/pink-on-the-promenade-v1-thumb.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 254,
+            "height": 384,
+            "bytes": 22764
+          },
+          "preview": {
+            "url": "./releases/neon-and-satin/pink-on-the-promenade-v1-preview.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1059,
+            "height": 1600,
+            "bytes": 210456
+          },
+          "download": {
+            "url": "./releases/neon-and-satin/pink-on-the-promenade-v1-download.webp",
+            "version": 1,
+            "format": "webp",
+            "width": 1440,
+            "height": 2176,
+            "bytes": 498222
+          }
+        }
+      }
+    ]
   }
 ]

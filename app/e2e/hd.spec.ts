@@ -71,7 +71,7 @@ test('home and catalog avoid originals, cancellation and switching cannot log st
   page.on('request', (r) => seen.push(r.url()))
   await page.goto('./#/home')
   await expect(page.locator('.deck h1')).toBeVisible()
-  await page.goto('./#/wallpapers')
+  await page.goto('./#/wallpapers?sort=oldest')
   await expect(page.locator('#preview-0')).toBeVisible()
   const devices = requestGate()
   await page.route('**/devices.json', async (route) => {
@@ -173,7 +173,7 @@ test('repeated previews release canvases and Blob URLs', async ({ page }) => {
     }
     Object.assign(window, { active, encoded })
   })
-  await page.goto('./#/wallpapers')
+  await page.goto('./#/wallpapers?sort=oldest')
   for (let i = 0; i < 4; i++) {
     await page.locator('#preview-0').click()
     await Promise.all([page.waitForEvent('download'), jpg(page).click()])

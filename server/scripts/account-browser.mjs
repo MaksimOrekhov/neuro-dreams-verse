@@ -105,7 +105,8 @@ async function login(p, username, password, register = false, review = false) {
 const read = (p) => p.evaluate(async () => (await fetch('/api/v1/me/library')).json())
 const refresh = (p) => p.evaluate(() => window.dispatchEvent(new Event('focus')))
 const go = async (p, path) => {
-  await p.goto(origin + '/#/' + path)
+  // Sync scenarios use the earliest fixtures, even after newer releases fill the first batch.
+  await p.goto(origin + '/#/' + (path === 'wallpapers' ? 'wallpapers?sort=oldest' : path))
   // Hash navigation can complete before the lazy route replaces the old page.
   const page = path.startsWith('favorites')
     ? 'saved'
