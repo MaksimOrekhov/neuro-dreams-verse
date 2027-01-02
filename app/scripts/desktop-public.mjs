@@ -3,7 +3,7 @@ import { takeEvidence } from './premium-qhd.mjs'
 import sharp from 'sharp'
 import { createHash } from 'node:crypto'
 import { crc32, inflateSync } from 'node:zlib'
-import { lstat, readFile } from 'node:fs/promises'
+import { lstat, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
 import { parseDesktop } from '../src/desktopCatalog.ts'
@@ -150,15 +150,18 @@ export async function jsonFile(root, name) {
 // Catch a swapped derivative even if its manifest digest was updated. This
 // is a coarse consistency check, not proof of a private image or AI model.
 async function verifyWorks(root, edition, pixels = new Map()) {
-  const sample = async (file, expected) => {
+  const sample = async (file, expected, premium = false) => {
     const bytes = await publicFile(root, file)
-    if (expected && (bytes[25] !== 2 || digest(await sharp(bytes).raw().toBuffer()) !== expected))
+    if (
+      (premium && bytes[25] !== 2) ||
+      (expected && digest(await sharp(bytes).raw().toBuffer()) !== expected)
+    )
       reject('PREMIUM_PIXEL_MISMATCH', 'qhd')
     return sharp(bytes).removeAlpha().resize(32, 18).raw().toBuffer()
   }
   for (const [i, w] of edition.works.entries()) {
     const { qhd, ...derived } = assets(w)
-    const reference = await sample(qhd, pixels.get(i))
+    const reference = await sample(qhd, pixels.get(i), qhd.method === 'diffusion-premium')
     for (const [role, file] of Object.entries(derived)) {
       const pixels = await sample(file)
       const error = pixels.reduce((sum, p, i) => sum + Math.abs(p - reference[i]), 0)
@@ -174,7 +177,26 @@ async function verifyWorks(root, edition, pixels = new Map()) {
   }
 }
 
-export async function candidate(folder, version = 1) {
+// The publishing workspace contains only the approved transfer. Walk one
+// level at a time so even unlisted links and directories cannot be followed.
+async function checkPackage(folder, edition) {
+  const allowed = new Set(['edition.json', ...files(edition).map((f) => f.path)])
+  const dirs = new Set()
+  for (const path of allowed) {
+    for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) dirs.add(path.slice(0, i))
+  }
+  async function visit(prefix) {
+    for (const item of await readdir(join(folder, prefix), { withFileTypes: true })) {
+      const path = prefix + item.name
+      if (item.isDirectory() && dirs.has(path)) await visit(path + '/')
+      else if (!item.isFile() || !allowed.delete(path)) reject('UNEXPECTED_FILE', 'workspace')
+    }
+  }
+  await visit('')
+  if (allowed.size) reject('MISSING_FILE', 'workspace')
+}
+
+export async function candidate(folder, version = 1, publish = false) {
   const body = await jsonFile(folder, 'edition.json')
   const input = JSON.parse(body)
   if (input?.version !== version) reject('UNSUPPORTED_VERSION', 'edition.version')
@@ -190,6 +212,7 @@ export async function candidate(folder, version = 1) {
       'Check Desktop fields, members, orientation, roles and cleaned QHD references.',
     )
   }
+  if (publish) await checkPackage(folder, input)
   const entry = project(input)
   checkEntries([entry], { dryRun: version === 2 })
   const originals = new Map(files(input).map((f) => [f.sha256, f]))
@@ -205,7 +228,8 @@ export async function repository(root) {
   const body = await jsonFile(root, 'catalog.json')
   const snapshot = parseDesktop(body)
   if (serialize(snapshot) !== body) reject('INVALID_CATALOG', 'catalog.json')
-  if (snapshot.editions.some((e) => e.version === 2)) reject('DRY_RUN_ONLY', 'desktopVersion')
+  if (snapshot.editions.some((e) => e.version === 2 && !e.publication))
+    reject('DRY_RUN_ONLY', 'desktopVersion')
   checkEntries(snapshot.editions)
   for (const edition of snapshot.editions) await verifyWorks(root, edition)
   return { snapshot, readFile: (file) => publicFile(root, file) }
