@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": "1",
+  "revision": "2",
   "editions": [
     {
       "orientation": "desktop",
@@ -256,6 +256,265 @@
               "sha256": "5301d8c798e46a82a1cd4c0b0d8d63da8ca6f900f7d0488d4b725345251d38cf",
               "method": "lanczos3",
               "sourceSha256": "a6a7dca3db462e0df346a8fb62925ade8e70537765c5442f45bf4a4994aaa557"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "orientation": "desktop",
+      "version": 1,
+      "release": {
+        "id": "desktop-69f1a2b4b41a6ba88b2e",
+        "slug": "desktop-69f1a2b4b41a6ba88b2e",
+        "title": "Steam Beneath the Snow",
+        "cover": 118220044749560,
+        "members": [
+          44449248709392,
+          119211295149060,
+          213311764527570,
+          118220044749560
+        ],
+        "description": "Amber lanterns glow through snowy mountain forests. Steam rises from blue pools beneath open roofs, and warm reflections ripple across the water."
+      },
+      "works": [
+        {
+          "orientation": "desktop",
+          "id": 44449248709392,
+          "slug": "desktop-286d25ae0b10778ab108",
+          "title": "Lanterns Along the Shore",
+          "alt": "A long building with a snow-covered roof casts rows of amber reflections across a pool. Mist hangs over the water below distant mountain peaks.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.5148042024832856,
+            "y": 0.4614772365488698
+          },
+          "palette": [
+            "#2c2a30",
+            "#cec9ca",
+            "#687a90",
+            "#8998ac",
+            "#48586c"
+          ],
+          "thumb": {
+            "path": "media/ef6721cd1fced787400f23d1ba3057012b36c6172789aa0115ef0498dcca78fd.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 248393,
+            "format": "png",
+            "sha256": "ef6721cd1fced787400f23d1ba3057012b36c6172789aa0115ef0498dcca78fd",
+            "method": "lanczos3",
+            "sourceSha256": "286d25ae0b10778ab108d32969bf21593761524100cc401efa412cda535b2d21"
+          },
+          "preview": {
+            "path": "media/9aec54b0b629198c92c166fe28b630ae565f5dc4d6fe878d561bb6d73cc54b99.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1503110,
+            "format": "png",
+            "sha256": "9aec54b0b629198c92c166fe28b630ae565f5dc4d6fe878d561bb6d73cc54b99",
+            "method": "lanczos3",
+            "sourceSha256": "286d25ae0b10778ab108d32969bf21593761524100cc401efa412cda535b2d21"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/286d25ae0b10778ab108d32969bf21593761524100cc401efa412cda535b2d21.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 3891979,
+              "format": "png",
+              "sha256": "286d25ae0b10778ab108d32969bf21593761524100cc401efa412cda535b2d21",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/a7852a2db3130c7dff80f5c77d0815ee898fcf1b91335c416b92c0935821f85f.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2372312,
+              "format": "png",
+              "sha256": "a7852a2db3130c7dff80f5c77d0815ee898fcf1b91335c416b92c0935821f85f",
+              "method": "lanczos3",
+              "sourceSha256": "286d25ae0b10778ab108d32969bf21593761524100cc401efa412cda535b2d21"
+            }
+          }
+        },
+        {
+          "orientation": "desktop",
+          "id": 119211295149060,
+          "slug": "desktop-6c6c0ae68c04d91798e1",
+          "title": "Waterfall Through the Rafters",
+          "alt": "Water falls through a square roof opening into a turquoise pool. A staircase on the left lead out to a clearing framed by snowy fir branches.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.5100286532951289,
+            "y": 0.5361880505146981
+          },
+          "palette": [
+            "#131113",
+            "#304853",
+            "#6e94aa",
+            "#527689",
+            "#8fb5c9"
+          ],
+          "thumb": {
+            "path": "media/0fc38aea138a89c7a85d9d3cf16834fd4c9bcf1da28d373088c0ceca46e8eaf5.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 251749,
+            "format": "png",
+            "sha256": "0fc38aea138a89c7a85d9d3cf16834fd4c9bcf1da28d373088c0ceca46e8eaf5",
+            "method": "lanczos3",
+            "sourceSha256": "6c6c0ae68c04d91798e1384e50d7182b9b8ef0ca3021674690906dec2da2b8b3"
+          },
+          "preview": {
+            "path": "media/55ac71a7f589b7f1a1652e441cf2fcec9471882e3477b31f74981cf74410ce28.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1620599,
+            "format": "png",
+            "sha256": "55ac71a7f589b7f1a1652e441cf2fcec9471882e3477b31f74981cf74410ce28",
+            "method": "lanczos3",
+            "sourceSha256": "6c6c0ae68c04d91798e1384e50d7182b9b8ef0ca3021674690906dec2da2b8b3"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/6c6c0ae68c04d91798e1384e50d7182b9b8ef0ca3021674690906dec2da2b8b3.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4177153,
+              "format": "png",
+              "sha256": "6c6c0ae68c04d91798e1384e50d7182b9b8ef0ca3021674690906dec2da2b8b3",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/a7c362ad9ac7ffa828c0d8a45afc88b2d3f7d792b3846d099e040637e067890e.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2524954,
+              "format": "png",
+              "sha256": "a7c362ad9ac7ffa828c0d8a45afc88b2d3f7d792b3846d099e040637e067890e",
+              "method": "lanczos3",
+              "sourceSha256": "6c6c0ae68c04d91798e1384e50d7182b9b8ef0ca3021674690906dec2da2b8b3"
+            }
+          }
+        },
+        {
+          "orientation": "desktop",
+          "id": 213311764527570,
+          "slug": "desktop-c20183f379d2de489423",
+          "title": "Cabins Above the Gorge",
+          "alt": "Three warmly lit cabins stand on snowy ledges above a narrow river gorge. A round steaming pool sits among the firs below the upper cabins.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.7,
+            "y": 0.42
+          },
+          "palette": [
+            "#19334c",
+            "#326a91",
+            "#4a8bb1",
+            "#66b1d4",
+            "#0f1019"
+          ],
+          "thumb": {
+            "path": "media/881de6c18695bb4ddddda7e3c9f9f0244d59fb13ea647d1eac381771afbaac1d.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 305390,
+            "format": "png",
+            "sha256": "881de6c18695bb4ddddda7e3c9f9f0244d59fb13ea647d1eac381771afbaac1d",
+            "method": "lanczos3",
+            "sourceSha256": "c20183f379d2de489423fce3dce745d1d10a9e85c49adb9065ba693dec3df607"
+          },
+          "preview": {
+            "path": "media/7d4aea5e704b3f5d04ebeec1f45ca766c454299dcacbdeba608df6c1033db1e7.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1960728,
+            "format": "png",
+            "sha256": "7d4aea5e704b3f5d04ebeec1f45ca766c454299dcacbdeba608df6c1033db1e7",
+            "method": "lanczos3",
+            "sourceSha256": "c20183f379d2de489423fce3dce745d1d10a9e85c49adb9065ba693dec3df607"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/c20183f379d2de489423fce3dce745d1d10a9e85c49adb9065ba693dec3df607.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 5010664,
+              "format": "png",
+              "sha256": "c20183f379d2de489423fce3dce745d1d10a9e85c49adb9065ba693dec3df607",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/f5eb35aa774bcafeccd027645d5d11e8a3dbdbbd43bcead9462d576d6fefc483.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 3035349,
+              "format": "png",
+              "sha256": "f5eb35aa774bcafeccd027645d5d11e8a3dbdbbd43bcead9462d576d6fefc483",
+              "method": "lanczos3",
+              "sourceSha256": "c20183f379d2de489423fce3dce745d1d10a9e85c49adb9065ba693dec3df607"
+            }
+          }
+        },
+        {
+          "orientation": "desktop",
+          "id": 118220044749560,
+          "slug": "desktop-6b853fc5caf8669b8455",
+          "title": "A Circle of Night Sky",
+          "alt": "A round blue pool steams beneath a circular roof opening edged with snow. The moon, stars and fir treetops are visible above the rim.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.51,
+            "y": 0.73
+          },
+          "palette": [
+            "#0e0e14",
+            "#16324d",
+            "#2b526d",
+            "#6fafd0",
+            "#1c728f"
+          ],
+          "thumb": {
+            "path": "media/fcc28818d52e049f05650e8bc0e1965f1b3cab52f61000d1bddb901d01ca3af9.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 212979,
+            "format": "png",
+            "sha256": "fcc28818d52e049f05650e8bc0e1965f1b3cab52f61000d1bddb901d01ca3af9",
+            "method": "lanczos3",
+            "sourceSha256": "6b853fc5caf8669b845578605ac05e2f3967f54b69bed794c4f8713dab69f0a5"
+          },
+          "preview": {
+            "path": "media/406140f0c39e0af22bea6bc0c8d1093065510632b54f30ca5860a20607b472b1.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1326801,
+            "format": "png",
+            "sha256": "406140f0c39e0af22bea6bc0c8d1093065510632b54f30ca5860a20607b472b1",
+            "method": "lanczos3",
+            "sourceSha256": "6b853fc5caf8669b845578605ac05e2f3967f54b69bed794c4f8713dab69f0a5"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/6b853fc5caf8669b845578605ac05e2f3967f54b69bed794c4f8713dab69f0a5.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 3464800,
+              "format": "png",
+              "sha256": "6b853fc5caf8669b845578605ac05e2f3967f54b69bed794c4f8713dab69f0a5",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/7a56ca95dcecde91c9428603a16ab257052a4d87a1dac034b9a644ae6bb9fe1a.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2129354,
+              "format": "png",
+              "sha256": "7a56ca95dcecde91c9428603a16ab257052a4d87a1dac034b9a644ae6bb9fe1a",
+              "method": "lanczos3",
+              "sourceSha256": "6b853fc5caf8669b845578605ac05e2f3967f54b69bed794c4f8713dab69f0a5"
             }
           }
         }
