@@ -1,3 +1,4 @@
+import { checkGallery, expandGallery } from './helpers'
 import { test, expect } from '@playwright/test'
 import { publicCatalog } from '../src/content/publicCatalog'
 import type { Edition } from '../src/content/live'
@@ -10,7 +11,7 @@ test('public gallery contains only published editions @critical', async ({ page 
   await page.goto('./#/collections')
   await expect(page.locator('.exhibit a[href^="#/collections/"]')).toHaveCount(live.releases.length)
   await page.goto('./#/wallpapers')
-  await expect(page.locator('.grid article .target')).toHaveCount(live.works.length)
+  await checkGallery(page, live.works)
   await page.goto('./#/home')
   await expect(page.locator('.series-row .exhibit a')).toHaveCount(
     Math.min(2, live.releases.length),
@@ -173,6 +174,7 @@ for (const width of [390, 1440])
     const outside = live.works.find((w) => !ids.has(w.id))
     if (outside) {
       await page.goto('./#/wallpapers')
+      await expandGallery(page)
       await page.locator('#preview-' + outside.id).click()
       await expect(page.locator('.editor h1')).toHaveText(outside.title)
     }

@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { button, verifyOriginal } from './helpers'
+import { expandGallery, button, verifyOriginal } from './helpers'
 import AxeBuilder from '@axe-core/playwright'
 import historyData from '../src/content/published.json' with { type: 'json' }
 import type { Edition } from '../src/content/live'
@@ -252,6 +252,7 @@ test('Undo restores folders and order across gallery and landing tabs @critical'
   const gallery = await context.newPage()
   await gallery.goto(project + '#/wallpapers')
   const heart = page.locator('.work .info .heart')
+  await expandGallery(gallery)
   const same = gallery.locator('[data-save="' + work.id + '"]')
   await expect(same).toHaveAttribute('aria-pressed', 'true')
   await heart.click()

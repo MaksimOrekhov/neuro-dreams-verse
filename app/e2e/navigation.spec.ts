@@ -1,6 +1,6 @@
 import { live } from '../src/content/live'
 import { test, expect } from '@playwright/test'
-import { button, ready, seed } from './helpers'
+import { expandGallery, checkGallery, button, ready, seed } from './helpers'
 
 test('all pages, bookmarks and rapid navigation under the Pages subpath @critical', async ({
   page,
@@ -23,7 +23,7 @@ test('all pages, bookmarks and rapid navigation under the Pages subpath @critica
   await expect(page.locator('.series')).toContainText('Gothic')
   for (const name of ['home', 'gallery', 'collections', 'saved', 'gallery']) await nav(name).click()
   await expect(page).toHaveURL(/\/neuro-dreams-verse\/#\/gallery$/)
-  await expect(page.locator('.grid article')).toHaveCount(live.works.length)
+  await checkGallery(page, live.works)
 })
 
 test('direct preview, replace, reload and Back/Forward keep the parent filters @critical', async ({
@@ -69,6 +69,7 @@ test('keyboard, reduced motion, preview opener and scroll restoration', async ({
   await expect(page).toHaveURL(/#\/gallery$/)
   await expect(page.locator('h1')).toHaveText('Gallery')
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(480, 0)
+  await expandGallery(page)
   const tile = page.getByRole('link', { name: 'Preview Foxfire', exact: true })
   await tile.scrollIntoViewIfNeeded()
   await expect(tile).toBeEnabled()
