@@ -96,7 +96,12 @@ test('Premium QHD is explicit in v2, private evidence and downgrades are rejecte
   const work = edition.works[0]
   work.downloads.qhd.method = 'diffusion-premium'
   assert.throws(() => verifyDesktop(row))
+  edition.publication = 'desktop.premiumQhd.publish.v1'
+  assert.throws(() => verifyDesktop(row))
   edition.version = 2
+  delete edition.publication
+  assert.throws(() => verifyDesktop(row))
+  edition.publication = 'desktop.premiumQhd.publish.v1'
   assert.deepEqual(verifyDesktop(row), row.snapshot)
   work.proof = {}
   assert.throws(() => verifyDesktop(row))

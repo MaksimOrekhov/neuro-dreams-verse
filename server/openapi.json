@@ -3376,7 +3376,13 @@
             "items": {
               "type": "object",
               "properties": {
-                "version": { "type": "number", "enum": [1] },
+                "version": {
+                  "anyOf": [
+                    { "type": "number", "enum": [1] },
+                    { "type": "number", "enum": [2] }
+                  ]
+                },
+                "publication": { "type": "string", "enum": ["desktop.premiumQhd.publish.v1"] },
                 "orientation": { "type": "string", "enum": ["desktop"] },
                 "release": {
                   "type": "object",
@@ -3492,6 +3498,7 @@
                             "type": "string",
                             "enum": [
                               "original",
+                              "diffusion-premium",
                               "lanczos3",
                               "RealESRGAN_x4plus_anime_6B-x4-lanczos3"
                             ]
@@ -3540,6 +3547,7 @@
                             "type": "string",
                             "enum": [
                               "original",
+                              "diffusion-premium",
                               "lanczos3",
                               "RealESRGAN_x4plus_anime_6B-x4-lanczos3"
                             ]
@@ -3591,6 +3599,7 @@
                                 "type": "string",
                                 "enum": [
                                   "original",
+                                  "diffusion-premium",
                                   "lanczos3",
                                   "RealESRGAN_x4plus_anime_6B-x4-lanczos3"
                                 ]
@@ -3639,6 +3648,7 @@
                                 "type": "string",
                                 "enum": [
                                   "original",
+                                  "diffusion-premium",
                                   "lanczos3",
                                   "RealESRGAN_x4plus_anime_6B-x4-lanczos3"
                                 ]
@@ -3687,6 +3697,7 @@
                                 "type": "string",
                                 "enum": [
                                   "original",
+                                  "diffusion-premium",
                                   "lanczos3",
                                   "RealESRGAN_x4plus_anime_6B-x4-lanczos3"
                                 ]

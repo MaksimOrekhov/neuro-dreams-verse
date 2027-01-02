@@ -265,8 +265,9 @@ export interface components {
       schemaVersion: 1
       revision: string
       editions: {
-        /** @enum {number} */
-        version: 1
+        version: 1 | 2
+        /** @enum {string} */
+        publication?: 'desktop.premiumQhd.publish.v1'
         /** @enum {string} */
         orientation: 'desktop'
         release: {
@@ -305,7 +306,11 @@ export interface components {
             /** @enum {string} */
             format: 'png' | 'webp'
             /** @enum {string} */
-            method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+            method:
+              | 'original'
+              | 'diffusion-premium'
+              | 'lanczos3'
+              | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
             sourceSha256?: string
           }
           preview: {
@@ -317,7 +322,11 @@ export interface components {
             /** @enum {string} */
             format: 'png' | 'webp'
             /** @enum {string} */
-            method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+            method:
+              | 'original'
+              | 'diffusion-premium'
+              | 'lanczos3'
+              | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
             sourceSha256?: string
           }
           downloads: {
@@ -330,7 +339,11 @@ export interface components {
               /** @enum {string} */
               format: 'png' | 'webp'
               /** @enum {string} */
-              method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+              method:
+                | 'original'
+                | 'diffusion-premium'
+                | 'lanczos3'
+                | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
               sourceSha256?: string
             }
             fullHd: {
@@ -342,7 +355,11 @@ export interface components {
               /** @enum {string} */
               format: 'png' | 'webp'
               /** @enum {string} */
-              method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+              method:
+                | 'original'
+                | 'diffusion-premium'
+                | 'lanczos3'
+                | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
               sourceSha256?: string
             }
             uhd?: {
@@ -354,7 +371,11 @@ export interface components {
               /** @enum {string} */
               format: 'png' | 'webp'
               /** @enum {string} */
-              method: 'original' | 'lanczos3' | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
+              method:
+                | 'original'
+                | 'diffusion-premium'
+                | 'lanczos3'
+                | 'RealESRGAN_x4plus_anime_6B-x4-lanczos3'
               sourceSha256?: string
             }
           }

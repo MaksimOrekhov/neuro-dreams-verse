@@ -25,7 +25,9 @@ export type DesktopWork = Composition & {
   preview: DesktopFile
   downloads: { qhd: DesktopFile; fullHd: DesktopFile; uhd?: DesktopFile }
 }
+export const premiumPublication = 'desktop.premiumQhd.publish.v1'
 export type DesktopEdition = {
+  publication?: typeof premiumPublication
   version: 1 | 2
   orientation: 'desktop'
   release: { id: string; slug: string; title: string; cover: number; members: number[] }
@@ -192,12 +194,14 @@ export function validateDesktopCatalog(
   const ids = new Set(mobile.works.map((w) => w.id))
   const slugs = new Set(mobile.works.map((w) => w.slug))
   for (const entry of editions) {
-    fields(entry, 'edition', 'version orientation release works')
+    fields(entry, 'edition', 'version orientation release works', sharedMedia ? 'publication' : '')
     const edition = entry as DesktopEdition
     check(
       sharedMedia ? [1, 2].includes(edition.version) : edition.version === transferVersion,
       'version',
     )
+    if (edition.publication !== undefined)
+      check(edition.version === 2 && edition.publication === premiumPublication, 'publication')
     check(edition.orientation === 'desktop', 'orientation')
     const { release: r, works } = edition
     fields(r, 'release', 'id slug title cover members')

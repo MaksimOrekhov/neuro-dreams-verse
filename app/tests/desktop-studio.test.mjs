@@ -297,3 +297,89 @@ test('NDV-061 negotiates an isolated mixed Premium dry run, never an activation'
   delete process.env[flag]
   assert.equal((await run('validate', v2)).error.code, 'UNSUPPORTED_VERSION')
 })
+
+test('NDV-061B binds publication to a new approval, exact assets and HEAD', async (t) => {
+  const { run, folder, input, save, root, commit } = await setup(t)
+  const dry = 'NDV_DESKTOP_PREMIUM_DRY_RUN',
+    live = 'NDV_DESKTOP_PREMIUM_PUBLISH'
+  for (const key of [dry, live]) {
+    const prior = process.env[key]
+    t.after(() => {
+      if (prior === undefined) delete process.env[key]
+      else process.env[key] = prior
+    })
+    delete process.env[key]
+  }
+  await premiumFixture(folder, input)
+  await save()
+  const v2 = { desktopVersion: 2 },
+    p = { ...v2, mode: 'publish' }
+  const approve = ({ base, reviewId }) => ({ ...p, base, approval: 'APPROVE-' + reviewId })
+  assert.equal((await run('capabilities', p)).error.code, 'UNSUPPORTED_VERSION')
+  process.env[dry] = '1'
+  const trial = await run('prepare', v2)
+  process.env[live] = '1'
+  assert.equal((await run('capabilities', p)).error.code, 'UNSUPPORTED_VERSION')
+  delete process.env[dry]
+  assert.equal((await run('capabilities', v2)).error.code, 'UNSUPPORTED_VERSION')
+  const caps = (await run('capabilities', p)).data
+  assert.equal(caps.dryRun, false)
+  assert.equal(caps.publication, 'desktop.premiumQhd.publish.v1')
+  assert(caps.operations.includes('activate'))
+  assert.equal((await run('activate', approve(trial.data))).error.code, 'STALE_REVIEW')
+  const result = await run('prepare', p)
+  assert(result.ok, JSON.stringify(result.error))
+  const { entry, reviewId } = result.data
+  assert.equal(entry.publication, caps.publication)
+  assert(!JSON.stringify(result).includes(input.works[0].proof.sourceSha256))
+  let preview
+  const review = await handle({ ...q, ...p, operation: 'review', preview: true }, folder, {
+    root,
+    openPreview: async ({ desktop }) => {
+      preview = desktop.snapshot
+      return {}
+    },
+  })
+  assert.equal(review.data.reviewId, reviewId)
+  assert.throws(() => validatePublicDesktop(preview.editions), /dry-run only/)
+  const approval = approve(result.data)
+  await writeFile(join(folder, 'private.json'), '{}')
+  assert.equal((await run('activate', approval)).error.code, 'UNEXPECTED_FILE')
+  await rm(join(folder, 'private.json'))
+  await save({ ...input, publication: caps.publication })
+  assert.equal((await run('activate', approval)).error.code, 'INVALID_EDITION')
+  const changed = structuredClone(input)
+  changed.works[0].proof.profile = 'balanced'
+  changed.works[0].proof.ownerApproval = decision(changed.works[0].proof)
+  await save(changed)
+  assert.equal((await run('activate', approval)).error.code, 'STALE_REVIEW')
+  await save()
+  assert.equal(git(root, 'status', '--porcelain'), '')
+  commit('advance')
+  assert.equal((await run('activate', approval)).error.code, 'STALE_BASE')
+  const valid = (await run('validate', p)).data
+  const fresh = approve(valid)
+  const published = await run('activate', fresh)
+  assert.equal(published.data?.state, 'activated', JSON.stringify(published.error))
+  assert.deepEqual(await run('activate', fresh), published)
+  const tip = commit('premium')
+  assert.equal((await run('prepare', p)).data.revision, '1')
+  delete process.env[live]
+  const paths = valid.paths.map((path) => 'app/' + path)
+  await gateDesktop(root, valid.base, tip, paths)
+  const dir = join(root, 'desktop')
+  const { snapshot } = await repository(dir)
+  assert.equal(digest(serialize(snapshot)), valid.catalogSha256)
+  assert.deepEqual(snapshot.editions, [entry])
+  assert(!JSON.stringify(snapshot).includes('proof'))
+  assert.equal((await run('status')).data.revision, '1')
+  await writeFile(
+    join(dir, 'catalog.json'),
+    serialize({ schemaVersion: 1, revision: '2', editions: [] }),
+  )
+  for (const f of files(entry)) await rm(join(dir, f.path), { force: true })
+  const withdrawn = commit('withdraw')
+  await gateDesktop(root, tip, withdrawn, paths)
+  process.env[live] = '1'
+  assert.equal((await run('prepare', p)).error.code, 'IDENTITY_CONFLICT')
+})

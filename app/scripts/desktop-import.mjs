@@ -19,7 +19,8 @@ function files(edition) {
 export function validatePublicDesktop(editions, { dryRun = false } = {}) {
   validateDesktopCatalog(live, editions, { sharedMedia: true })
   // A copied preview must never be accepted as a publishable static or database snapshot.
-  if (!dryRun && editions.some((e) => e.version === 2)) throw Error('Premium QHD is dry-run only')
+  if (!dryRun && editions.some((e) => e.version === 2 && !e.publication))
+    throw Error('Premium QHD is dry-run only')
   for (const { release, works } of editions) {
     for (const text of [release.title, release.id, release.slug]) safeText(text)
     for (const w of works) for (const text of [w.title, w.slug, w.alt]) safeText(text)

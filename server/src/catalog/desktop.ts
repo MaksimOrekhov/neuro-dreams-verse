@@ -37,6 +37,7 @@ export const desktopCatalog = z.strictObject({
   editions: z.array(
     z.strictObject({
       version: z.union([z.literal(1), z.literal(2)]),
+      publication: z.literal('desktop.premiumQhd.publish.v1').optional(),
       orientation,
       release: z.strictObject({
         id: slug,
@@ -83,8 +84,9 @@ export function verifyDesktop(row: {
     releases = new Set<string>(),
     names = new Set<string>()
   const referenced = new Set<string>()
-  for (const { version, release, works } of snapshot.editions) {
+  for (const { version, publication, release, works } of snapshot.editions) {
     if (
+      (version === 2) !== Boolean(publication) ||
       (version === 2 && !works.some((w) => w.downloads.qhd.method === 'diffusion-premium')) ||
       releases.has(release.id) ||
       names.has(release.slug) ||
