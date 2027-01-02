@@ -124,9 +124,9 @@ export function project(input) {
   return entry
 }
 
-export function checkEntries(editions) {
+export function checkEntries(editions, { dryRun = false } = {}) {
   try {
-    validatePublicDesktop(editions)
+    validatePublicDesktop(editions, { dryRun })
   } catch {
     reject(
       'IDENTITY_CONFLICT',
@@ -191,7 +191,7 @@ export async function candidate(folder, version = 1) {
     )
   }
   const entry = project(input)
-  checkEntries([entry])
+  checkEntries([entry], { dryRun: version === 2 })
   const originals = new Map(files(input).map((f) => [f.sha256, f]))
   await verifyWorks(folder, input, pixels)
   return {
@@ -205,6 +205,7 @@ export async function repository(root) {
   const body = await jsonFile(root, 'catalog.json')
   const snapshot = parseDesktop(body)
   if (serialize(snapshot) !== body) reject('INVALID_CATALOG', 'catalog.json')
+  if (snapshot.editions.some((e) => e.version === 2)) reject('DRY_RUN_ONLY', 'desktopVersion')
   checkEntries(snapshot.editions)
   for (const edition of snapshot.editions) await verifyWorks(root, edition)
   return { snapshot, readFile: (file) => publicFile(root, file) }

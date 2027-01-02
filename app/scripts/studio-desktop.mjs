@@ -61,14 +61,14 @@ export function ledger(root, ref) {
       reserved.set(entry.release.id, entry)
     }
   }
-  function check(entries) {
+  function check(entries, dryRun = false) {
     try {
       validateDesktopCatalog(
         { works: mobile.flatMap((e) => e.works), releases: mobile.map((e) => e.release) },
         entries,
         { sharedMedia: true },
       )
-      checkEntries(entries)
+      checkEntries(entries, { dryRun })
     } catch {
       conflict()
     }
@@ -79,7 +79,7 @@ export function ledger(root, ref) {
     append(entry) {
       const current = pinned.editions.find((e) => e.release.id === entry.release.id)
       if (current && same(current, entry)) return pinned
-      check([...reserved.values(), entry])
+      check([...reserved.values(), entry], entry.version === 2)
       const revision = String(BigInt(pinned.revision) + 1n)
       if (BigInt(revision) > 9223372036854775807n) reject('INVALID_CATALOG', 'revision')
       return { schemaVersion: 1, revision, editions: [...pinned.editions, entry] }

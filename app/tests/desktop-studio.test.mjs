@@ -1,3 +1,4 @@
+import { validatePublicDesktop } from '../scripts/desktop-import.mjs'
 import { makeFixture, premiumFixture } from './desktop-fixture.mjs'
 import vectors from '../fixtures/desktop/premium-vectors.json' with { type: 'json' }
 import { decision, takeEvidence } from '../scripts/premium-qhd.mjs'
@@ -222,6 +223,10 @@ test('NDV-061 negotiates an isolated mixed Premium dry run, never an activation'
   assert.deepEqual(parseDesktop(publicJson).editions, [entry])
   assert(!JSON.stringify(result).includes(input.works[0].proof.sourceSha256))
   assert(!publicJson.includes('proof'))
+  assert.throws(() => validatePublicDesktop([entry]), /dry-run only/)
+  await writeFile(join(folder, 'catalog.json'), serialize(JSON.parse(publicJson)))
+  await assert.rejects(repository(folder), error('DRY_RUN_ONLY'))
+  await rm(join(folder, 'catalog.json'))
   assert.equal((await run('review', { ...v2, preview: false })).data.reviewId, reviewId)
   assert.equal((await run('validate', v2)).data.reviewId, reviewId)
   assert.equal(

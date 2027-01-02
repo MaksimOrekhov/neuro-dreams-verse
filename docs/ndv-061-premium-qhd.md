@@ -66,3 +66,13 @@ node --experimental-strip-types --test tests/desktop-studio.test.mjs
 
 Для отката убрать флаг, завершить preview, удалить временную копию пакета.
 Каталог и БД не меняются. Чтение существующих выпусков независимо от флага.
+
+## Граница NS-110
+
+Для обеих версий Desktop в публичный выпуск входят release.title, cover и members,
+work.title, alt, content (character или scenery), опциональные focus, palette и protectedAreas.
+Ограничения координат и палитры заданы в app/src/desktopContract.ts. Публичный английский
+текст проходит safeText и editorial. Описание выпуска, темы, свободные теги, заметки Vision,
+источник предложений, локальные имена и решения редактора остаются в Studio.
+Не добавлять эти поля в edition.json. Изменение метаданных или обложки требует нового review.
+Mobile использует прежний контракт. Проверить обе ориентации отдельно.
