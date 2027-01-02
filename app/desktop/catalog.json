@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": "3",
+  "revision": "4",
   "editions": [
     {
       "orientation": "desktop",
@@ -713,6 +713,143 @@
               "sha256": "f3d56047193f815f80149b059781f2f55a491c5511ba42735401474939696b9a",
               "method": "lanczos3",
               "sourceSha256": "c5780acaa5d19b59626615e73558b300166bb4d8ba164e9f1e11746038f3ebb5"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "orientation": "desktop",
+      "version": 1,
+      "release": {
+        "id": "desktop-2ea656ffed1a0c287057",
+        "slug": "desktop-2ea656ffed1a0c287057",
+        "title": "Yellow Between Sun and Neon",
+        "cover": 71021254067253,
+        "members": [
+          41615158378868,
+          71021254067253
+        ],
+        "description": "A yellow convertible catches the sun outside a turquoise seaside hotel. After dark, pink and blue lights ripple across the wet pavement at a car wash."
+      },
+      "works": [
+        {
+          "orientation": "desktop",
+          "id": 41615158378868,
+          "slug": "desktop-25d948bb817400af15f7",
+          "title": "Balconies by the Sea",
+          "alt": "A yellow convertible sits beside a turquoise hotel with white balconies. Palm trees frame a view of the ocean to the left.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.73,
+            "y": 0.8
+          },
+          "palette": [
+            "#54aaac",
+            "#2c3131",
+            "#2d6d6d",
+            "#75cfc8",
+            "#e9b299"
+          ],
+          "thumb": {
+            "path": "media/ed0096eb89b36542af418585f787d023c1fc86ab0eae9421def390761edf0441.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 290921,
+            "format": "png",
+            "sha256": "ed0096eb89b36542af418585f787d023c1fc86ab0eae9421def390761edf0441",
+            "method": "lanczos3",
+            "sourceSha256": "25d948bb817400af15f72551130134935ddf995a888523686b84fc73d405baee"
+          },
+          "preview": {
+            "path": "media/a6d04109288f9b7e0d957da54635dde0917835a720b305f26058d0a4dd7b5973.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1794723,
+            "format": "png",
+            "sha256": "a6d04109288f9b7e0d957da54635dde0917835a720b305f26058d0a4dd7b5973",
+            "method": "lanczos3",
+            "sourceSha256": "25d948bb817400af15f72551130134935ddf995a888523686b84fc73d405baee"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/25d948bb817400af15f72551130134935ddf995a888523686b84fc73d405baee.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4509392,
+              "format": "png",
+              "sha256": "25d948bb817400af15f72551130134935ddf995a888523686b84fc73d405baee",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/34646e6b70ecc50dd2a297aed0cb29ade6551aef319a17bdeb2d4804ca59e14b.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2720550,
+              "format": "png",
+              "sha256": "34646e6b70ecc50dd2a297aed0cb29ade6551aef319a17bdeb2d4804ca59e14b",
+              "method": "lanczos3",
+              "sourceSha256": "25d948bb817400af15f72551130134935ddf995a888523686b84fc73d405baee"
+            }
+          }
+        },
+        {
+          "orientation": "desktop",
+          "id": 71021254067253,
+          "slug": "desktop-4097ec9ec435b5645578",
+          "title": "Midnight Car Wash",
+          "alt": "A yellow convertible stands in a cyan-lit car wash beneath pink neon strips. Puddles reflect the lights beside a dark, palm-lined road.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.68,
+            "y": 0.66
+          },
+          "palette": [
+            "#0a2636",
+            "#0d5467",
+            "#098d97",
+            "#fcb2c7",
+            "#af8e33"
+          ],
+          "thumb": {
+            "path": "media/d2103c46f0fa3100a716d011c73f0358a92acf5ad6ef0ed293f3ef2ca57ed5bd.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 255335,
+            "format": "png",
+            "sha256": "d2103c46f0fa3100a716d011c73f0358a92acf5ad6ef0ed293f3ef2ca57ed5bd",
+            "method": "lanczos3",
+            "sourceSha256": "4097ec9ec435b5645578594b181d220967be04ff5f16c7dfd647730bf516e429"
+          },
+          "preview": {
+            "path": "media/c4a725727996ddb44625d67a2f8c08f9939d6625b01518c03af45bab32af7524.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1616847,
+            "format": "png",
+            "sha256": "c4a725727996ddb44625d67a2f8c08f9939d6625b01518c03af45bab32af7524",
+            "method": "lanczos3",
+            "sourceSha256": "4097ec9ec435b5645578594b181d220967be04ff5f16c7dfd647730bf516e429"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/4097ec9ec435b5645578594b181d220967be04ff5f16c7dfd647730bf516e429.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4074899,
+              "format": "png",
+              "sha256": "4097ec9ec435b5645578594b181d220967be04ff5f16c7dfd647730bf516e429",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/aef5a2315a3079f8cb8940823806ce8d64d461b5aafe4018e7e5c4a04e46a3c8.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2436707,
+              "format": "png",
+              "sha256": "aef5a2315a3079f8cb8940823806ce8d64d461b5aafe4018e7e5c4a04e46a3c8",
+              "method": "lanczos3",
+              "sourceSha256": "4097ec9ec435b5645578594b181d220967be04ff5f16c7dfd647730bf516e429"
             }
           }
         }
