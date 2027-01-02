@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": "2",
+  "revision": "3",
   "editions": [
     {
       "orientation": "desktop",
@@ -515,6 +515,204 @@
               "sha256": "7a56ca95dcecde91c9428603a16ab257052a4d87a1dac034b9a644ae6bb9fe1a",
               "method": "lanczos3",
               "sourceSha256": "6b853fc5caf8669b845578605ac05e2f3967f54b69bed794c4f8713dab69f0a5"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "orientation": "desktop",
+      "version": 1,
+      "release": {
+        "id": "desktop-e7ff163934594fd0f2ba",
+        "slug": "desktop-e7ff163934594fd0f2ba",
+        "title": "Slate Horizons",
+        "cover": 273989074800218,
+        "members": [
+          126478667904972,
+          273989074800218,
+          217119367800273
+        ],
+        "description": "A study in slate, ink, teal."
+      },
+      "works": [
+        {
+          "orientation": "desktop",
+          "id": 126478667904972,
+          "slug": "desktop-73081c1277cca6891493",
+          "title": "Under the Turquoise Vault",
+          "alt": "A silver train stands beside an empty platform beneath a curved turquoise glass roof. Distant hills are visible through the far arch.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.58,
+            "y": 0.61
+          },
+          "palette": [
+            "#2d312e",
+            "#121213",
+            "#39aeac",
+            "#316f71",
+            "#4b544d"
+          ],
+          "thumb": {
+            "path": "media/aa7b7a15fb602b467a7f9a0fcb1716fa5ca960faf54014e6d8be28a404fded77.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 300220,
+            "format": "png",
+            "sha256": "aa7b7a15fb602b467a7f9a0fcb1716fa5ca960faf54014e6d8be28a404fded77",
+            "method": "lanczos3",
+            "sourceSha256": "73081c1277cca68914935d8095e045230534a85d316ce70c3f0ca438b4feb6a6"
+          },
+          "preview": {
+            "path": "media/1b2fbc03dd1d97dd585826e326c107103a503b5fc675e624c243a52488e1527e.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1892825,
+            "format": "png",
+            "sha256": "1b2fbc03dd1d97dd585826e326c107103a503b5fc675e624c243a52488e1527e",
+            "method": "lanczos3",
+            "sourceSha256": "73081c1277cca68914935d8095e045230534a85d316ce70c3f0ca438b4feb6a6"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/73081c1277cca68914935d8095e045230534a85d316ce70c3f0ca438b4feb6a6.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4621398,
+              "format": "png",
+              "sha256": "73081c1277cca68914935d8095e045230534a85d316ce70c3f0ca438b4feb6a6",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/ceec8651f08e8e245f24fedde138c823842e8faaf27206b564dc0532c50be6f7.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2797316,
+              "format": "png",
+              "sha256": "ceec8651f08e8e245f24fedde138c823842e8faaf27206b564dc0532c50be6f7",
+              "method": "lanczos3",
+              "sourceSha256": "73081c1277cca68914935d8095e045230534a85d316ce70c3f0ca438b4feb6a6"
+            }
+          }
+        },
+        {
+          "orientation": "desktop",
+          "id": 273989074800218,
+          "slug": "desktop-f9310d79ce5a324625d7",
+          "title": "The Long Bend Home",
+          "alt": "A train curves above dark city rooftops beside a tall tower with an orange-lit crown. The elevated tracks wind toward a distant waterfront skyline.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.69,
+            "y": 0.65
+          },
+          "palette": [
+            "#060f16",
+            "#0a3649",
+            "#0a7690",
+            "#10a9ae",
+            "#4db0b1"
+          ],
+          "thumb": {
+            "path": "media/9cf5bf02459e8ff3427d098883009bd9f8fd307050cac11d3c5047f87e12cd9a.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 253835,
+            "format": "png",
+            "sha256": "9cf5bf02459e8ff3427d098883009bd9f8fd307050cac11d3c5047f87e12cd9a",
+            "method": "lanczos3",
+            "sourceSha256": "f9310d79ce5a324625d70e03471b6c78701b6ee86d982e0ce26aa594cfeb093f"
+          },
+          "preview": {
+            "path": "media/504884501311ec5d40b6fc71c9e57364f9b1f4fa8f9de53b3292200f1cbb3847.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1571728,
+            "format": "png",
+            "sha256": "504884501311ec5d40b6fc71c9e57364f9b1f4fa8f9de53b3292200f1cbb3847",
+            "method": "lanczos3",
+            "sourceSha256": "f9310d79ce5a324625d70e03471b6c78701b6ee86d982e0ce26aa594cfeb093f"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/f9310d79ce5a324625d70e03471b6c78701b6ee86d982e0ce26aa594cfeb093f.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4006801,
+              "format": "png",
+              "sha256": "f9310d79ce5a324625d70e03471b6c78701b6ee86d982e0ce26aa594cfeb093f",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/d9d87c7ac9b0400ad6b2ac265a4690c1e12113feab5185e4a0299bbc5ea48fbd.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2405778,
+              "format": "png",
+              "sha256": "d9d87c7ac9b0400ad6b2ac265a4690c1e12113feab5185e4a0299bbc5ea48fbd",
+              "method": "lanczos3",
+              "sourceSha256": "f9310d79ce5a324625d70e03471b6c78701b6ee86d982e0ce26aa594cfeb093f"
+            }
+          }
+        },
+        {
+          "orientation": "desktop",
+          "id": 217119367800273,
+          "slug": "desktop-c5780acaa5d19b596266",
+          "title": "Moonrise on the Viaduct",
+          "alt": "A train rounds a cliffside viaduct beside illuminated arches. A full moon casts a bright path across the sea toward rocks ringed with white surf.",
+          "content": "scenery",
+          "focus": {
+            "x": 0.78,
+            "y": 0.56
+          },
+          "palette": [
+            "#09344f",
+            "#0a1016",
+            "#2d718f",
+            "#4b94b2",
+            "#67b6cf"
+          ],
+          "thumb": {
+            "path": "media/7c21a2781b5c5b09d031e01e716594b63251a63978677a30ac3896a0a6342c9b.png",
+            "width": 480,
+            "height": 270,
+            "bytes": 255688,
+            "format": "png",
+            "sha256": "7c21a2781b5c5b09d031e01e716594b63251a63978677a30ac3896a0a6342c9b",
+            "method": "lanczos3",
+            "sourceSha256": "c5780acaa5d19b59626615e73558b300166bb4d8ba164e9f1e11746038f3ebb5"
+          },
+          "preview": {
+            "path": "media/abcb306172aa2e18292f1c758e506e5d80684932583d9732d51c5acfdbbf413e.png",
+            "width": 1280,
+            "height": 720,
+            "bytes": 1619160,
+            "format": "png",
+            "sha256": "abcb306172aa2e18292f1c758e506e5d80684932583d9732d51c5acfdbbf413e",
+            "method": "lanczos3",
+            "sourceSha256": "c5780acaa5d19b59626615e73558b300166bb4d8ba164e9f1e11746038f3ebb5"
+          },
+          "downloads": {
+            "qhd": {
+              "path": "media/c5780acaa5d19b59626615e73558b300166bb4d8ba164e9f1e11746038f3ebb5.png",
+              "width": 2560,
+              "height": 1440,
+              "bytes": 4251719,
+              "format": "png",
+              "sha256": "c5780acaa5d19b59626615e73558b300166bb4d8ba164e9f1e11746038f3ebb5",
+              "method": "original"
+            },
+            "fullHd": {
+              "path": "media/f3d56047193f815f80149b059781f2f55a491c5511ba42735401474939696b9a.png",
+              "width": 1920,
+              "height": 1080,
+              "bytes": 2563559,
+              "format": "png",
+              "sha256": "f3d56047193f815f80149b059781f2f55a491c5511ba42735401474939696b9a",
+              "method": "lanczos3",
+              "sourceSha256": "c5780acaa5d19b59626615e73558b300166bb4d8ba164e9f1e11746038f3ebb5"
             }
           }
         }
