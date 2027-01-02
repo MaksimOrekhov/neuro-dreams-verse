@@ -122,3 +122,18 @@ test("Desktop inventory allows only referenced content-addressed PNGs", () => {
   work.thumb = { ...file, sha256: "b".repeat(64) };
   assert.throws(() => desktopInventory(snapshot));
 });
+
+test("each build uses only the Desktop catalog in its own workspace", async (t) => {
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = await mkdtemp(join(tmpdir(), "ndv-plan-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const path = join(root, "catalog.json");
+  const entries = fixture(2, 5);
+  const planned = () => planGallery(entries, path).required.filter((p) => p.startsWith("desktop/"));
+  assert.deepEqual(planned(), []);
+  await writeFile(path, JSON.stringify({ schemaVersion: 1, editions: [] }));
+  assert.deepEqual(planned(), ["desktop/catalog.json"]);
+  assert.deepEqual(planGallery(entries, join(root, "other.json")).required.filter((p) => p.startsWith("desktop/")), []);
+});
